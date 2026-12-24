@@ -1,47 +1,47 @@
-# 自动收账单
+# Automatic collection of statements
 
-[English](mailbox.en.md)
+[简体中文](mailbox.zh-CN.md)
 
-账本可以从你自己的邮箱收取微信、支付宝和招行信用卡的账单。
+The ledger can collect the statements of WeChat, Alipay and China Merchants Bank credit cards from your own mailbox.
 
-在「设置 → 自动收账单」里选择邮箱，填写地址和授权码，先「测试连接」，再「保存」。约一分钟内开始，之后每 15 分钟看一次，也可以点「现在收取」。
+In 「设置 → 自动收账单」 (Settings → Automatic collection), choose your mailbox and enter the address and the authorization code. First choose 「测试连接」 (Test connection), then 「保存」 (Save). It starts within about one minute and then looks every 15 minutes. You can also choose 「现在收取」 (Collect now).
 
-支持 163、126、QQ、iCloud、Gmail，以及其他支持 IMAP 加密连接的邮箱。Outlook 只允许 OAuth 登录，不支持。页面上写了每种邮箱怎样取得授权码。**授权码不是邮箱的登录密码**，可以随时在邮箱里作废。
+It supports 163, 126, QQ, iCloud, Gmail and other mailboxes with encrypted IMAP connections. Outlook only allows OAuth login and is not supported. The page explains how to get the authorization code for each mailbox. **The authorization code is not the login password of the mailbox.** You can revoke it in the mailbox at any time.
 
-建议新建一个只收账单的邮箱，让微信、支付宝和银行把账单发到那里。
+We suggest a new mailbox only for statements. Let WeChat, Alipay and the bank send the statements there.
 
-## 它会读什么
+## What it reads
 
-- 以只读方式打开一个文件夹，不删除、不移动、不标记邮件，也不打开邮件里的链接。
-- 看最近 90 天的邮件。每封先只读发件人，是可信地址时才读取整封，不是账单就丢弃。其他邮件不保存、不记录。
-- 地址和授权码只保存在你自己的设备上，页面只显示遮住一部分的地址。家人登录看不到。
+- It opens one folder read-only. It does not delete, move or mark mails, and does not open links in them.
+- It looks at the mails of the last 90 days. For each mail it first reads the sender only. It reads the whole mail only if the address is trusted, and discards it if it is not a statement. Other mails are not saved or recorded.
+- The address and the authorization code are stored only on your own device. The page shows the address partly masked. The family login cannot see it.
 
-## 可信发件人
+## Trusted senders
 
-默认是下面三个地址，请与自己收到的账单核对，不同时可以在页面上修改。
+By default these are the three addresses below. Compare them with the statements that you receive. If they differ, you can change them on the page.
 
-| 账单 | 发件人 |
+| Statement | Sender |
 |---|---|
-| 微信 | `wechatpay@tencent.com` |
-| 支付宝 | `service@mail.alipay.com` |
-| 招行信用卡月账单和「每日信用管家」 | `ccsvc@message.cmbchina.com` |
+| WeChat | `wechatpay@tencent.com` |
+| Alipay | `service@mail.alipay.com` |
+| China Merchants Bank credit card, monthly statement and 「每日信用管家」 (daily credit card mail) | `ccsvc@message.cmbchina.com` |
 
-发件地址可以伪造，账本不验证邮件签名，伪造的邮件主要靠邮箱服务商拦截。
+A sender address can be forged. The ledger does not verify mail signatures. Blocking forged mails is mainly up to your mail provider.
 
-要收自己转发的账单，把转发用的地址填进可信发件人。转发的邮件只收其中带密码的压缩包，因为只有你能从微信或支付宝得到密码。
+To collect statements that you forward yourself, enter the address you forward from as a trusted sender. From forwarded mails, only archives with a password are taken, because only you can get the password from WeChat or Alipay.
 
-## 常见情况
+## Common situations
 
-- **微信和支付宝的压缩包有密码**，会在「待处理」里等你填写。
-- **163、126 默认只给最近 30 天的邮件。** 在邮箱网页版选「收取全部邮件」。QQ 邮箱也有类似选项。
-- **邮件里只有下载链接**时，请自己下载文件再上传。
-- **某封邮件读不出来**会显示在「待处理」，最多自动重试 6 次。
-- **连不上邮箱**时，原因显示在设置里。
+- **The archives of WeChat and Alipay have a password.** They wait in 「待处理」 (To do) until you enter it.
+- **163 and 126 give only the mails of the last 30 days by default.** Choose 「收取全部邮件」 (Collect all mails) on the website of the mailbox. QQ Mail has a similar option.
+- **If the mail contains only a download link**, download the file yourself and upload it.
+- **If a mail cannot be read**, it is shown in 「待处理」 (To do). It is tried again automatically, 6 times at most.
+- **If the mailbox cannot be reached**, the reason is shown in the settings.
 
-## 用 .env 设置（Docker）
+## Set it up with .env (Docker)
 
-也可以在 `.env` 里填写 `LEDGER_IMAP_HOST`、`LEDGER_IMAP_USER`、`LEDGER_IMAP_PASSWORD`，以及要收取的发件人 `LEDGER_IMAP_WECHAT_FROM`、`LEDGER_IMAP_ALIPAY_FROM`、`LEDGER_IMAP_CMB_FROM`。用 `.env` 时没有默认发件人，留空的来源不收取。`LEDGER_IMAP_CMB_DAILY_FROM` 留空时与 `LEDGER_IMAP_CMB_FROM` 相同，`LEDGER_IMAP_LOOKBACK_DAYS` 是查看的天数。页面上设置了邮箱时，以页面为准。
+You can also set `LEDGER_IMAP_HOST`, `LEDGER_IMAP_USER` and `LEDGER_IMAP_PASSWORD` in `.env`, and the senders to collect from: `LEDGER_IMAP_WECHAT_FROM`, `LEDGER_IMAP_ALIPAY_FROM` and `LEDGER_IMAP_CMB_FROM`. With `.env` there are no default senders, and a source left empty is not collected. If `LEDGER_IMAP_CMB_DAILY_FROM` is empty, it is the same as `LEDGER_IMAP_CMB_FROM`. `LEDGER_IMAP_LOOKBACK_DAYS` is the number of days to look back. If a mailbox is set up on the page, the page takes priority.
 
-## 邮件提醒（Docker）
+## Reminders by mail (Docker)
 
-默认关闭。在 `.env` 里填写 `LEDGER_SMTP_HOST`、`LEDGER_SMTP_PORT`、`LEDGER_SMTP_USER`、`LEDGER_SMTP_PASSWORD`、`LEDGER_SMTP_FROM` 和 `LEDGER_SMTP_TO` 后，每月 1 日 09:00 提醒导入账单，月末 20:00 提醒核对余额（北京时间）。发送失败会重试，最多 6 次。不能确定是否已经送达时不再重发，避免重复。
+Off by default. After you set `LEDGER_SMTP_HOST`, `LEDGER_SMTP_PORT`, `LEDGER_SMTP_USER`, `LEDGER_SMTP_PASSWORD`, `LEDGER_SMTP_FROM` and `LEDGER_SMTP_TO` in `.env`, it reminds you to import statements on the 1st of each month at 09:00, and to check the balances at the end of the month at 20:00 (Beijing time). If sending fails, it tries again, 6 times at most. If it cannot be sure whether a mail was delivered, it does not send it again, to avoid duplicates.

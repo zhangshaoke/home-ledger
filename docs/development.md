@@ -1,8 +1,8 @@
-# 开发
+# Development
 
-[English](development.en.md)
+[简体中文](development.zh-CN.md)
 
-需要 Node 22.23.2 和 pnpm 10.33.2。测试还需要 `openssl`。
+You need Node 22.23.2 and pnpm 10.33.2. The tests also need `openssl`.
 
 ```sh
 git clone https://github.com/zhangshaoke/home-ledger.git
@@ -15,19 +15,19 @@ pnpm build
 pnpm --filter @ledger/api start
 ```
 
-打开 `http://localhost:3000` 设置密码。`data/` 不会提交到仓库。后台任务是另一个进程，在 `apps/api` 里用同样的环境变量执行 `node dist/worker.js`。
+Open `http://localhost:3000` and set a password. `data/` is not committed to the repository. Background jobs are a separate process: run `node dist/worker.js` in `apps/api` with the same environment variables.
 
-## 只看页面
+## Only the pages
 
-不需要服务和数据库，使用虚构数据：
+This needs no service and no database, and uses invented data:
 
 ```sh
 LEDGER_WEB_FIXTURES=1 pnpm --filter @ledger/web dev
 ```
 
-连接本机的服务时执行 `pnpm --filter @ledger/web dev`，并给服务设置 `LEDGER_ORIGIN=http://localhost:5173`。
+To connect to the service on your computer, run `pnpm --filter @ledger/web dev` and set `LEDGER_ORIGIN=http://localhost:5173` for the service.
 
-## 检查
+## Checks
 
 ```sh
 pnpm typecheck
@@ -37,13 +37,13 @@ pnpm test
 pnpm test:scripts
 ```
 
-`pnpm test` 会启动编译后的服务，所以要先 `pnpm build`。它使用临时数据库，不碰你的数据。
+`pnpm test` starts the compiled service, so run `pnpm build` first. It uses temporary databases and does not touch your data.
 
-用虚构账本和自己的 DeepSeek key 试「问账本」：`DEEPSEEK_API_KEY=… node apps/api/scripts/try-chat.mjs`。会产生少量费用。
+To try 「问账本」 (Ask the ledger) with an invented ledger and your own DeepSeek key: `DEEPSEEK_API_KEY=… node apps/api/scripts/try-chat.mjs`. This costs a small amount.
 
-## 桌面版
+## Desktop app
 
-`apps/desktop` 有自己的依赖和锁文件，不在主工作区里。应用自带一个 Node 来运行服务，版本与 `.node-version` 相同。
+`apps/desktop` has its own dependencies and lockfile and is not part of the main workspace. The app brings its own Node to run the service, in the same version as `.node-version`.
 
 ```sh
 pnpm build
@@ -55,35 +55,35 @@ pnpm service
 pnpm dist --mac --arm64
 ```
 
-`pnpm service` 准备服务、页面和 Node，结果在 `resources`，安装包在 `release`。Windows 的安装包在 Windows 上用 `pnpm dist --win --x64` 生成。
+`pnpm service` prepares the service, the pages and Node in `resources`. The installers are in `release`. The installer for Windows is built on Windows with `pnpm dist --win --x64`.
 
-`node scripts/smoke.mjs 应用里的程序` 从头到尾试用一次，使用临时数据，在自己的电脑上不显示窗口。手动运行时用环境变量 `LEDGER_DESKTOP_DATA` 指定另一个数据文件夹，不要用自己的账本测试。
+`node scripts/smoke.mjs PROGRAM-INSIDE-THE-APP` tries everything once from beginning to end. It uses temporary data and shows no windows on your own computer. When you run the app by hand, use the environment variable `LEDGER_DESKTOP_DATA` to choose another data folder. Do not test with your own ledger.
 
-## 目录
+## Folders
 
-| 目录 | 内容 |
+| Folder | Content |
 |---|---|
-| `apps/api` | 服务、数据库、账单解析、后台任务、MCP |
-| `apps/web` | 页面，`dev/` 是虚构数据 |
-| `apps/desktop` | Mac 和 Windows 应用 |
-| `packages/shared` | 服务和页面共用的类型 |
-| `deploy` | 镜像里的启动和维护命令 |
-| `scripts` | 截图、许可清单、公开前的检查 |
+| `apps/api` | Service, database, reading of statements, background jobs, MCP |
+| `apps/web` | Pages, with invented data in `dev/` |
+| `apps/desktop` | Mac and Windows app |
+| `packages/shared` | Types used by both the service and the pages |
+| `deploy` | Commands for start and maintenance in the image |
+| `scripts` | Screenshots, list of licenses, checks before publishing |
 
-每种账单的解析在 `apps/api/src/ingest`。加一种新账单时，请同时写一个生成虚构文件的 `*.test-helper.ts`，不要放入任何真实文件。
+The code that reads each kind of statement is in `apps/api/src/ingest`. When you add a new kind, also write a `*.test-helper.ts` that makes invented files. Do not add any real file.
 
-## 数据库
+## Database
 
-结构在 `apps/api/prisma/schema.prisma`，每次改动增加一个 migration。已经发布的 migration 不再修改，只能向前。
+The structure is in `apps/api/prisma/schema.prisma`. Every change adds a migration. A migration that was published is never changed again, there is only a way forward.
 
-## 截图
+## Screenshots
 
 ```sh
 pnpm screenshots
 ```
 
-需要安装 Chrome。它用虚构数据重新生成 `docs/images` 里的图片。
+This needs Chrome. It makes the pictures in `docs/images` again with invented data: whole pages for the guides, and the framed ones for the README.
 
-## 第三方许可
+## Third-party licenses
 
-`scripts/notices.mjs` 收集随软件发布的全部许可，遇到与 MIT 不相容的就停止。`scripts/prune-modules.mjs` 去掉运行时不需要的包。CI 每次都会检查。
+`scripts/notices.mjs` collects all licenses that are shipped with the software and stops if one is not compatible with MIT. `scripts/prune-modules.mjs` removes packages that are not needed at run time. CI checks this every time.

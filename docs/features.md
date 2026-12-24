@@ -1,241 +1,245 @@
-# 功能说明
+# Features
 
-[English](features.en.md)
+[简体中文](features.zh-CN.md)
 
-每一页是做什么的，怎么用。第一次使用请先看 [README](../README.md#第一次使用)。谁能看、谁能改，见 [权限表](../README.md#谁能看谁能改)。
+What each page is for, and how to use it. If you use it for the first time, start with the [README](../README.md#first-use). For who can see and change what, see the [table of permissions](../README.md#who-can-see-and-change-what).
 
-**目录：** [导入](#导入) · [待处理](#待处理) · [总览](#总览) · [流水](#流水) · [分类](#分类) · [账户](#账户) · [两个人的账户](#两个人的账户) · [投资](#投资) · [生活缴费](#生活缴费) · [可以优化的地方](#可以优化的地方) · [问账本](#问账本) · [连接 AI 工具](#连接-ai-工具) · [家人登录](#家人登录) · [设置](#设置)
+**Contents:** [Import](#import) · [To do](#to-do) · [Overview](#overview) · [Transactions](#transactions) · [Categories](#categories) · [Accounts](#accounts) · [Accounts of two people](#accounts-of-two-people) · [Investments](#investments) · [Utilities](#utilities) · [What could be better](#what-could-be-better) · [Ask the ledger](#ask-the-ledger) · [Connect AI tools](#connect-ai-tools) · [Family login](#family-login) · [Settings](#settings)
 
-## 导入
+## Import
 
-把账单放进账本。选择文件，点「开始导入」，结果显示在「导入记录」里。怎样从每个 App 导出，见 [账单说明](statements.md)。也可以让账本从邮箱 [自动收账单](mailbox.md)。
+「导入」 (Import) puts statements into the ledger. Choose a file and click 「开始导入」 (Start import). The result is shown under 「导入记录」 (Import records). For how to export from each app, see [Statements](statements.md). The ledger can also [collect statements from your mailbox](mailbox.md) by itself.
 
-![导入：上传账单和导入记录](images/import-1440.png)
+![Import: upload a statement, and the import records](images/import-1440.png)
 
-压缩包或 PDF 有密码时，上传后在导入记录里填写。输错了可以重试。
+If an archive or PDF has a password, enter it in the import record after the upload. If it was wrong, you can try again.
 
-同一份账单可以重复导入，日期重叠也没关系。微信、支付宝和银行的账单里有同一笔时，会合并成一笔。
+You can import the same statement again, and dates may overlap. If the statements of WeChat, Alipay and the bank contain the same transaction, it is merged into one.
 
-银行账单还有这些不同：
+Bank statements also differ in this:
 
-| 账单 | 导入后 |
+| Statement | After the import |
 |---|---|
-| 招行储蓄卡流水 | 余额会自动记到账户里。同一天你手工填过余额时，以你填的为准 |
-| 广发储蓄卡流水 | 同上 |
-| 招行信用卡月账单 | 金额和日期以它为准 |
-| 招行「每日信用管家」邮件 | 前一天的交易立即计入统计和余额，不用等月账单 |
+| China Merchants Bank debit card | The balance is recorded in the account automatically. If you entered a balance by hand for the same day, yours applies |
+| China Guangfa Bank debit card | The same |
+| China Merchants Bank credit card, monthly statement | Its amounts and dates apply |
+| China Merchants Bank 「每日信用管家」 (daily credit card mail) | The transactions of the day before count in statistics and balances at once, without waiting for the monthly statement |
 
-**每日邮件和月账单会自动合并。** 你改过的分类、备注、合并和隐藏都保留。账期结束后，月账单里仍然没有的交易会进入「待处理」，由你确认是否扣款。漏收的日子由月账单补上。
+**Daily mails and the monthly statement are merged automatically.** Categories, notes, merges and hiding that you changed are kept. Transactions that are still missing in the monthly statement after the billing period has ended go to 「待处理」 (To do), where you confirm whether they were charged. Days whose mail was missed are filled in from the monthly statement.
 
-## 待处理
+## To do
 
-账本自己判断不了的事，会在这里问你。它在「导入」页的下方，「总览」右上角也会显示还有几项。
+In 「待处理」 (To do) the ledger asks you what it cannot decide by itself. It is at the bottom of the 「导入」 (Import) page, and the top right of 「总览」 (Overview) also shows how many items are open.
 
-常见的有：
+Common ones are:
 
-- 账单在等密码，或不知道是谁的
-- 两笔可能是同一笔
-- 不知道一笔钱从哪个账户付的
-- 一个商户完全判断不出分类
-- 余额和流水对不上
-- 电费、燃气费或话费的余额快用完了
+- A statement waits for a password, or it is not known whose it is
+- Two transactions may be the same one
+- It is not known which account paid
+- The category of a merchant cannot be judged at all
+- A balance does not fit the transactions
+- The balance of electricity, gas or phone is about to run out
 
-付给个人的转账、红包和扫码付款会合成一项，选一次分类即可。个别不同的，可以在「流水」里单独修改。
+Transfers, red packets and QR code payments to people are put together as one item. Choose the category once. If single ones are different, change them in 「流水」 (Transactions).
 
-## 总览
+## Overview
 
-一眼看清家里的钱。可以按月、季、年看，并和上一期比较。
+「总览」 (Overview) shows the money of your household at a glance, by month, quarter or year, compared with the period before.
 
-![总览：净资产、收入、支出和结余](images/overview-1440.png)
+![Overview: net worth, income, spending and what is left](images/overview-1440.png)
 
-- **净资产**：全部资产减去欠款，有走势图，「净资产变动明细」说明它为什么变了。
-- **收入、支出、结余、投资收益**：本期多少，比上一期多还是少。
-- **储蓄率**：收入里存下了多少，可以在「设置」里定一个目标。
-- **支出节奏**：这一期的钱花得快还是慢。
-- **即将到期**：未来 14 天的扣款和提醒。订阅、会员这类固定支出，在「周期扣款」里登记。
+- 「**净资产**」 (Net worth): everything you have minus what you owe, with a chart. 「净资产变动明细」 (Changes in net worth) explains why it changed.
+- 「**收入**」, 「**支出**」, 「**结余**」, 「**投资收益**」 (Income, spending, what is left, investment gain): how much in this period, and whether more or less than in the one before.
+- 「**储蓄率**」 (Savings rate): how much of your income you kept. You can set a goal in 「设置」 (Settings).
+- 「**支出节奏**」 (Pace of spending): whether the money of this period goes fast or slowly.
+- 「**即将到期**」 (Due soon): payments and reminders of the next 14 days. Record fixed payments such as subscriptions and memberships in 「周期扣款」 (Recurring payments).
 
-转账和信用卡还款不算收入，也不算支出。退款会从支出里减掉。
+Transfers and credit card repayments are neither income nor spending. Refunds are taken off spending.
 
-## 流水
+## Transactions
 
-每一笔钱的记录。可以按月份、账户、分类和人筛选，也可以搜索交易对方或说明。
+「流水」 (Transactions) has the record of every payment. Filter by month, account, category and person, or search for the other party or the description.
 
-![流水：每一笔的日期、账户、分类和金额](images/transactions-1440.png)
+![Transactions: date, account, category and amount of each one](images/transactions-1440.png)
 
-- **编辑**：修改分类，或写一条备注。
-- **合并**：两笔其实是同一笔时，手工合并。合并后也可以撤销。
-- **隐藏**：让这一笔不再显示。
+- 「**编辑**」 (Edit): change the category or write a note.
+- 「**合并**」 (Merge): merge two transactions by hand if they are really the same one. You can undo this later.
+- 「**隐藏**」 (Hide): no longer show this transaction.
 
-**隐藏后会怎样：** 这笔流水不再出现在任何页面、搜索、「待处理」、「问账本」和 AI 工具里，但余额和统计不变。页面上的笔数只算能看到的流水。勾选「以后同一商户也自动隐藏」后，之后导入的同一商户也不显示。
+**What hiding does:** the transaction no longer appears on any page, in search, in 「待处理」 (To do), in 「问账本」 (Ask the ledger) or in AI tools, but balances and statistics stay the same. The number of transactions on the page counts only those you can see. If you tick 「以后同一商户也自动隐藏」 (Also hide this merchant automatically from now on), transactions of the same merchant that are imported later are not shown either.
 
-想找回来，打开筛选里的「显示已隐藏」，再点「恢复显示」。刷新页面后，这个开关会自动关闭。家人登录看不到隐藏的流水，也没有这个开关。
+To get it back, switch on 「显示已隐藏」 (Show hidden) in the filters and click 「恢复显示」 (Show again). This switch goes off when you reload the page. The family login does not see hidden transactions and does not have this switch.
 
-## 分类
+## Categories
 
-在「流水」页点「分类」，可以看到每一类花了多少，也可以管理「自动分类规则」。
+Click 「分类」 (Categories) on the 「流水」 (Transactions) page to see how much each category cost, and to manage 「自动分类规则」 (Rules for categories).
 
-账本按下面的顺序决定一笔属于哪一类，前面的优先：
+The ledger decides on a category in this order, and the first that fits applies:
 
-1. 你自己改的分类
-2. 你的规则
-3. 账单自带的分类
-4. 同一商户的其他名称
-5. 名称里的关键词
-6. AI（需要在「设置」里打开）
+1. The category you chose yourself
+2. Your rules
+3. The category in the statement
+4. Other names of the same merchant
+5. Keywords in the name
+6. AI (must be switched on in 「设置」 (Settings))
 
-**改一次就记住。** 如果原来的分类是账本猜的，改过之后，同一商户的其他流水也会跟着改。也可以在编辑时勾选「将选定分类保存为此商户的规则」。
+**It remembers a correction.** If the ledger had guessed the category, your correction also changes the other transactions of the same merchant. When you edit, you can also tick 「将选定分类保存为此商户的规则」 (Save this category as the rule for this merchant).
 
-**猜的会标出来。** AI 不确定时会再问一次，选最可能的分类，并标为「AI 猜的」。本机猜的标为「猜的」。在分类筛选里选「猜的」，可以一起检查。
+**Guesses are marked.** If the AI is not sure, it is asked once more and chooses the most likely category, marked 「AI 猜的」 (Guessed by AI). Guesses made on your device are marked 「猜的」 (Guessed). Choose 「猜的」 (Guessed) in the category filter to check them together.
 
-**认出的个人姓名不会发给 AI。** 付给个人、群收款、扫码付款和像人名的名称都只在本机处理。群收款、收钱码和像人名的商户没有其他依据时，由本机猜一个分类。姓名靠规则识别，可能有遗漏。
+**Names recognised as people are not sent to AI.** Payments to people, group collections, QR code payments and names that look like those of people are handled only on your device. If there is nothing else to go by, a category for group collections, payment codes and merchants that look like people is guessed on your device. Names are recognised by rules, which can miss some.
 
-## 账户
+## Accounts
 
-所有账户和余额，包括银行卡、支付平台、信用卡和投资。点一个账户，可以看到它的走势和本月流水。
+「账户」 (Accounts) has all accounts and balances: bank cards, payment platforms, credit cards and investments. Click an account to see how it developed and its transactions of this month.
 
-![账户：余额、待核对的账户和一个账户的走势](images/accounts-1440.png)
+![Accounts: balances, accounts to check, and the chart of one account](images/accounts-1440.png)
 
-- **填写余额**：还没填余额的账户列在页面顶部。填 App 里现在显示的数字，信用卡填欠款。
-- **更新余额**：以后在账户详情里点「更新余额」。
-- **新增账户**：账单读不到的账户也可以加进来，手工填写余额。
+- **Enter balances**: accounts without a balance are at the top of the page. Enter the number that the app shows now, and for a credit card the amount owed.
+- 「**更新余额**」 (Update balance): click this later in the details of an account.
+- 「**新增账户**」 (Add account): you can also add accounts whose statements cannot be read, and enter the balance by hand.
 
-有几个账户的记法和 App 里不一样：
+Some accounts are recorded differently than in the app:
 
-| 账户 | 怎么记 |
+| Account | How it is recorded |
 |---|---|
-| 支付宝里的钱 | 都记在「余额宝」，账单写「账户余额」的也一样 |
-| 支付宝基金 | 单独记在「支付宝基金」 |
-| 花呗和各银行的信用购 | 在同一份账单里，记在同一个账户 |
-| 招行信用卡 | 每人只有一份账单，所以名下所有招行信用卡记在一个账户。余额填全部卡的欠款合计，每笔流水显示卡号尾号 |
+| Money in Alipay | All under 「余额宝」 (Yu'e Bao), also when the statement says 「账户余额」 (Account balance) |
+| Alipay funds | Separately, under 「支付宝基金」 (Alipay funds) |
+| 花呗 (Huabei) and the 信用购 (Credit Purchase) of the banks | They are on the same statement and are recorded in the same account |
+| China Merchants Bank credit cards | There is only one statement per person, so all cards of a person are in one account. Enter the total owed on all cards. Each transaction shows the last digits of its card |
 
-已经转出、还没到账的钱算「在途」，也计入净资产。
+Money that has left one account and not arrived yet is 「在途」 (in transit) and also counts in net worth.
 
-## 两个人的账户
+## Accounts of two people
 
-两个人可以合用一本账。每个账户属于其中一个人，默认叫「我」和「家人」，在「设置 → 两个人的名字」里可以改。
+Two people can share one ledger. Every account belongs to one of them. By default they are called 「我」 (Me) and 「家人」 (Family). You can change this in 「设置 → 两个人的名字」 (Settings → Names of the two people).
 
-两个人都有账户后，账户名旁边会标出是谁的。「账户」页可以切换看全部或一个人，「流水」可以按人筛选。「总览」始终是全家合计，在途的钱也只算在全部里。
+Once both people have accounts, the name is shown next to each account. The 「账户」 (Accounts) page can switch between everybody and one person, and 「流水」 (Transactions) can be filtered by person. 「总览」 (Overview) is always the total of the household, and money in transit counts only for everybody together.
 
-**账本怎么知道是谁的：**
+**How the ledger knows whose it is:**
 
-- 支付宝按账单里的账号识别。
-- 微信账单只有昵称。第一次遇到新昵称时会问你，之后就记住。
-- 账单没写是谁的、又已经有两个人时，会在「待处理」里问。回答之前，那份账单不计入账本。
+- Alipay is recognised by the account in the statement.
+- A WeChat statement has only a nickname. A new nickname is asked about once and then remembered.
+- If a statement does not say whose it is and there are already two people, 「待处理」 (To do) asks. Until you answer, that statement does not count in the ledger.
 
-先导入的人保留原来的账户，第二个人的余额宝、花呗、零钱通和基金会另开账户。只有第二个人付过款的银行卡，也会归到第二个人。归错了就在「编辑账户」里改，以后导入和更新都不会改回来。
+The person whose statement is imported first keeps the existing accounts. New accounts are opened for the Yu'e Bao, Huabei, 零钱通 (Lingqiantong) and funds of the second person. Bank cards that only the second person has paid with also go to the second person. If one is assigned wrongly, change it in 「编辑账户」 (Edit account). Later imports and updates do not change it back.
 
-**两个人之间的钱不会算错：**
+**Money between the two is not counted wrongly:**
 
-- 互相转账：两边的账单都有时，合并为一笔转账，不算收入，也不算支出。
-- 亲情卡和代付：只算一次，记在付款的人那边。付款人的账单还没导入时，这笔留在「待处理」，不计入合计。
+- Transfers to each other: when the statements of both sides are there, they are merged into one transfer, which is neither income nor spending.
+- 亲情卡 (family card) and payments by somebody else for you: they count once, for the person who paid. While the statement of that person is not imported yet, the transaction stays in 「待处理」 (To do) and does not count in the totals.
 
-这两个名字和 [家人登录](#家人登录) 无关，也不会发给 DeepSeek。
+These two names have nothing to do with the [family login](#family-login), and are not sent to DeepSeek.
 
-## 投资
+## Investments
 
-基金和股票的持仓、市值和收益。净值和收盘价自动更新。
+「投资」 (Investments) has the holdings, market value and gains of funds and stocks. Prices update by themselves.
 
-![投资：持仓市值、收益和资产配置](images/investments-1440.png)
+![Investments: market value, gains and how the money is spread](images/investments-1440.png)
 
-- **支付宝基金**：导入支付宝账单后，持仓自动生成。从账单推算的份额会标「份额为估算」。点「更新份额」填入支付宝显示的数字就能更正。
-- **其他基金和股票**：先在「账户」里建一个投资账户，再点「新增持仓」。之后的买卖和分红用「录入交易」登记。
-- **收益**：分为本月收益、持有收益和已实现的收益。价格或成本缺少时显示「未知」，不会当作零。
+- **Alipay funds**: holdings are created automatically after you import an Alipay statement. Shares worked out from the statements are marked 「份额为估算」 (Shares are estimated). Click 「更新份额」 (Update shares) and enter the number that Alipay shows to correct them.
+- **Other funds and stocks**: first create an investment account in 「账户」 (Accounts), then click 「新增持仓」 (Add holding). Record later purchases, sales and dividends with 「录入交易」 (Enter trade).
+- **Gains**: they are split into the gain of this month, the gain of what you hold and the realised gain. If a price or cost is missing, it says 「未知」 (Unknown) and does not count it as zero.
 
-## 生活缴费
+## Utilities
 
-推算电费、水费、燃气费、话费和加油费每月大概多少，加起来多少。**推算不会改变支出、分类、余额和净资产。** 有一项还没有数字时，不显示合计。
+「生活缴费」 (Utilities) estimates how much electricity, water, gas, phone and petrol cost per month, and how much in total. **Estimates do not change spending, categories, balances or net worth.** If one item has no figure yet, no total is shown.
 
-![生活缴费：每月大概多少，电费在第几档](images/utilities-1440.png)
+![Utilities: about how much per month, and the price tier of electricity](images/utilities-1440.png)
 
-### 怎么算出来的
+### How it is worked out
 
-缴费按收款方和说明识别，并归入对应的分类。你自己选过的分类不变，放到别的分类的缴费不参与推算。
+Payments are recognised by payee and description and put into the matching category. Categories that you chose yourself stay as they are, and payments that you put into another category are not used for the estimates.
 
-一次充值算到下一次充值为止，三天内的几笔算一次。最近一次充值之后，用去年同期的用量，没有时用最近的用量，这时给出的范围更宽。
+A top-up counts until the next one, and several within three days count as one. For the time after the last top-up, the usage of the same period last year is used, or the most recent usage if there is none. The range shown is then wider.
 
-### 让电费和燃气费更准
+### Make electricity and gas more accurate
 
-- **录入账单**：照着供应商 App 填每个月的用量和金额，可以一次填多个月。有账单的月份显示「账单」，其他月份才是「推算」。这些账单不会成为流水。
-- **录入余额或读数**：推算会经过这个数字，并显示之前差了多少。
-- **单价**：在页面最后，点开可以查看和修改。
+- 「**录入账单**」 (Enter bills): copy the usage and amount of each month from the app of your supplier, for several months at once if you like. Months with a bill show 「账单」 (Bill), only the others are 「推算」 (Estimate). These bills do not become transactions.
+- 「**录入余额或读数**」 (Enter a balance or meter reading): the estimate then passes through this number and shows how far off it was before.
+- **Unit prices**: they are at the end of the page. Open them to view or change them.
 
-推算用电量、现在在第几档、离下一档还有多少度，都需要电价。没有电价时只推算金额。
+Estimating the usage, the price tier you are in and how many kWh are left until the next one needs the price of electricity. Without a price, only the amount is estimated.
 
-目前只有选择浙江时，会预填官方的一户一表峰谷阶梯价。其他省份请照电费账单或当地供电公司公布的价格填写，也可以改为不分峰谷。谷电占比由账单推出，没有账单时按一半猜。某月账单和单价相差 3% 以上时，会提示「电价可能变了」。燃气费的单价没有找到官方来源，所以留空。
+At present, only choosing Zhejiang fills in the official tiered peak and off-peak price for households with their own meter. For other provinces, enter the prices from your electricity bill or those published by your local supplier. You can also switch to one price without peak and off-peak. The share of off-peak electricity is worked out from the bills, and guessed as half without bills. If the bill of a month differs from the unit prices by 3% or more, it says 「电价可能变了」 (The electricity price may have changed). No official source was found for the unit price of gas, so it is empty.
 
-### 加油和油价
+### Petrol and petrol prices
 
-加油站和加油卡的付款都算加油费，在加油站买的其他东西也算。停车、洗车、过路费和充电不算。页面显示近 12 个月加了几次油，每次一般多少钱。
+Payments at petrol stations and for petrol cards all count as petrol, including other things bought at the station. Parking, car washes, tolls and charging do not count. The page shows how often you filled up in the last 12 months and the usual amount.
 
-选了省份后，旁边会显示当地今天的油价。它每天早上 9 点从东方财富的公开列表读取，请求里没有省份，也没有账本里的任何内容。读取失败时保留上次的价格，超过 3 天没有更新会注明。油价不参与推算。
+If you chose a province, today's local petrol price is shown beside it. It is read every morning at 9 from a public list of Eastmoney. The request contains neither the province nor anything from the ledger. If reading fails, the last price is kept, and after more than 3 days without an update this is noted. Petrol prices are not used in the estimates.
 
-### 充值提醒
+### Reminder to top up
 
-电费、燃气费和话费如果是先充值再用，余额可能在 10 天内用完时，「待处理」和「即将到期」会提醒充值，写明推算的日期和一般充多少。它不是欠款。
+If you top up electricity, gas or phone in advance and the balance may run out within 10 days, 「待处理」 (To do) and 「即将到期」 (Due soon) remind you, with the estimated date and the usual amount. This is not a debt.
 
-充值的流水导入后，提醒自动消失。点「知道了」后，要到下次充值、余额又快用完时才再提醒。已经登记为周期扣款的缴费不提醒。
+The reminder disappears when the top-up transaction is imported. After 「知道了」 (Got it), it reminds you again only when the balance is about to run out after the next top-up. Payments that you already recorded as recurring give no reminder.
 
-用 Docker 时，环境变量 `LEDGER_PETROL_PROVINCE` 可以指定油价的省份，写 `none` 就不读取。
+With Docker, the environment variable `LEDGER_PETROL_PROVINCE` can set the province for petrol prices, and `none` reads no prices.
 
-## 可以优化的地方
+## What could be better
 
-账本自己算出的问题，例如银行卡里闲钱较多、某类支出比平时多、固定扣款涨价了。每一条都写着依据的数字和下一步。
+「可以优化的地方」 (What could be better) lists what the ledger found by itself, for example a lot of idle money on bank cards, a kind of spending that is higher than usual or a recurring payment that became more expensive. Each item shows the figures behind it and a next step.
 
-「总览」显示前三条。点进去可以看到全部，还有资金分布和还缺的数据。数字全部由账本计算，缺数据时说明缺什么，不猜。
+![What could be better: two points with the figures behind them](images/findings.webp)
 
-「不适合我」会隐藏一条，直到它的数字明显变化。
+「总览」 (Overview) shows the first three. Open it to see all, together with where the money is and which data is still missing. All figures are calculated by the ledger. If data is missing, it says what is missing and does not guess.
 
-**AI 建议默认关闭。** 打开前，页面会显示将要发给 DeepSeek 的完整内容：只有编号、固定说明、类型和比例，没有金额、账户、基金、商户和日期。打开后，导入账单、填写余额或进入新的月份，并且结果有明显变化时，会自动分析，每天最多一次。也可以点「重新分析」。
+「不适合我」 (Not for me) hides an item until its figures change clearly.
 
-所有内容仅供参考，不构成投资建议。
+**AI suggestions are off by default.** Before you switch them on, the page shows the complete content that will be sent to DeepSeek: only numbers that identify each item, fixed descriptions, types and ratios, without amounts, accounts, funds, merchants and dates. When they are on, an analysis runs automatically after an import, after entering a balance or in a new month if the results changed clearly, once a day at most. You can also click 「重新分析」 (Analyse again).
 
-## 问账本
+Everything is for reference only and is not investment advice.
 
-点右上角的「问账本」，直接用中文提问，例如「我的钱现在都放在哪」。它需要你在「设置」里填写 DeepSeek key。第一次使用前会说明发送什么，同意后才开始，可以随时在设置里关闭。
+## Ask the ledger
 
-- **只能查，不能改。** 它不能修改账本，也不会访问其他地址。
-- **看得到依据。** 回答下面列出查了什么，可以点开对应的页面。
-- **会核对数字。** 发现找不到来源的数字时，会先让 AI 重新查证并改写一次。仍然找不到来源的，会单独列出来请你核对。
+Click 「问账本」 (Ask the ledger) at the top right and ask directly in Chinese, for example 「我的钱现在都放在哪」 (Where is all my money now). It needs a DeepSeek key, which you enter in 「设置」 (Settings). Before the first use it explains what is sent, and starts only after you agree. You can switch it off in the settings at any time.
 
-**会发给 DeepSeek 的：** 你的问题、这次对话和查到的结果，包括金额、商户、账户和基金名称。个人姓名会遮住，卡号最多四位。你自己写进问题里的内容会原样发送。
+![Ask the ledger: a question and its answer](images/ask.webp)
 
-对话只保存在当前的浏览器标签页里。同一时间只回答一个问题。
+- **It can look, but not change.** It cannot change the ledger and does not visit other addresses.
+- **You can see what the answer is based on.** Below the answer it lists what was looked up, and you can open the page for it.
+- **It checks figures.** If a figure without a source is found, the AI is first asked to check again and rewrite the answer once. Figures that still have no source are listed separately for you to check.
 
-默认使用 `deepseek-v4-pro`，环境变量 `DEEPSEEK_CHAT_MODEL` 可以更换。分类和「可以优化的地方」使用 `DEEPSEEK_MODEL`。
+**What is sent to DeepSeek:** your question, this conversation and the results that were looked up, including amounts, merchants, and names of accounts and funds. Names of people are masked, and card numbers have at most four digits. What you write in the question yourself is sent as it is.
 
-## 连接 AI 工具
+The conversation is kept only in the current browser tab. Only one question is answered at a time.
 
-让 Claude Code、Codex 等工具读取账本，帮你查账和对账。你给每个工具一个令牌，并决定它「只看」还是「可以修改」。
+The default model is `deepseek-v4-pro`, and the environment variable `DEEPSEEK_CHAT_MODEL` can change it. Categories and 「可以优化的地方」 (What could be better) use `DEEPSEEK_MODEL`.
 
-它改过的每一处都列在「设置」里的「AI 改过的内容」，可以撤销一条，也可以撤销同一轮的全部修改。你或账单之后又改过的内容会保持不变，并说明原因。
+## Connect AI tools
 
-连接方法、能做什么和不能做什么，见 [连接 AI 工具](mcp.md)。
+Let tools like Claude Code and Codex read the ledger, look things up for you and help you reconcile. You give each tool a token and decide whether it is 「只看」 (View only) or 「可以修改」 (Can change).
 
-## 家人登录
+Everything it changed is listed under 「AI 改过的内容」 (Changed by AI) in 「设置」 (Settings). You can undo one change, or all changes of the same round. What you or a statement changed again afterwards stays as it is, and the page says why.
 
-给家人一个单独的密码，只能看，不能改。在「设置 → 家人登录」里设置，至少 8 个字符，不能和你的密码相同。家人在同一个登录页输入它。
+For how to connect, and what it can and cannot do, see [Connect AI tools](mcp.md).
 
-家人能看到总览、流水和备注、分类、账户、投资和生活缴费。看不到「导入」、「待处理」、「设置」、「可以优化的地方」和隐藏的流水，也看不到持仓成本和累计收益。不过交易记录里有每次买入的金额。完整的对照见 [权限表](../README.md#谁能看谁能改)。
+## Family login
 
-更换或移除这个密码后，用旧密码登录的家人会立即退出。
+Give your family a password of their own, with which they can look but not change anything. Set it in 「设置 → 家人登录」 (Settings → Family login), with at least 8 characters and different from your own. Your family enters it on the same login page.
 
-桌面版只能在那台电脑上打开。要让家人用自己的手机或电脑看，请用 [Docker](docker.md) 安装。
+Your family sees the overview, transactions and notes, categories, accounts, investments and utilities. They do not see 「导入」 (Import), 「待处理」 (To do), 「设置」 (Settings), 「可以优化的地方」 (What could be better) or hidden transactions, and not the cost and total gain of holdings. But the trades show the amount of each purchase. For the full comparison, see the [table of permissions](../README.md#who-can-see-and-change-what).
 
-## 设置
+When you change or remove this password, family members logged in with the old one are logged out at once.
 
-| 项目 | 用来做什么 |
+The desktop app can only be opened on its own computer. If your family should look at it on their own phone or computer, install it with [Docker](docker.md).
+
+## Settings
+
+| Item | What it is for |
 |---|---|
-| 自动收账单 | 从邮箱自动导入账单，见 [自动收账单](mailbox.md) |
-| DeepSeek AI | 填写 key，打开或关闭自动分类和「问账本」 |
-| 储蓄率目标 | 「总览」里用来比较的目标 |
-| 两个人的名字 | 账户旁边显示的名字 |
-| 所在省份 | 显示当地油价。选浙江时还会填好电价 |
-| 修改登录密码 | 需要先输入旧密码。修改后，你在其他设备上要重新登录，家人不受影响 |
-| 家人登录 | 设置、更换或移除家人的密码 |
-| 连接 AI 工具（MCP） | 创建和撤销令牌，查看和撤销 AI 的修改 |
+| 「自动收账单」 (Automatic collection) | Import statements from your mailbox automatically, see [Automatic collection](mailbox.md) |
+| 「DeepSeek AI」 | Enter the key, and switch automatic categories and 「问账本」 (Ask the ledger) on or off |
+| 「储蓄率目标」 (Savings rate goal) | The goal that 「总览」 (Overview) compares with |
+| 「两个人的名字」 (Names of the two people) | The names shown next to the accounts |
+| 「所在省份」 (Province) | Show the local petrol price. Choosing Zhejiang also fills in the electricity price |
+| 「修改登录密码」 (Change the login password) | Asks for the old password first. Afterwards you must log in again on your other devices, and your family is not affected |
+| 「家人登录」 (Family login) | Set, change or remove the password of your family |
+| 「连接 AI 工具（MCP）」 (Connect AI tools) | Create and revoke tokens, view and undo changes by AI |
 
-页面右上角的「退出」结束当前登录。
+「退出」 (Log out) at the top right of the page ends the current login.
 
-备份不在页面上。每天自动备份一次，立即备份和恢复的做法见 [桌面版](desktop.md#备份和恢复) 和 [Docker](docker.md#备份)。
+Backups are not on the pages. One is made automatically every day. For how to make one now and how to restore, see [Desktop app](desktop.md#backup-and-restore) and [Docker](docker.md#backup).
 
-用环境变量 `LEDGER_PASSWORD_HASH` 设定密码时，页面上没有「修改登录密码」。
+If the password is set with the environment variable `LEDGER_PASSWORD_HASH`, 「修改登录密码」 (Change the login password) is not on the page.

@@ -1,95 +1,95 @@
-# 桌面版（Mac 和 Windows）
+# Desktop app (Mac and Windows)
 
-[English](desktop.en.md)
+[简体中文](desktop.zh-CN.md)
 
-桌面版把账本装成一个普通的应用，不需要 Docker。只有这台电脑能打开它，手机和其他电脑不能访问。想让家人在手机上看，请用 [Docker](docker.md)。
+The desktop app installs the ledger as an ordinary application, without Docker. Only this computer can open it. Phones and other computers cannot reach it. If your family should see it on their phones, use [Docker](docker.md).
 
-| 系统 | 需要 | 下载 |
+| System | Needs | Download |
 |---|---|---|
-| Mac，M 系列芯片 | macOS 13 或更新 | `mac-arm64.dmg` |
-| Mac，Intel 芯片 | macOS 13 或更新 | `mac-x64.dmg` |
-| Windows，64 位 | Windows 10 或 11 | `win-x64.exe` |
+| Mac with M series chip | macOS 13 or newer | `mac-arm64.dmg` |
+| Mac with Intel chip | macOS 13 or newer | `mac-x64.dmg` |
+| Windows, 64-bit | Windows 10 or 11 | `win-x64.exe` |
 
-安装包没有签名，因为签名需要付费的开发者账号，所以系统会提醒。请只从 [下载页](https://github.com/zhangshaoke/home-ledger/releases) 下载。下面的步骤根据系统的说明写成，不同版本的文字可能略有不同。
+The installers are not signed, because signing needs a paid developer account. That is why the system warns you. Download only from the [download page](https://github.com/zhangshaoke/home-ledger/releases). The steps below follow the documentation of the systems. The wording can differ a little between versions.
 
-## Mac 第一次打开
+## First start on a Mac
 
-1. 打开 dmg，把「家庭账本」拖进「应用程序」，再从「应用程序」里打开它。
-2. 系统会说无法验证它是否包含恶意软件。点「完成」，**不要点「移到废纸篓」**。
-3. 打开「系统设置 → 隐私与安全性」，向下找到「安全性」，在「家庭账本」那一行点「仍要打开」。
-4. 再确认一次。系统可能要求输入 Mac 的密码或使用触控 ID。
+1. Open the dmg, drag 「家庭账本」 (Home Ledger) into Applications, and open it from Applications.
+2. The system says that it cannot verify whether the app contains malware. Click Done. **Do not click Move to Trash.**
+3. Open System Settings → Privacy & Security and scroll down to Security. In the line about 「家庭账本」 (Home Ledger), click Open Anyway.
+4. Confirm once more. The system may ask for the password of your Mac or for Touch ID.
 
-以后可以直接打开。安装新版本后，可能要再允许一次。在 macOS 15 及以后，右键选「打开」不能跳过这些步骤。
+After that you can open it directly. After installing a new version, you may have to allow it once more. On macOS 15 and later, right-clicking and choosing Open does not skip these steps.
 
-Apple 的说明：[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)。公司或学校管理的 Mac 可能不允许这样做。
+Apple's explanation: [Safely open apps on your Mac](https://support.apple.com/en-us/102445). A Mac managed by a company or school may not allow this.
 
-## Windows 第一次打开
+## First start on Windows
 
-1. 浏览器可能提醒这个文件不常下载，选择保留。
-2. 双击安装包。看到「Windows 已保护你的电脑」时，点「更多信息」，再点「仍要运行」。发布者会显示为未知。
-3. 安装过程没有问题要回答，也不需要管理员权限。装好后账本会自己打开。
+1. The browser may warn that this file is not commonly downloaded. Choose to keep it.
+2. Double-click the installer. When you see "Windows protected your PC", click More info and then Run anyway. The publisher is shown as unknown.
+3. The installation asks no questions and needs no administrator rights. The ledger opens by itself afterwards.
 
-**智能应用控制**：打开了这项功能的 Windows 11 会阻止没有签名的应用，而且不能只为一个应用放行，见 [Microsoft 的说明](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)（英文）。我们不建议为了账本关闭它，请改用 [Docker](docker.md)。
+**Smart App Control**: Windows 11 with this feature switched on blocks apps without a signature, and you cannot allow just one app, see [Microsoft's explanation](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) (in English). We do not recommend switching it off for the ledger. Use [Docker](docker.md) instead.
 
-## 核对下载的文件
+## Check the downloaded file
 
-下载页的 `SHA256SUMS` 列出每个文件的校验值。Mac 在终端里执行 `shasum -a 256 文件名`，Windows 执行 `certutil -hashfile 文件名 SHA256`，结果应当相同。
+`SHA256SUMS` on the download page lists the checksum of each file. On a Mac, run `shasum -a 256 FILENAME` in Terminal. On Windows, run `certutil -hashfile FILENAME SHA256`. The result should be the same.
 
-## 使用
+## Use
 
-第一次打开时设置登录密码，至少 8 个字符，省份可以不选。
+When you open it for the first time, set a login password of at least 8 characters. You can leave the province empty.
 
-关闭窗口后账本继续运行，收账单、更新价格和备份。它的图标在屏幕右上角的菜单栏（Mac）或任务栏右下角（Windows），菜单里有：
+After you close the window, the ledger keeps running to collect statements, update prices and make backups. Its icon is in the menu bar at the top right of the screen (Mac) or at the bottom right of the taskbar (Windows). Its menu has:
 
-- **打开家庭账本**、**在浏览器打开**
-- **立即备份**、**从备份恢复…**
-- **打开数据文件夹**
-- **开机时启动**，默认关闭
-- **忘记密码…**，删除旧的登录密码，下次打开时设置新的。账目、邮箱和其他设置不变
-- **关于**，显示版本、数据的位置和下载页
-- **退出**，结束所有后台工作
+- 「**打开家庭账本**」 (Open Home Ledger), 「**在浏览器打开**」 (Open in the browser)
+- 「**立即备份**」 (Back up now), 「**从备份恢复…**」 (Restore from a backup…)
+- 「**打开数据文件夹**」 (Open the data folder)
+- 「**开机时启动**」 (Start with the computer), off by default
+- 「**忘记密码…**」 (Forgot password…): deletes the old login password, and you set a new one the next time you open it. Records, mailbox and other settings do not change
+- 「**关于**」 (About): shows the version, where the data is and the download page
+- 「**退出**」 (Quit): ends all background work
 
-电脑关机、睡眠或账本退出时，不收邮件，也不备份。再次运行后，会补上错过的备份和价格更新。
+While the computer is off or asleep, or the ledger is not running, it collects no mail and makes no backups. When it runs again, it catches up on missed backups and price updates.
 
-页面的地址是 `http://127.0.0.1:3690`，只有这台电脑能打开。3690 被别的程序占用时，会用下一个空闲的端口，并一直保留这个新端口。
+The address of the page is `http://127.0.0.1:3690`, and only this computer can open it. If another program uses 3690, the next free port is used, and the ledger keeps this new port from then on.
 
-## 数据在哪
+## Where the data is
 
-| 系统 | 文件夹 |
+| System | Folder |
 |---|---|
 | Mac | `~/Library/Application Support/Home Ledger` |
 | Windows | `%APPDATA%\Home Ledger` |
 
-- `data`：数据库 `ledger.db`、原始账单 `originals`、密码和 key `secrets`、备份 `backups`。菜单里的「打开数据文件夹」打开的就是它。
-- `logs/ledger.log`：日志。
-- `settings.json`：端口等设置。
+- `data`: the database `ledger.db`, original statements in `originals`, passwords and keys in `secrets`, backups in `backups`. 「打开数据文件夹」 (Open the data folder) in the menu opens this one.
+- `logs/ledger.log`: the log.
+- `settings.json`: the port and other settings.
 
-账本运行时，不要移动或修改这些文件，也不要把文件夹放进同步盘。
+Do not move or change these files while the ledger is running, and do not put the folder into a synced drive.
 
-## 备份和恢复
+## Backup and restore
 
-每天凌晨 3 点自动备份，保留 30 天。安装新版本后，如果要改动数据库，会先备份；备份失败时会停下，不改动账本。
+A backup is made every day at 3 in the morning and kept for 30 days. After a new version is installed, a backup is made first if the database has to change. If that backup fails, it stops and does not change the ledger.
 
-备份在 `data/backups`，请定期复制到移动硬盘或另一台设备。**备份只有数据库**，不含原始账单、密码、授权码、key 和令牌。换电脑前请先看 [备份里有什么](backup.md)。
+The backups are in `data/backups`. Copy them regularly to an external disk or another device. **A backup holds the database only**, without original statements, passwords, authorization code, keys and tokens. Before you change computers, read [What is in a backup](backup.md).
 
-「从备份恢复…」会先检查所选的文件，再替换现在的账本。原来的数据库会改名留在数据文件夹里。登录密码不变。
+「从备份恢复…」 (Restore from a backup…) first checks the file you chose and then replaces the current ledger. The previous database is renamed and stays in the data folder. The login password does not change.
 
-## 更新
+## Update
 
-没有自动更新。菜单里的「关于」可以打开下载页。
+There is no automatic update. 「关于」 (About) in the menu can open the download page.
 
-- **Windows**：直接运行新的安装包，不用先退出。它会结束正在运行的账本，换成新版本。
-- **Mac**：先在菜单栏图标里选「退出」，再把新的「家庭账本」拖进「应用程序」，选择替换。
+- **Windows**: just run the new installer. You do not need to quit first. It ends the running ledger and replaces it with the new version.
+- **Mac**: first choose 「退出」 (Quit) in the menu of the menu bar icon. Then drag the new 「家庭账本」 (Home Ledger) into Applications and choose to replace the old one.
 
-数据和程序分开存放，会保留。新版本改过的数据库不能再用旧版本打开。
+The data is stored apart from the program and is kept. A database changed by a new version can no longer be opened with an old version.
 
-## 卸载
+## Uninstall
 
-- **Windows**：在「设置 → 应用」里卸载。
-- **Mac**：先关闭菜单里的「开机时启动」，再选「退出」，然后把应用移到废纸篓。
+- **Windows**: uninstall it in Settings → Apps.
+- **Mac**: first switch off 「开机时启动」 (Start with the computer) in the menu, then choose 「退出」 (Quit), and then move the app to the Trash.
 
-**数据会保留**，重新安装后可以接着使用。要彻底删除，请自己删除上面的 `Home Ledger` 文件夹。删除后不能恢复。
+**The data is kept**, and you can continue with it after installing again. To remove it completely, delete the `Home Ledger` folder above yourself. This cannot be undone.
 
-## 出问题时
+## If something goes wrong
 
-账本不能启动时，窗口会说明原因，并可以打开日志。日志可能含有个人信息，发到 issue 前请先读一遍，把真实内容换成虚构的。
+If the ledger cannot start, the window explains why and can open the log. The log may contain personal information. Read it before you post it in an issue, and replace real content with invented content.

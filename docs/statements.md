@@ -1,31 +1,31 @@
-# 账单说明
+# Statements
 
-[English](statements.en.md)
+[简体中文](statements.zh-CN.md)
 
-能读的账单、怎样导出，以及账本怎样处理它们。**报告问题时不要上传真实账单**，请看 [怎样做一份虚构样本](../CONTRIBUTING.md#怎样做一份虚构样本)。
+Which statements can be read, how to export them, and what the ledger does with them. **Do not upload a real statement when you report a problem.** See [How to make an invented sample](../CONTRIBUTING.md#how-to-make-an-invented-sample).
 
-## 怎样导出
+## How to export
 
-App 的菜单名称会变，找不到时在 App 里搜索「账单」或「流水」。
+The menu names in these apps change. If you cannot find one, search the app for 「账单」 (bills) or 「流水」 (transactions).
 
-**微信**：「我 → 服务 → 钱包 → 账单」，在「常见问题」里选「下载账单」，用途选「用于个人对账」。文件发到邮箱或微信，解压密码在微信支付的消息里。用于材料证明的 PDF 不能读取。一次能导出的时间有限，要更久的账单时分几次导出。
+**WeChat**: 「我 → 服务 → 钱包 → 账单」 (Me → Services → Wallet → Bills), then under 「常见问题」 (FAQ) choose 「下载账单」 (Download bills), with the purpose 「用于个人对账」 (For personal reconciliation). The file is sent to your mailbox or to WeChat. The password for the archive is in the messages of WeChat Pay. The PDF that serves as proof for other parties cannot be read. One export covers a limited time. For a longer time, export several times.
 
-**支付宝**：「我的 → 账单」，右上角「…」，选「开具交易流水证明」，用途选「用于个人对账」，发送到邮箱。解压密码在支付宝的消息里。盖章的 PDF 不能读取。
+**Alipay**: 「我的 → 账单」 (Me → Bills), 「…」 at the top right, then 「开具交易流水证明」 (Issue a transaction statement), with the purpose 「用于个人对账」 (For personal reconciliation), and send it to your mailbox. The password for the archive is in the messages of Alipay. The stamped PDF cannot be read.
 
-**招商银行信用卡**：在掌上生活或招商银行把账单方式设为电子邮件。可以 [自动接收](mailbox.md)，或在邮箱里把邮件另存为 EML 上传。「每日信用管家」是招行每天发的邮件，列出前一天的交易，做法相同。
+**China Merchants Bank credit card**: in the 掌上生活 (CMB Life) or China Merchants Bank app, set the statement to be sent by mail. You can have it [collected automatically](mailbox.md), or save the mail as EML in your mailbox and upload it. 「每日信用管家」 (daily credit card mail) is a mail that the bank sends every day with the transactions of the day before. It works the same way.
 
-**招商银行储蓄卡**：在招商银行 App 搜索「流水打印」，选择储蓄卡和时间段，发送到邮箱。上传邮件里的压缩包，或解压出的 PDF。
+**China Merchants Bank debit card**: search for 「流水打印」 (Print transactions) in the China Merchants Bank app, choose the debit card and the period, and send it to your mailbox. Upload the archive from the mail, or the PDF inside it.
 
-**广发银行储蓄卡**：导出「个人账户交易流水证明」PDF 并上传，再填写打开密码。
+**China Guangfa Bank debit card**: export the 「个人账户交易流水证明」 (Personal account transaction statement) as PDF and upload it, then enter the password for opening it.
 
-账单可以一次上传一份，单个文件最多 8 MB。日期重叠没有关系。
+You can upload one statement at a time, 8 MB per file at most. Overlapping dates are no problem.
 
-## 细节
+## Details
 
-- 支持微信 CSV / XLSX 和支付宝的 UTF-8 或 GB18030 CSV。ZIP 支持 AES 和 ZipCrypto，包含 CSV、XLSX 或 PDF。PDF 支持招行储蓄卡和广发储蓄卡流水，逐行核对余额，对不上时整个文件不导入。只保存卡号末四位，户名显示为「本人」。原始上传内容按文件摘要保存在私有数据卷。解压后的内容在内存处理，密码只在请求和解析线程中使用，不保存。账单里的姓名、支付宝账号和微信昵称不保存，只保存用 `secrets/logins.key` 算出的标记，密钥不在数据库和备份里。密钥丢失时，下次启动会按原始文件重新识别；原始文件也不在时，以后导入可能会再问一次是谁的。设有打开密码的 PDF 支持 RC4、AES-128 和 AES-256，仅限制打印或复制的 PDF 直接导入。ZIP 里的 PDF 先用 ZIP 密码尝试打开，打不开时该 PDF 单独成为一条等待密码的记录，仍加密的 PDF 按原始文件保存，ZIP 密码不必再填。
-- 每次上传上限 8 MiB，ZIP 和 XLSX 合计展开上限 32 MiB、128 个条目，解析时限 15 秒，每批 20,000 行。拒绝链接、非账单 ZIP 嵌套、以及扩展名与内容不符的文件。
-- 批次记录报告各账单的解析、跳过和拒绝计数。表头笔数不同时显示差异。相同账单及重叠来源行去重，无单号的相同行保留出现次数，跨账单重复会显示待核对原因。
-- 金额 API 使用整数分，日期使用账单的上海本地时间。无法确认资金归属的已扣款交易保留交易金额和核对原因。余额只使用有证据归属的账户分录。转账对方账户缺失时使用在途资金。
-- 支付宝基金的买入、卖出和现金分红由后台自动生成持仓，放在「支付宝基金」账户。15:00 前按当天净值、之后按下一个交易日净值，扣除申购费后推算份额；卖出按到账前第二个交易日的净值。分红能证明账单之前还有份额时补为期初持仓。基金名称只在本机与公开列表比对，只有基金代码会发往行情网站。「更新份额」填入的数字优先，之后的导入在它的基础上增减。
-- 「每日信用管家」按主题识别，邮箱接收时还检查发件地址。只要有一行无法识别，整封邮件都不导入，并在「待处理」提示。每日交易与月账单按卡号、金额、日期和商户配对，记账日可以更晚。外币交易用月账单里的交易地金额配对，月账单印的卡号尾号不同也可以；没有印交易地金额时按商户配对。配对前只按原币显示，当月提示人民币金额以月账单为准。商户前后的「京东支付」「Apple Pay」等支付方式单独显示，设备尾号不显示，分类、规则、隐藏和配对只看商户。
-- 批次数据和记账结果原子提交。处理中断可重新上传相同文件，等待密码的批次可在重启后继续解压。
+- Supported are WeChat CSV / XLSX and Alipay CSV in UTF-8 or GB18030. ZIP supports AES and ZipCrypto and may contain CSV, XLSX or PDF. PDF supports the transactions of China Merchants Bank and China Guangfa Bank debit cards. The balance is checked row by row, and if it does not add up, the whole file is not imported. Only the last four digits of the card number are saved, and the account holder is shown as 「本人」 (Myself). The original upload is saved in the private data volume under the digest of the file. Extracted content is processed in memory. Passwords are used only in the request and in the thread that reads the file, and are not saved. Names, Alipay accounts and WeChat nicknames in the statements are not saved, only a mark calculated from them with `secrets/logins.key`. This key is not in the database and not in the backups. If the key is lost, the next start recognises the statements again from the original files. If the original files are gone too, a later import may ask once more whose statement it is. PDFs with a password for opening support RC4, AES-128 and AES-256. PDFs that only restrict printing or copying are imported directly. A PDF inside a ZIP is first tried with the password of the ZIP. If that does not open it, the PDF becomes a separate record that waits for a password. The PDF is saved as the original file, still encrypted, and the password of the ZIP is not needed again.
+- Each upload is limited to 8 MiB. ZIP and XLSX are limited to 32 MiB extracted in total and 128 entries, reading to 15 seconds, and each batch to 20,000 rows. Links, nested ZIPs that are not statements, and files whose content does not match their extension are rejected.
+- The record of a batch reports how many rows of each statement were read, skipped and rejected. If the number in the header is different, the difference is shown. Identical statements and overlapping source rows are counted once. Identical rows without a transaction number keep the number of times they occur. For possible duplicates between statements, the reason to check them is shown.
+- The API for amounts uses whole cents (分), and dates use the local time of the statement in Shanghai. Transactions that were charged but whose source of money cannot be confirmed keep their amount and the reason to check them. Balances use only entries whose account is proven. If the account on the other side of a transfer is missing, the money is recorded as in transit.
+- Purchases, sales and cash dividends of Alipay funds are turned into holdings automatically in the background, in the account 「支付宝基金」 (Alipay funds). Before 15:00 the net value of the same day is used, after that the one of the next trading day, and the shares are estimated after deducting the purchase fee. Sales use the net value of the second trading day before the money arrives. If a dividend proves that there were shares before the statement begins, they are added as an opening holding. Fund names are compared with the public list only on your device. Only fund codes are sent to the price website. Numbers entered with 「更新份额」 (Update shares) take priority, and later imports add to them or subtract from them.
+- 「每日信用管家」 (daily credit card mail) is recognised by its subject. When it is collected from the mailbox, the sender address is checked too. If even one row cannot be recognised, the whole mail is not imported, and 「待处理」 (To do) says so. Daily transactions are matched with the monthly statement by card number, amount, date and merchant. The posting date may be later. Transactions in a foreign currency are matched by the amount at the place of the transaction in the monthly statement, even if the last digits of the card printed there are different. If that amount is not printed, they are matched by merchant. Until they are matched, they are shown only in the original currency, and that month says that the yuan amount follows the monthly statement. Ways of payment before or after the merchant, such as 「京东支付」 (JD Pay) and 「Apple Pay」, are shown separately. The last digits of the device are not shown. Categories, rules, hiding and matching look only at the merchant.
+- The data of a batch and the resulting entries are committed atomically. If processing is interrupted, you can upload the same file again. A batch that waits for a password can still be extracted after a restart.

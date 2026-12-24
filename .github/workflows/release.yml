@@ -135,6 +135,6 @@ jobs:
           done
           cp compose.yaml files/
           (cd files && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
-          set -- --draft --verify-tag --title "家庭账本 $VERSION" --notes-file .github/release-notes.md
+          set -- --draft --verify-tag --title "Home Ledger $VERSION" --notes-file .github/release-notes.md
           if [ "$PRERELEASE" = true ]; then set -- "$@" --prerelease; fi
           gh release create "$GITHUB_REF_NAME" files/* "$@"

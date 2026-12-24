@@ -1,36 +1,36 @@
-name: 出错了 / Something went wrong
-description: 安装、打开或使用时遇到问题 / A problem with installing, opening or using it
+name: Something went wrong / 出错了
+description: A problem with installing, opening or using it / 安装、打开或使用时遇到问题
 body:
   - type: markdown
     attributes:
       value: |
-        **这里的内容所有人都能看到，删除后也可能留下副本。**
-        不要上传真实的账单、数据库、备份或日志原件，也不要上传带真实数据的截图。打码也容易漏，请换成虚构的内容。
-
         **Everybody can see what you write here, and copies can remain after it is deleted.**
         Do not upload a real statement, database, backup or original log, or a screenshot with real data. Redacting easily misses something, so use invented content instead.
+
+        **这里的内容所有人都能看到，删除后也可能留下副本。**
+        不要上传真实的账单、数据库、备份或日志原件，也不要上传带真实数据的截图。打码也容易漏，请换成虚构的内容。
   - type: dropdown
     id: install
     attributes:
-      label: 怎么安装的 / How did you install it
-      options: [Mac 安装包 / Mac installer, Windows 安装包 / Windows installer, Docker 或 NAS / Docker or NAS, 从源码运行 / Run from source]
+      label: How did you install it / 怎么安装的
+      options: [Mac installer / Mac 安装包, Windows installer / Windows 安装包, Docker or NAS / Docker 或 NAS, Run from source / 从源码运行]
     validations: { required: true }
   - type: input
     id: version
     attributes:
-      label: 版本和系统 / Version and system
-      placeholder: 例如 1.0.0，Windows 11 / For example 1.0.0, Windows 11
+      label: Version and system / 版本和系统
+      placeholder: For example 1.0.0, Windows 11 / 例如 1.0.0，Windows 11
     validations: { required: true }
   - type: textarea
     id: steps
     attributes:
-      label: 做了什么，看到了什么 / What did you do, and what did you see
-      description: 写下每一步和出错的文字。金额、商户、姓名请换成虚构的。 / Write down every step and the text of the error. Replace amounts, merchants and names with invented ones.
+      label: What did you do, and what did you see / 做了什么，看到了什么
+      description: Write down every step and the text of the error. Replace amounts, merchants and names with invented ones. / 写下每一步和出错的文字。金额、商户、姓名请换成虚构的。
     validations: { required: true }
   - type: checkboxes
     id: private
     attributes:
-      label: 发送前 / Before you send it
+      label: Before you send it / 发送前
       options:
-        - label: 我检查过，内容里没有真实的账单、金额、姓名、卡号、邮箱、密码、令牌或 key，截图也没有真实数据 / I checked that there is no real statement, amount, name, card number, mail address, password, token or key in it, and no real data in the screenshots
+        - label: I checked that there is no real statement, amount, name, card number, mail address, password, token or key in it, and no real data in the screenshots / 我检查过，内容里没有真实的账单、金额、姓名、卡号、邮箱、密码、令牌或 key，截图也没有真实数据
           required: true

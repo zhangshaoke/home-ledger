@@ -1,84 +1,84 @@
-# Docker 和 NAS
+# Docker and NAS
 
-[English](docker.en.md)
+[简体中文](docker.zh-CN.md)
 
-需要 Docker 和 Docker Compose v2。镜像支持 x86（amd64）和 ARM（arm64）。
+You need Docker and Docker Compose v2. The image supports x86 (amd64) and ARM (arm64).
 
-## 安装
+## Install
 
-1. 在 NAS 的**本地磁盘**上新建一个文件夹，例如 `home-ledger`。
-2. 把 [compose.yaml](https://github.com/zhangshaoke/home-ledger/releases/latest/download/compose.yaml) 放进去。
-3. 在这个文件夹里执行：
+1. Create a new folder on a **local disk** of the NAS, for example `home-ledger`.
+2. Put [compose.yaml](https://github.com/zhangshaoke/home-ledger/releases/latest/download/compose.yaml) into it.
+3. Run this in the folder:
 
    ```sh
    docker compose up -d --wait
    ```
 
-4. 打开 `http://NAS 的地址:3000`，马上设置登录密码。在这之前，能打开页面的人都可以设置它。
+4. Open `http://address of the NAS:3000` and set a login password at once. Until then, anybody who can open the page can set it.
 
-用 NAS 的图形界面也可以：新建一个 Compose 项目，粘贴 `compose.yaml` 的内容并启动。
+You can also use the graphical interface of the NAS: create a Compose project, paste the content of `compose.yaml` and start it.
 
-启动后有两个容器：`web` 是页面，`worker` 负责收邮件、更新价格和备份。两个都要运行。
+After the start there are two containers: `web` is the page, and `worker` collects mail, updates prices and makes backups. Both must run.
 
-数据保存在 Docker 的命名卷里，名称是「文件夹名_data」。**换一个文件夹名启动，会得到一个新的空账本**，原来的数据仍在旧的卷里。`docker compose down` 保留数据，`docker compose down -v` 会**删除全部数据**。
+The data is stored in a named volume of Docker, called `FOLDERNAME_data`. **If you start it from a folder with another name, you get a new, empty ledger.** The old data is still in the old volume. `docker compose down` keeps the data, `docker compose down -v` **deletes all data**.
 
-不要把数据卷改到 SMB、NFS、WebDAV 或同步盘上，数据库在那里可能损坏。
+Do not move the data volume to SMB, NFS, WebDAV or a synced drive. The database can be damaged there.
 
-## 设置
+## Settings
 
-不需要任何设置就能运行。要改时，在 `compose.yaml` 旁边新建 `.env` 文件，每行一项，再执行 `docker compose up -d --wait`。
+It runs without any settings. To change something, create a file `.env` next to `compose.yaml` with one setting per line, and run `docker compose up -d --wait` again.
 
-| 名称 | 用途 | 默认 |
+| Name | Purpose | Default |
 |---|---|---|
-| `LEDGER_PORT` | 页面的端口 | `3000` |
-| `LEDGER_ORIGIN` | 使用域名或 HTTPS 时的完整地址，见下文 | 空 |
-| `LEDGER_SECURE_COOKIE` | 使用 HTTPS 时设为 `true` | `false` |
-| `LEDGER_IMAGE` | 使用的镜像，可以固定版本 | `ghcr.io/zhangshaoke/home-ledger:latest` |
-| `LEDGER_PETROL_PROVINCE` | 油价的省份，优先于页面上的选择；`none` 不读取 | 空 |
-| `LEDGER_PASSWORD_HASH` | 登录密码的哈希，一般不需要。设置后以它为准，页面上不能修改密码 | 空 |
-| `DEEPSEEK_API_KEY` | DeepSeek key，也可以在页面上填写 | 空 |
-| `DEEPSEEK_MODEL`、`DEEPSEEK_CHAT_MODEL` | 分类和「问账本」使用的模型 | 见 `compose.yaml` |
-| `LEDGER_IMAP_*`、`LEDGER_SMTP_*` | 收信和发信邮箱，见 [自动收账单](mailbox.md) | 空 |
+| `LEDGER_PORT` | The port of the page | `3000` |
+| `LEDGER_ORIGIN` | The full address if you use a domain name or HTTPS, see below | empty |
+| `LEDGER_SECURE_COOKIE` | Set it to `true` if you use HTTPS | `false` |
+| `LEDGER_IMAGE` | The image to use. You can pin a version | `ghcr.io/zhangshaoke/home-ledger:latest` |
+| `LEDGER_PETROL_PROVINCE` | The province for petrol prices, takes priority over the choice on the page; `none` reads no prices | empty |
+| `LEDGER_PASSWORD_HASH` | The hash of the login password, usually not needed. If it is set, it applies, and the password cannot be changed on the page | empty |
+| `DEEPSEEK_API_KEY` | The DeepSeek key. You can also enter it on the page | empty |
+| `DEEPSEEK_MODEL`, `DEEPSEEK_CHAT_MODEL` | The models for classification and for 「问账本」 (Ask the ledger) | see `compose.yaml` |
+| `LEDGER_IMAP_*`, `LEDGER_SMTP_*` | The mailboxes for collecting and sending, see [Automatic collection](mailbox.md) | empty |
 
-`.env` 里可能有密码，请执行 `chmod 600 .env`，不要分享它。全部项目见 [.env.example](../.env.example)。
+`.env` may contain passwords. Run `chmod 600 .env` and do not share it. For all settings, see [.env.example](../.env.example).
 
-## 用什么地址打开
+## Which address to open
 
-IP 地址、`localhost`、不带点的主机名（如 `http://nas:3000`）和 `.local` 名称可以直接使用。
+IP addresses, `localhost`, host names without a dot (such as `http://nas:3000`) and `.local` names work directly.
 
-只有两种情况需要设置 `LEDGER_ORIGIN`：**使用其他域名**，或者**通过 HTTPS 的反向代理**。内容是浏览器地址栏里的协议、名称和端口，例如 `https://ledger.example.com`。没有设置时，页面会显示「这个网址不能打开账本」，或者不能登录。设置后只能用这个地址登录和修改。
+You need to set `LEDGER_ORIGIN` in two cases only: **you use another domain name**, or **you go through a reverse proxy with HTTPS**. Its value is the protocol, name and port in the address bar of the browser, for example `https://ledger.example.com`. If it is not set, the page shows 「这个网址不能打开账本」 (This address cannot open the ledger), or you cannot log in. Once it is set, you can log in and make changes only through this address.
 
-这样可以防止恶意网站借用你的浏览器访问账本。
+This prevents malicious websites from using your browser to reach the ledger.
 
 ## HTTPS
 
-用 `http://` 打开时，密码和内容在网络里没有加密。需要加密时，在账本前面放一个提供 HTTPS 的反向代理，许多 NAS 自带这个功能，然后在 `.env` 写：
+When you open it with `http://`, the password and the content are not encrypted in the network. If you need encryption, put a reverse proxy with HTTPS in front of the ledger. Many NAS devices have one built in. Then write in `.env`:
 
 ```text
-LEDGER_ORIGIN=https://你的域名
+LEDGER_ORIGIN=https://YOUR-DOMAIN
 LEDGER_SECURE_COOKIE=true
 ```
 
-代理要保留 `Host`，或把请求转发到本机地址。
+The proxy must keep `Host`, or forward the requests to an address of the same machine.
 
-## 从外面访问
+## Access from outside
 
-**不要做端口转发，也不要放到公网。** 可以用 Tailscale 这样的工具让自己的手机接入家里的网络。用 Tailscale 的 IP 地址可以直接打开；用它的域名或 Tailscale Serve 的 HTTPS 时，按上一节设置。
+**Do not use port forwarding, and do not put it on the public internet.** You can use a tool like Tailscale to connect your own phone to your home network. The IP address of Tailscale works directly. For its domain name or the HTTPS of Tailscale Serve, set it up as in the section above.
 
-## 备份
+## Backup
 
-每天 03:00（北京时间）自动备份数据库，保留最近 30 天。新备份检查通过后才删除旧的。**备份只有数据库**，不含原始账单、密码、授权码、key 和令牌，见 [备份里有什么](backup.md)。
+The database is backed up automatically every day at 03:00 (Beijing time), and the last 30 days are kept. Old backups are deleted only after the new one was checked. **A backup holds the database only**, without original statements, passwords, authorization code, keys and tokens, see [What is in a backup](backup.md).
 
-立即备份，再把全部备份复制到当前文件夹：
+Make a backup now, then copy all backups into the current folder:
 
 ```sh
 docker compose exec -T worker ledger-maintenance backup
 docker compose cp worker:/data/backups ./ledger-backups
 ```
 
-请把它放到另一台设备上。里面是你的全部流水，没有加密。
+Put the copy on another device. It contains all your transactions and is not encrypted.
 
-想连原始账单、密码和 key 一起保存，就在停止时复制整个数据文件夹。谁拿到这份副本，谁就能使用你的邮箱授权码和 key，请特别小心保管：
+To save the original statements, passwords and keys as well, copy the whole data folder while the ledger is stopped. Anybody who gets this copy can use the authorization code of your mailbox and your keys, so keep it especially safe:
 
 ```sh
 docker compose stop
@@ -86,7 +86,7 @@ docker compose cp web:/data ./ledger-data
 docker compose up -d --wait
 ```
 
-## 更新
+## Update
 
 ```sh
 docker compose exec -T worker ledger-maintenance backup
@@ -95,46 +95,46 @@ docker compose stop worker
 docker compose up -d --wait
 ```
 
-先停止 `worker`，旧版本就不会在升级时处理数据。更新后的第一次启动可能多花一些时间。用 `docker compose ps` 确认两个容器都是 healthy。
+`worker` is stopped first, so that the old version does not process data during the upgrade. The first start after an update can take a little longer. Use `docker compose ps` to confirm that both containers are healthy.
 
-想自己决定何时换版本，在 `.env` 里写 `LEDGER_IMAGE=ghcr.io/zhangshaoke/home-ledger:1.0.0`。
+To decide yourself when to change the version, write `LEDGER_IMAGE=ghcr.io/zhangshaoke/home-ledger:1.0.0` in `.env`.
 
-新版本改过的数据库不能给旧版本使用。要退回旧版本，先恢复更新前的备份，再改回旧的镜像。
+A database changed by a new version cannot be used by an old version. To go back to an old version, first restore the backup from before the update, then change back to the old image.
 
-## 恢复
+## Restore
 
 ```sh
 docker compose stop
-docker compose run --rm --no-deps --entrypoint ledger-maintenance worker restore /data/backups/文件名.db
+docker compose run --rm --no-deps --entrypoint ledger-maintenance worker restore /data/backups/FILENAME.db
 docker compose up -d --wait
 ```
 
-`docker compose run --rm --no-deps --entrypoint ls worker /data/backups` 列出已有的备份。两个容器还在运行时，恢复会停下，不做任何改动。恢复前会检查备份，原来的数据库改名为 `ledger.db.replaced-…` 留在数据卷里。登录密码不变。
+`docker compose run --rm --no-deps --entrypoint ls worker /data/backups` lists the existing backups. If the two containers are still running, the restore stops and changes nothing. The backup is checked before the restore, and the previous database is renamed to `ledger.db.replaced-…` and stays in the data volume. The login password does not change.
 
-在新设备上恢复：先按上面安装并启动一次，设置密码，再把备份放进去。
+Restore on a new device: first install and start it once as described above and set a password. Then put the backup in place.
 
 ```sh
-docker compose cp ./ledger-backups/文件名.db worker:/data/backup-to-restore.db
+docker compose cp ./ledger-backups/FILENAME.db worker:/data/backup-to-restore.db
 docker compose stop
 docker compose run --rm --no-deps --user root --entrypoint chown worker node:node /data/backup-to-restore.db
 docker compose run --rm --no-deps --entrypoint ledger-maintenance worker restore /data/backup-to-restore.db
 docker compose up -d --wait
 ```
 
-然后按 [要重新填写的内容](backup.md#在另一台电脑上恢复后) 逐项检查。
+Then go through [what you must enter again](backup.md#after-a-restore-on-another-computer), one by one.
 
-## 忘记密码
+## Forgotten password
 
-密码不能找回，只能重设。账本的数据不受影响。
+The password cannot be recovered, only set again. The data in the ledger is not affected.
 
 ```sh
 docker compose exec -T web rm /data/secrets/owner-password
 docker compose restart web
 ```
 
-然后马上打开页面，设置新密码。在这之前，能打开页面的人都可以设置它。
+Then open the page at once and set a new password. Until then, anybody who can open the page can set it.
 
-使用 `LEDGER_PASSWORD_HASH` 时，要换成新密码的哈希。下面的命令在输入时不显示密码（zsh 或 bash），结果写进 `.env`，再执行 `docker compose up -d --wait`：
+If you use `LEDGER_PASSWORD_HASH`, replace it with the hash of the new password. The commands below do not show the password while you type it (zsh or bash). Write the result into `.env`, then run `docker compose up -d --wait`:
 
 ```sh
 read -rs ledger_password
@@ -142,7 +142,7 @@ printf '%s' "$ledger_password" | docker compose run --rm --no-deps -T --entrypoi
 unset ledger_password
 ```
 
-## 从源码构建
+## Build from source
 
 ```sh
 git clone https://github.com/zhangshaoke/home-ledger.git
@@ -150,13 +150,13 @@ cd home-ledger
 docker compose -f compose.yaml -f compose.build.yaml up -d --build --wait
 ```
 
-`compose.yaml` 单独使用时下载已发布的镜像，加上 `compose.build.yaml` 才从源码构建。之后的每条 `docker compose` 命令也要带上这两个文件。
+`compose.yaml` alone downloads the published image. Only together with `compose.build.yaml` is it built from source. Every later `docker compose` command also needs both files.
 
-## 出问题时
+## If something goes wrong
 
 ```sh
 docker compose ps
 docker compose logs --tail 100 web worker
 ```
 
-日志可能含有个人信息。发到 issue 前请先读一遍，并换成虚构的内容。
+The logs may contain personal information. Read them before you post them in an issue, and replace real content with invented content.

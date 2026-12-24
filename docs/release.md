@@ -1,38 +1,38 @@
-# 发布一个版本
+# Publish a version
 
-[English](release.en.md)
+[简体中文](release.zh-CN.md)
 
-给维护者。发布前，仓库设置里要打开：Private vulnerability reporting、Dependabot security updates、Secret scanning 和 push protection，以及 main 的保护规则。
+For maintainers. Before publishing, switch these on in the settings of the repository: Private vulnerability reporting, Dependabot security updates, Secret scanning and push protection, and the protection rules for main.
 
-1. 把 `package.json` 和 `apps/desktop/package.json` 的 `version` 改成新版本，例如 `1.0.1`。两处与标签必须相同，不然发布会停止。
-2. 页面有变化时执行 `pnpm screenshots`，并查看每张图。
-3. 在 `.github/release-notes.md` 写下这个版本改了什么。
-4. 合并到 main，等 CI 通过。改过桌面版时，先手动运行一次 `Desktop` 工作流。Mac 部分要勾选 `mac`，私有仓库里 macOS 的分钟数按十倍计算。
-5. 打标签并推送：
+1. Change `version` in `package.json` and `apps/desktop/package.json` to the new version, for example `1.0.1`. Both must be the same as the tag, or the release stops.
+2. If pages changed, run `pnpm screenshots` and look at every picture.
+3. Write in `.github/release-notes.md` what changed in this version.
+4. Merge into main and wait until CI passes. If the desktop app changed, first run the `Desktop` workflow once by hand. For the Mac part, tick `mac`. In a private repository, macOS minutes count ten times.
+5. Create the tag and push it:
 
    ```sh
    git tag v1.0.1
    git push origin v1.0.1
    ```
 
-6. `release.yml` 会测试、生成安装包、推送镜像，并建立一个**草稿**。带后缀的版本（如 `v1.1.0-rc.1`）不会更新 `latest`。
-7. 下载草稿里的安装包，用 `SHA256SUMS` 核对，在 Mac 和 Windows 上各装一次，再用镜像启动一次并更新一个旧的数据库。
-8. 在 GitHub 上发布草稿。
+6. `release.yml` tests, builds the installers, pushes the image and creates a **draft**. A version with a suffix (such as `v1.1.0-rc.1`) does not update `latest`.
+7. Download the installers of the draft, check them with `SHA256SUMS`, and install one on a Mac and one on Windows. Then start the image once and update an old database with it.
+8. Publish the draft on GitHub.
 
-镜像在草稿之前就已经推送，`latest` 从那时起可以下载。需要先试用时，先发布一个 `-rc.1` 版本。
+The image is already pushed before the draft exists, and `latest` can be downloaded from that moment. If you want to try it first, publish an `-rc.1` version first.
 
-第一次推送后，镜像默认是私有的。在 GitHub 的 Packages 里把 `home-ledger` 改为公开，不然别人不能下载。
+After the first push, the image is private by default. Change `home-ledger` to public under Packages on GitHub, or other people cannot download it.
 
-标签错了或构建失败时，删除草稿和标签，修好后用**新的版本号**重来。不要让同一个版本号对应两份内容。
+If the tag is wrong or the build fails, delete the draft and the tag, fix the problem and start again with a **new version number**. Never let one version number stand for two different contents.
 
-## 从私有仓库导出
+## Export from a private repository
 
-`scripts/export-public.sh` 把一个提交的文件写进空文件夹，成为没有历史的一个新提交，作者是中性的名字。它不会推送任何东西。
+`scripts/export-public.sh` writes the files of one commit into an empty folder, as one new commit without history and with a neutral author name. It pushes nothing.
 
 ```sh
 PRIVATE_WORDS=~/private-words.txt scripts/export-public.sh HEAD /tmp/home-ledger-public
 ```
 
-`private-words.txt` 每行一个不能公开的词，例如姓名、地址、主机名和常去的商店，`#` 开头的行是注释。它必须放在仓库外面。脚本还会查找 key、邮箱地址、内网地址、用户文件夹、银行卡号、身份证号和手机号，找到任何一项就停止，不建立提交。
+`private-words.txt` has one word per line that must not become public, such as names, addresses, host names and shops you often visit. Lines that start with `#` are comments. It must be outside of the repository. The script also looks for keys, mail addresses, addresses of private networks, user folders, bank card numbers, identity card numbers and mobile numbers. If it finds any of them, it stops and creates no commit.
 
-它不能看懂图片里的文字，截图要自己看一遍。
+It cannot read the text in pictures. Look through the screenshots yourself.

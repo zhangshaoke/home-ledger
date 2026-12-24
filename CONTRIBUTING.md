@@ -1,29 +1,29 @@
-# 参与
+# Contributing
 
-[English](CONTRIBUTING.en.md)
+[简体中文](CONTRIBUTING.zh-CN.md)
 
-欢迎报告问题和提交改动。较大的改动请先开一个 issue 说明想法。
+Reports of problems and changes are welcome. For a larger change, please open an issue first and describe your idea.
 
-## 绝对不要上传真实数据
+## Never upload real data
 
-**不要在 issue、讨论、PR 或测试里附上真实的账单，也不要附上带真实数据的截图。打码的也不行。**
+**Do not attach a real statement to an issue, discussion, PR or test, and no screenshot with real data either. Not even a redacted one.**
 
-公开的内容会被复制和搜索，删除后仍可能留下副本。账单文件里还有看不见的内容，例如姓名、账号、卡号和交易单号。数据库、备份和日志也一样。
+Public content is copied and searched, and copies can remain after it is deleted. Statement files also contain things that you do not see, such as names, account numbers, card numbers and transaction numbers. The same is true for databases, backups and logs.
 
-不小心发了真实数据时，马上删除，并请 [GitHub 支持](https://support.github.com/) 清除缓存。密码、授权码、令牌和 key 要立即作废。
+If you published real data by accident, delete it at once and ask [GitHub Support](https://support.github.com/) to clear the cache. Revoke passwords, authorization codes, tokens and keys immediately.
 
-## 怎样做一份虚构样本
+## How to make an invented sample
 
-账单读不出来时，我们需要的是**格式**，不是你的数据。请新建一个空文件，自己打字写几行，不要在真实账单上修改。
+When a statement cannot be read, we need its **format**, not your data. Create a new empty file and type a few rows yourself. Do not edit a real statement.
 
-### CSV 和 XLSX
+### CSV and XLSX
 
-1. 照抄表格上方的说明文字和**表头那一行**，包括标点和空格。姓名、账号、昵称换成「测试甲」这样的名字。
-2. 写两三行内容，每一列都编造：时间用 `2026-01-02 12:00:00`，金额用 `12.34`，商户用「示例商户」，单号用 `test-1`。
-3. 出错的那一行有什么特别，例如金额带逗号、状态是少见的词，就把这个特点写进虚构的行里。
-4. 以文字粘贴到 issue。
+1. Copy the text above the table and **the header row** exactly, with punctuation and spaces. Replace names, account numbers and nicknames by a name like 「测试甲」 (Test A).
+2. Write two or three rows and invent every column: `2026-01-02 12:00:00` as the time, `12.34` as the amount, 「示例商户」 (Example merchant) as the merchant and `test-1` as the number.
+3. If something is special about the row that fails, for example an amount with a comma or a rare word as the status, put that into the invented row.
+4. Paste it into the issue as text.
 
-例如：
+For example:
 
 ```text
 微信支付账单明细
@@ -34,26 +34,26 @@
 2026-01-02 12:00:00,商户消费,示例商户,测试商品,支出,12.34,零钱,支付成功,test-1,,
 ```
 
-### PDF 和邮件
+### PDF and mail
 
-不要上传文件。用文字写下：
+Do not upload the file. Write down as text:
 
-1. 标题和每一列的表头，按从左到右的顺序。
-2. 两三行编造的内容，以及一行内容在哪里换行。
-3. 页眉、页脚和合计行的文字，内容同样编造。
-4. 有几页，是否有打开密码。
+1. The title and the header of each column, from left to right.
+2. Two or three invented rows, and where a row wraps.
+3. The text of the page header, the page footer and the row with totals, also with invented content.
+4. The number of pages, and whether there is a password for opening it.
 
-熟悉代码的人可以直接写测试。`apps/api/src/ingest/parsers/` 里的 `*.test-helper.ts` 能生成虚构的 PDF 和邮件，`apps/api/src/ingest/fixtures.test-helper.ts` 能生成虚构的 CSV、XLSX 和 ZIP。
+If you know the code, you can write a test directly. The `*.test-helper.ts` files in `apps/api/src/ingest/parsers/` make invented PDFs and mails, and `apps/api/src/ingest/fixtures.test-helper.ts` makes invented CSV, XLSX and ZIP files.
 
-### 发送前检查
+### Check before you send it
 
-从头读一遍。里面不能有你或别人的姓名、手机号、邮箱、卡号（末四位也不行）、交易单号、真实商户、真实金额和真实时间。
+Read it once from the beginning. It must not contain names, mobile numbers, mail addresses, card numbers (not even the last four digits) or transaction numbers of you or anybody else, and no real merchants, amounts or times.
 
-## 提交代码
+## Submit code
 
-[开发说明](docs/development.md) 写了怎样运行和测试。
+[Development](docs/development.md) explains how to run and test it.
 
-- 代码、注释和提交说明用英文，页面文字用简单的中文。
-- 改动要有测试，测试只用虚构数据。
-- 不要增加不必要的依赖。新依赖的许可必须与 MIT 相容，CI 会检查。
-- 提交的内容按 MIT 许可发布。
+- Code, comments and commit messages are in English, the text on the pages is in simple Chinese.
+- A change needs tests, and tests use invented data only.
+- Do not add dependencies without need. The license of a new dependency must be compatible with MIT. CI checks this.
+- What you submit is published under the MIT license.

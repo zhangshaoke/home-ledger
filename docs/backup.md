@@ -1,51 +1,51 @@
-# 备份里有什么
+# What is in a backup
 
-[English](backup.en.md)
+[简体中文](backup.zh-CN.md)
 
-自动备份和「立即备份」都只保存**数据库**，一个 `.db` 文件。
+The automatic backup and 「立即备份」 (Back up now) both save the **database** only, as one `.db` file.
 
-| 内容 | 在备份里 |
+| Content | In the backup |
 |---|---|
-| 流水、账户、余额、分类、规则、备注、待处理 | 有 |
-| 持仓、交易、固定扣款、生活缴费的账单和单价 | 有 |
-| 两个人的名字、省份、储蓄率目标、DeepSeek 的开关 | 有 |
-| AI 修改记录 | 有 |
-| **原始账单文件**（`originals`） | **没有** |
-| **登录密码、家人登录的密码** | **没有** |
-| **邮箱地址和授权码** | **没有** |
-| **在页面上保存的 DeepSeek API key** | **没有** |
-| **AI 工具的访问令牌** | **没有** |
-| 区分两个人账单用的密钥（`logins.key`） | 没有 |
-| Docker 的 `.env` | 没有 |
+| Transactions, accounts, balances, categories, rules, notes, open questions | Yes |
+| Holdings, trades, recurring payments, bills and unit prices of utilities | Yes |
+| The names of the two people, province, savings rate goal, the DeepSeek switches | Yes |
+| The record of changes by AI | Yes |
+| **Original statement files** (`originals`) | **No** |
+| **The login password and the password of the family login** | **No** |
+| **Mail address and authorization code** | **No** |
+| **The DeepSeek API key saved on the page** | **No** |
+| **Access tokens of AI tools** | **No** |
+| The key used to tell apart the statements of two people (`logins.key`) | No |
+| The `.env` of Docker | No |
 
-备份没有加密。拿到它的人能看到你的全部流水。
+A backup is not encrypted. Anybody who gets it can see all your transactions.
 
-## 在同一台设备上恢复
+## Restore on the same device
 
-备份之后记的内容会看不到。现在的数据库会改名保留。密码、授权码、key、令牌和原始账单不在数据库里，都保持现在的样子。
+You no longer see what was recorded after the backup. The current database is renamed and kept. Passwords, authorization code, keys, tokens and original statements are not in the database and all stay as they are now.
 
-## 在另一台电脑上恢复后
+## After a restore on another computer
 
-账目都在。这些要重新做：
+All your records are there. You must do these things again:
 
-1. 设置登录密码。
-2. 需要时重新设置「家人登录」。
-3. 重新填写「自动收账单」的邮箱和授权码。
-4. 重新填写 DeepSeek API key。
-5. 给 AI 工具创建新的令牌，并在那些工具里更换。
-6. 用 Docker 时，重新写 `.env`。
+1. Set a login password.
+2. If you need it, set up 「家人登录」 (Family login) again.
+3. Enter the mailbox and the authorization code of 「自动收账单」 (Automatic collection) again.
+4. Enter the DeepSeek API key again.
+5. Create new tokens for AI tools and replace them in those tools.
+6. With Docker, write `.env` again.
 
-没有原始账单文件时，**已经导入的流水不会少**，但是：
+Without the original statement files, **no transaction that was already imported is lost**, but:
 
-- 还在等密码的账单要重新上传。
-- 原始文件不能从账本里找回。需要留底时，请另外保存账单文件。
-- 两个人都有微信或支付宝时，以后导入可能会再问一次「这份账单是谁的」。
+- Statements that still wait for a password must be uploaded again.
+- The original files cannot be recovered from the ledger. If you need them for your records, keep the statement files somewhere else.
+- If both people have WeChat or Alipay, a later import may ask once more 「这份账单是谁的」 (Whose statement is this).
 
-## 想完整搬家
+## If you want to move everything
 
-复制整个数据文件夹，而不是备份。它包含上面的全部内容，也包含授权码和 key，请特别小心保管。
+Copy the whole data folder instead of a backup. It contains everything above, including the authorization code and the keys, so keep it especially safe.
 
-- **桌面版**：先在菜单里选「退出」，再复制 [数据文件夹](desktop.md#数据在哪) 里的 `data`。在新电脑上先打开一次账本再退出，用它替换新的 `data`，然后打开。
-- **Docker**：见 [备份](docker.md#备份) 里复制整个数据文件夹的命令。
+- **Desktop app**: first choose 「退出」 (Quit) in the menu, then copy `data` from the [data folder](desktop.md#where-the-data-is). On the new computer, open the ledger once and quit it, replace the new `data` with your copy, and open it again.
+- **Docker**: see the commands for copying the whole data folder under [Backup](docker.md#backup).
 
-复制完成后，不要让两台设备同时收同一个邮箱，也请在旧设备上删除数据。
+After copying, do not let two devices collect from the same mailbox at the same time, and delete the data on the old device.

@@ -1,24 +1,24 @@
-# 连接 AI 工具（MCP）
+# Connect AI tools (MCP)
 
-[English](mcp.en.md)
+[简体中文](mcp.zh-CN.md)
 
-Claude Code、Codex 等工具可以通过 MCP 查询、核对和更正账本，也能读取「可以优化的地方」，地址是网页地址加 `/mcp`。没有令牌时无法读取。打开「设置」，把「连接 AI 工具」里的那句话发给 AI 工具，它会读取 `/skill.md` 并装好技能。再创建一个访问令牌，按它给出的命令粘贴到自己的终端，令牌不经过对话。也可以展开页面上的命令直接连接。连接后，金额和商户会发给你所用的模型。
+Tools like Claude Code and Codex can query, check and correct the ledger through MCP, and also read 「可以优化的地方」 (What could be better). The address is the address of the page plus `/mcp`. Without a token, nothing can be read. Open 「设置」 (Settings) and send the sentence under 「连接 AI 工具」 (Connect AI tools) to your AI tool. It reads `/skill.md` and installs the skill. Then create an access token and paste it into your own terminal with the command that the tool gives you. The token does not go through the conversation. You can also expand the commands on the page and connect directly. Once connected, amounts and merchants are sent to the model that you use.
 
-- 创建令牌时选「只看」或「可以修改」，默认「只看」，创建后不能更改。「只看」的令牌看不到任何修改功能。每个工具用自己的令牌，最多 10 个，可以单独撤销。拿到令牌的人可以读取账本里的全部内容。
-- 可以查：收支与净资产、账户余额、分类支出、流水、投资、固定扣款、生活缴费推算和数据完整度，以及对账用的余额来历、信用卡每期账单和之后的还款、每个来源覆盖哪些日子、一笔流水的全部来源、待处理和分类规则。程序只给事实，由模型判断。
-- 「可以修改」还能改分类、备注和规则，补记、更正、合并或拆开流水，关联退款，填写余额，回答待处理，新建和修改账户、持仓、交易和定期支出。检查与页面相同。
-- 补记的流水标着「AI 补记」。之后账单带来同一笔时，以账单为准，只算一次，备注和分类保留。先导入账单再补记也一样。
-- 「设置」里的「AI 改过的内容」列出每条修改的时间、令牌、理由和前后内容，可以撤销一条，或撤销同一轮的全部修改。你或账单之后又改过的内容保持不变，并会说明。
-- 修改前可以先试算会影响哪些支出、余额和净资产，包括以前哪些月末会变。同一请求发两次只写一次。每小时最多 60 条修改。每天第一次修改前自动备份数据库。
-- 不能通过 MCP 处理的有：密码、令牌、key、邮箱、家人登录、上传文件、彻底删除，以及隐藏的流水。
-- 令牌只能打开 `/mcp`，只显示一次，服务器只保存哈希。撤销后立即失效。
-- `/skill.md` 不需要登录，只包含使用说明和账本的地址，不含账本数据。
-- 个人姓名会遮住，卡号最多给出末四位。原始账单、密码、key 和邮箱配置不会提供。
+- When you create a token, choose 「只看」 (View only) or 「可以修改」 (Can change). The default is 「只看」 (View only), and it cannot be changed afterwards. A 「只看」 (View only) token does not see any function for changes. Give each tool its own token, 10 at most. Each can be revoked separately. Anybody who gets a token can read everything in the ledger.
+- It can look up: income, spending and net worth, account balances, spending by category, transactions, investments, recurring payments, estimates of utilities and how complete the data is. For reconciliation it can also look up where a balance comes from, each credit card statement and the repayments after it, which days each source covers, all sources of a transaction, open questions and category rules. The program only gives facts, the model judges.
+- 「可以修改」 (Can change) can also change categories, notes and rules, add, correct, merge or split transactions, link refunds, enter balances, answer open questions, and create and change accounts, holdings, trades and recurring payments. The checks are the same as on the page.
+- Transactions added this way are marked 「AI 补记」 (Added by AI). If a statement brings the same transaction later, the statement applies, it counts only once, and the note and category are kept. It is the same if you import the statement first and add the transaction afterwards.
+- 「AI 改过的内容」 (Changed by AI) in 「设置」 (Settings) lists the time, token, reason and the content before and after each change. You can undo one change, or all changes of the same round. What you or a statement changed again afterwards stays as it is, and the page says so.
+- Before a change, the tool can try out which spending, balances and net worth it would affect, including which past month ends would change. The same request sent twice is written only once. There are at most 60 changes per hour. The database is backed up automatically before the first change of each day.
+- These cannot be handled through MCP: passwords, tokens, keys, mailbox, family login, uploading files, deleting for good, and hidden transactions.
+- A token opens only `/mcp`. It is shown only once, and the server saves only its hash. It stops working as soon as it is revoked.
+- `/skill.md` needs no login. It contains only instructions and the address of the ledger, and no ledger data.
+- Names of people are masked, and at most the last four digits of a card number are given. Original statements, passwords, keys and the mailbox settings are never provided.
 
-## 地址和安全
+## Address and security
 
-- 桌面版的地址通常是 `http://127.0.0.1:3690/mcp`。端口被占用时会换成下一个空闲的，之后保持不变。只有同一台电脑上的工具能连接。设置页给出的命令已经包含正确的地址。
-- `/mcp` 和 `/skill.md` 接受的地址与页面相同，见 [用什么地址打开](docker.md#用什么地址打开)。反向代理需要保留 `Host`，或转发到本机地址。
-- 用 `http://` 连接时，同一网络里的设备可能截获令牌和账本内容。需要加密时见 [HTTPS](docker.md#https)。
-- 令牌的哈希在数据文件夹的 `secrets/mcp-access.json`，数据库备份不包含它。恢复数据库不会让已撤销的令牌重新生效。复制整个数据文件夹后，请检查令牌列表，撤销不需要的。
-- 不要把令牌发到 issue、对话或截图里。
+- The address of the desktop app is usually `http://127.0.0.1:3690/mcp`. If the port is in use, it changes to the next free one and then stays the same. Only tools on the same computer can connect. The commands on the settings page already contain the right address.
+- `/mcp` and `/skill.md` accept the same addresses as the page, see [Which address to open](docker.md#which-address-to-open). A reverse proxy must keep `Host`, or forward to an address of the same machine.
+- When you connect with `http://`, devices in the same network may intercept the token and the content of the ledger. If you need encryption, see [HTTPS](docker.md#https).
+- The hashes of the tokens are in `secrets/mcp-access.json` in the data folder. A backup of the database does not contain them. Restoring the database does not make revoked tokens valid again. After copying the whole data folder, check the list of tokens and revoke those you do not need.
+- Do not post tokens in issues, conversations or screenshots.

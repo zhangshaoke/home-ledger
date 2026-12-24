@@ -1,217 +1,249 @@
-# 家庭账本
+<div align="center">
 
-[English](README.en.md)
+<img src="docs/images/icon.png" width="88" alt="">
 
-把微信、支付宝和银行的账单放进来，它会自己整理成一本账：每个月花了多少、存下多少，家里的钱都在哪。一个人可以用，两个人也可以合用一本。
+<h1>Home Ledger</h1>
 
-**三种方式运行：** Mac 应用、Windows 应用，或者用 Docker 装在 NAS 上，全家用手机看。
+<p>A private ledger for your household, built from WeChat Pay, Alipay and bank statements.</p>
 
-> 只能读**中国大陆**的部分账单。只在自己的电脑或家里的网络使用，**不要放到公网上**。
+<p>
+  <a href="https://github.com/zhangshaoke/home-ledger/releases/latest"><img src="https://img.shields.io/github/v/release/zhangshaoke/home-ledger?label=release&color=2b5fae&labelColor=3b4252" alt="Latest release"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Docker-2b5fae?labelColor=3b4252" alt="Runs on macOS, Windows and Docker"></a>
+  <a href="https://github.com/zhangshaoke/home-ledger/pkgs/container/home-ledger"><img src="https://img.shields.io/badge/image-amd64%20%7C%20arm64-2b5fae?labelColor=3b4252" alt="Docker image for amd64 and arm64"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b5fae?labelColor=3b4252" alt="MIT license"></a>
+</p>
 
-![总览：净资产、收入、支出和结余](docs/images/overview-1440.png)
+<p><a href="https://github.com/zhangshaoke/home-ledger/releases/latest">Download</a> · <a href="#documentation">Documentation</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
-图里的数据全部是虚构的。
+<br>
 
-**目录：** [主要功能](#主要功能) · [特色](#特色) · [谁能看，谁能改](#谁能看谁能改) · [安装](#安装) · [第一次使用](#第一次使用) · [能读哪些账单](#能读哪些账单) · [数据和隐私](#数据和隐私) · [备份和更新](#备份和更新) · [常见问题](#常见问题) · [适合谁，不适合谁](#适合谁不适合谁)
+<img src="docs/images/hero.webp" alt="The overview in a desktop window and on a phone: net worth, income, spending and what is left"><br><sub>For statements from mainland China. The interface is in Chinese. All figures in the pictures are invented.</sub>
 
-## 主要功能
+</div>
 
-### 账单进来，账就记好了
+<br>
 
-- **读账单**：上传微信、支付宝、招商银行和广发银行的账单文件，里面的流水会自动记进账本。也可以让它从你的邮箱自动收取。
-- **同一笔只算一次**：用微信付款、从银行卡扣钱，两份账单里都有这一笔，账本会合并成一笔。
-- **支出不会虚高**：自己账户之间的转账和信用卡还款不算支出，退款会从支出里减掉，用家人的亲情卡付的钱也只算一次。
-- **自动分类**：餐饮、购物、交通等会自己分好。猜错了改一次，同一个商户以后就照你的来。
-- **拿不准就问你**：账本判断不了的，会放在「待处理」里等你回答。
+## Why Home Ledger
 
-![流水：每一笔的日期、账户、分类和金额](docs/images/transactions-1440.png)
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>No manual entry</b><br>Your records come from your statements, and you only answer what the ledger cannot decide.</td>
+    <td width="50%" valign="top"><b>Every purchase counts once</b><br>A WeChat payment that also appears on your bank statement becomes one record, and transfers and repayments are not spending.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>On your own device</b><br>Statements and records stay with you, without a sign-up and without a server of ours.</td>
+    <td width="50%" valign="top"><b>Useful without AI</b><br>AI is off until you turn it on, and only the chat with your ledger needs it.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Made for two</b><br>Two people share one ledger, and every account shows whose it is.</td>
+    <td width="50%" valign="top"><b>Clear about what it does not know</b><br>Estimates are marked as estimates, and missing data is named instead of guessed.</td>
+  </tr>
+</table>
 
-### 看清钱花在哪，还剩多少
+<br>
 
-- **总览**：收入、支出、结余和净资产在一页里，可以按月、季、年看，并和上一期比较。
-- **账户**：银行卡、余额宝、零钱、信用卡和投资放在一起，每个账户都能看到余额和变化。
-- **两个人，一本账**：每个账户标着是谁的，可以看全家，也可以只看一个人。
-- **可以优化的地方**：指出闲钱太多、某类支出变多、固定扣款涨价这样的问题，并写出下一步可以做什么。
+## A look inside
 
-### 投资和生活缴费也在一起
+### All your payments in one list
 
-- **基金和股票**：净值和收盘价自动更新，看得到市值、本月收益和累计收益。支付宝基金的持仓会从账单里自动生成，其他的自己录入。
+Upload statements, or let the ledger collect them from your mailbox. It merges duplicates and sorts each payment into a category. Correct a wrong guess once, and the same merchant follows from then on.
 
-![投资：持仓市值、收益和资产配置](docs/images/investments-1440.png)
+<img src="docs/images/transactions.webp" alt="A list of transactions with date, merchant, account, type, category and amount"><br><sub>Six transactions from two people. The purchase on the family card was paid by somebody else, so it is not counted until that person's statement is there. The transfer between the two is not spending.</sub>
 
-- **生活缴费**：推算电费、水费、燃气费、话费和加油费每月大概多少。电费、燃气费和话费如果是先充值再用，余额快用完时会提醒你。
+### See what could be better
 
-![生活缴费：每月大概多少，电费在第几档](docs/images/utilities-1440.png)
+The ledger points out idle cash, categories that grew and recurring payments that became more expensive. Each point shows its figures and a next step.
 
-### 想问就问，想在哪看就在哪看
+<img src="docs/images/findings.webp" alt="Two suggestions with the figures behind them"><br><sub>More cash in the bank than six months of spending need, and shopping 41% above the usual month.</sub>
 
-- **问账本**：直接用中文提问，比如「上个月花最多的是什么」。它会查账本再回答，并列出查了什么。需要你自己的 DeepSeek key。
-- **连接 AI 工具**：让 Claude Code、Codex 等工具帮你查账和对账。你决定它只能看，还是也可以修改。
-- **隐藏流水**：不想再看到的流水可以收起来，余额和统计不变。
-- **自动备份**：每天备份一次账目，保留 30 天。
-- **手机上看**：页面适合手机。需要用 Docker 安装，桌面版只能在那台电脑上打开。
+### Follow your investments without a spreadsheet
 
-<p align="center"><img src="docs/images/overview-390.png" alt="手机上的总览" width="300"></p>
+Prices of funds and stocks update by themselves. Holdings of Alipay funds are created from your statements, and you add the others yourself.
 
-每一页怎么用，见 [功能说明](docs/features.md)。
+<img src="docs/images/investments.webp" alt="Four funds with shares, market value and gains"><br><sub>Four funds with their type, account, shares, market value, total gain and gain this month.</sub>
 
-## 特色
+### Know what the household costs
 
-- **不用一笔一笔记账。** 账目来自账单，你只需要回答少数拿不准的问题。
-- **数据在你自己的设备上。** 不需要注册，也没有我们的服务器。什么时候会连接外部网络，[下面](#数据和隐私) 全部列出来了。
-- **没有 AI 也能用。** 除了「问账本」，其他功能都不需要 AI。AI 默认关闭，打开前会说明要发出什么。
-- **推算的就写推算，缺的就说缺。** 估出来的数字都有标记。数据不够时，账本会说缺什么，不会替你猜一个。
-- **AI 工具改过什么，都能查到。** 每条修改都写明时间、理由和前后内容，可以撤销。
-- **Mac、Windows 和 Docker 是同一个程序。** 页面和功能一样，以后也可以把数据搬过去。
+Electricity, water, gas, phone and petrol as a monthly estimate. If you pay in advance for electricity, gas or phone, the ledger reminds you before the balance runs out.
 
-## 谁能看，谁能改
+<img src="docs/images/utilities.webp" alt="Monthly estimates for electricity and petrol"><br><sub>Electricity at about ¥210 a month, with the current price tier. Petrol at about ¥130, with today's local price.</sub>
 
-账本有两个登录密码：你自己的，和可以另外设置的家人密码。AI 只有在你打开「问账本」或创建令牌之后，才能查账本。
+### Ask your ledger
 
-| | 你的登录 | 家人登录 | 问账本 | AI 工具「只看」 | AI 工具「可以修改」 |
-|---|---|---|---|---|---|
-| 总览、净资产 | 看 | 看 | 看 | 看 | 看 |
-| 流水和备注 | 看、改 | 看 | 看 | 看 | 看、改 |
-| 隐藏的流水 | 看、恢复 | — | — | — | — |
-| 账户和余额 | 看、改 | 看 | 看 | 看 | 看、改 |
-| 投资的市值和本月收益 | 看 | 看 | 看 | 看 | 看 |
-| 投资的成本和累计收益 | 看 | — | 看 | 看 | 看 |
-| 持仓和交易记录 | 看、改 | 看 | 看 | 看 | 看、改 |
-| 生活缴费 | 看、改 | 看 | 看 | 看 | 看 |
-| 分类统计 | 看 | 看 | 看 | 看 | 看 |
-| 分类规则、周期扣款 | 看、改 | — | 看 | 看 | 看、改 |
-| 可以优化的地方 | 看、改 | — | 看 | 看 | 看 |
-| 待处理 | 看、回答 | — | 看 | 看 | 看、回答 |
-| 导入账单 | 可以 | — | — | — | — |
-| 设置、密码、邮箱、令牌 | 可以 | — | — | — | — |
+Ask a question in Chinese. The answer comes from your records and lists what was looked up. This needs your own DeepSeek key.
 
-「—」表示看不到，也不能用。
+<img src="docs/images/ask.webp" alt="A question and an answer with a small table"><br><sub>“What did I spend the most on last month?” Housing, ¥4,200, or 29.4% of all spending.</sub>
 
-- **设置家人密码**：在「设置 → 家人登录」里填写。家人在同一个登录页输入它。要让家人在自己的手机或电脑上看，需要用 Docker 安装。
-- **收回家人登录**：更换或移除这个密码后，已经登录的家人会立即退出。
-- **隐藏的流水仍然算在合计里**：页面上不再显示这一笔，但支出和余额里包含它。
-- **给 AI 的内容会遮住人名**：「问账本」和 AI 工具看到的个人姓名会遮住，卡号最多四位。姓名靠规则识别，可能有遗漏。
-- **AI 工具不能回答的**：账单密码和「账单是谁的」只能由你在页面上处理。
-- **AI 工具的权限**：创建令牌时选「只看」或「可以修改」，之后不能更改，可以随时撤销。见 [连接 AI 工具](docs/mcp.md)。
+**Also included:** a daily backup, pages that fit a phone (with Docker), and access for tools like Claude Code and Codex. You can put away transactions that you no longer want to look at; balances and statistics stay the same. [All features](docs/features.md)
 
-## 安装
+<br>
 
-三种方式选一种。
+## Who can see and change what
+
+You can give your family a password of their own. They can look, but not change anything. AI can look things up only after you turn on the chat, 「问账本」 (Ask the ledger), or create a token for a tool.
+
+|  | You | Family | AI<br>view | AI<br>edit |
+|---|:---:|:---:|:---:|:---:|
+| Overview, net worth | ✓ | ✓ | ✓ | ✓ |
+| Records and notes | ✎ | ✓ | ✓ | ✎ |
+| Hidden records | ✎ | – | – | – |
+| Accounts and balances | ✎ | ✓ | ✓ | ✎ |
+| Investment value, gain this month | ✓ | ✓ | ✓ | ✓ |
+| Investment cost, total gain | ✓ | – | ✓ | ✓ |
+| Holdings and trades | ✎ | ✓ | ✓ | ✎ |
+| Household bills | ✎ | ✓ | ✓ | ✓ |
+| Spending by category | ✓ | ✓ | ✓ | ✓ |
+| Category rules, recurring payments | ✎ | – | ✓ | ✎ |
+| Suggestions | ✎ | – | ✓ | ✓ |
+| Open questions | ✎ | – | ✓ | ✎ |
+| Import | ✎ | – | – | – |
+| Settings, passwords, mailbox, tokens | ✎ | – | – | – |
+
+✓ view · ✎ view and edit · – no access. “AI view” is the chat and any tool with a token for 「只看」 (View only). “AI edit” is a tool with a token for 「可以修改」 (Can change).
+
+- Set the family password in 「设置 → 家人登录」 (Settings → Family login). Changing or removing it logs your family out at once.
+- To let your family look on their own devices, install with Docker.
+- Hidden transactions are no longer shown on the pages, but still count in spending and balances.
+- AI sees masked names and at most four digits of a card number. Names are recognised by rules, which can miss some.
+- AI tools cannot enter statement passwords or say whose a statement is. You can revoke a token at any time.
+
+<br>
+
+## Install
 
 ### Mac
 
-1. 在 [下载页](https://github.com/zhangshaoke/home-ledger/releases/latest) 下载 `mac-arm64.dmg`（M 系列芯片）或 `mac-x64.dmg`（Intel 芯片）。不确定时看苹果菜单的「关于本机」。
-2. 打开下载的文件，把「家庭账本」拖进「应用程序」。
-3. 从「应用程序」打开它。安装包没有签名，第一次会被系统拦下，按 [这里的步骤](docs/desktop.md#mac-第一次打开) 允许一次。
+Download [`mac-arm64.dmg`](https://github.com/zhangshaoke/home-ledger/releases/latest) for Apple silicon or [`mac-x64.dmg`](https://github.com/zhangshaoke/home-ledger/releases/latest) for Intel. Needs macOS 13 or newer.
 
-需要 macOS 13 或更新的版本。
+The app is not signed, so macOS blocks the first start. [Allow it once](docs/desktop.md#first-start-on-a-mac).
 
 ### Windows
 
-1. 在 [下载页](https://github.com/zhangshaoke/home-ledger/releases/latest) 下载 `win-x64.exe`。
-2. 双击安装，不需要管理员权限，装好后会自己打开。安装包没有签名，系统会提醒，按 [这里的步骤](docs/desktop.md#windows-第一次打开) 继续。
+Download [`win-x64.exe`](https://github.com/zhangshaoke/home-ledger/releases/latest). Needs 64-bit Windows 10 or 11.
 
-需要 64 位的 Windows 10 或 11。打开了「智能应用控制」的电脑不能安装，请改用 Docker。
+The app is not signed, so Windows shows a warning. [Continue past it](docs/desktop.md#first-start-on-windows). With Smart App Control turned on it cannot be installed; use Docker instead.
 
-### Docker 或 NAS
+### Docker
 
-适合想让全家在手机上也能看的人。新建一个文件夹，在里面执行：
+For a NAS or a home server, so that the whole family can open it on their phones. Download [`compose.yaml`](https://github.com/zhangshaoke/home-ledger/releases/latest/download/compose.yaml) into a new folder and start it there:
 
 ```sh
 curl -LO https://github.com/zhangshaoke/home-ledger/releases/latest/download/compose.yaml
 docker compose up -d --wait
 ```
 
-不需要先填任何设置。然后打开 `http://localhost:3000`，在 NAS 上是 `http://NAS 的 IP 地址:3000`。更多说明见 [Docker 和 NAS](docs/docker.md)。
+Open `http://localhost:3000`, or port 3000 at the address of your NAS, and set the password at once. Until then, anybody who can open the page can set it. [Docker and NAS](docs/docker.md)
 
-## 第一次使用
+### First use
 
-1. **设置登录密码**，至少 8 个字符。省份可以不选，它用来显示当地油价，以后能在「设置」里改。用 Docker 时请马上设置，因为在这之前，能打开页面的人都可以设置它。
-2. 打开「**导入**」，上传一份账单。压缩包或 PDF 有密码时，上传后在导入记录里填写。
-3. 看「**待处理**」，回答账本自己判断不了的问题。
-4. 打开「**账户**」，填入每个账户现在的余额，信用卡填欠款。
-5. 回到「**总览**」。以后每月导入一次，或在「设置」里打开 [自动收账单](docs/mailbox.md)。
+1. Set a password of at least 8 characters.
+2. Upload a statement under 「**导入**」 (Import).
+3. Answer the questions under 「**待处理**」 (To do).
+4. Enter today's balances under 「**账户**」 (Accounts). For a credit card, enter the amount owed.
 
-重复导入同一份账单、或日期重叠的账单都没关系，同一笔只算一次。
+After that, import once a month, or turn on [automatic collection](docs/mailbox.md). Overlapping dates are no problem.
 
-每一页怎么用，见 [功能说明](docs/features.md)。
+<br>
 
-## 能读哪些账单
+## Privacy
 
-| 来源 | 文件 | 怎么导出 |
+Everything is stored on your own device, without statistics, advertising or automatic reports. Prices of funds and stocks are looked up by their code, never with your amounts. Nothing goes to an AI service unless you turn it on or connect a tool yourself.
+
+**Use it only on your own computer or home network. Do not put it on the public internet.**
+
+<details>
+<summary><b>Every connection to the outside</b></summary>
+
+| When | To whom | What is sent |
 |---|---|---|
-| 微信 | CSV、XLSX 或带密码的 ZIP | 「我 → 服务 → 钱包 → 账单」，在「常见问题」里选「下载账单」，用途选「用于个人对账」 |
-| 支付宝 | CSV 或带密码的 ZIP | 「我的 → 账单」，右上角「…」，选「开具交易流水证明」，用途选「用于个人对账」 |
-| 招商银行信用卡 | 月账单邮件（EML） | 在邮箱里打开账单邮件，另存为 EML |
-| 招商银行信用卡 | 「每日信用管家」邮件（EML） | 同上，也可以自动接收 |
-| 招商银行储蓄卡 | PDF 或带密码的 ZIP | 招商银行 App 里搜索「流水打印」，发送到邮箱 |
-| 广发银行储蓄卡 | PDF，可以带密码 | 在广发银行导出「个人账户交易流水证明」 |
+| You hold funds or stocks: automatically | Eastmoney; Tencent if a stock is not available there | The **code** of the fund or stock, no shares and no amounts |
+| After an import of Alipay funds: automatically | Eastmoney | Only downloads the public list of funds. Names are compared on your device |
+| You chose a province: once a day | Eastmoney | Only downloads the petrol prices of the whole country. The request does not contain the province |
+| You set up automatic collection | Your own mailbox | Only reads. It does not delete or mark mails |
+| You set up reminders by mail | Your own outgoing mailbox | The reminder mails |
+| You switched on 「DeepSeek 分类」 (DeepSeek classification), off by default | DeepSeek | The **merchant names** to be classified. No amounts, times, notes or card numbers, and no personal transfers or red packets |
+| You switched on the AI suggestions of 「可以优化的地方」 (What could be better), off by default | DeepSeek | Numbers that identify each item, fixed descriptions, types and **ratios**, without amounts and names. The complete content is shown before you switch it on |
+| You use 「问账本」 (Ask the ledger), off by default | DeepSeek | Your question, this conversation and the results that were looked up, **including amounts, merchants, and names of accounts and funds**. Names of people are masked |
+| You connected an AI tool with a token | The AI tool that you chose | What it looks up, including amounts and merchants |
 
-App 的菜单名称会变，找不到时在 App 里搜索「账单」或「流水」。每一种的细节见 [账单说明](docs/statements.md)。
+Names are recognised by rules, which can miss some. If nothing may leave your device, do not turn on DeepSeek and do not create a token.
 
-## 数据和隐私
+</details>
 
-账单、数据库和密码都保存在你自己的设备上。没有统计，没有广告，也没有自动上报。
+<br>
 
-只有下面这些情况会连接外部网络：
+## Supported statements
 
-| 什么时候 | 连接谁 | 发出什么 |
-|---|---|---|
-| 有基金或股票持仓时，自动 | 东方财富；股票取不到时改用腾讯 | 基金或股票的**代码**，没有份额和金额 |
-| 导入支付宝基金后，自动 | 东方财富 | 只下载公开的基金列表，在本机比对名称 |
-| 选了省份时，每天一次 | 东方财富 | 只下载全国油价列表，请求里没有省份 |
-| 设置了自动收账单 | 你自己的邮箱 | 只读取，不删除、不标记邮件 |
-| 设置了邮件提醒 | 你自己的发信邮箱 | 提醒邮件 |
-| 打开「DeepSeek 分类」，默认关闭 | DeepSeek | 待分类的**商户名**。不发金额、时间、备注、卡号，也不发个人转账和红包 |
-| 打开「可以优化的地方」的 AI 建议，默认关闭 | DeepSeek | 编号、固定说明、类型和**比例**，没有金额和名称。打开前会显示完整内容 |
-| 使用「问账本」，默认关闭 | DeepSeek | 你的问题、这次对话和查到的结果，**包括金额、商户、账户和基金名称**。个人姓名会遮住 |
-| 用令牌连接了 AI 工具 | 你选择的 AI 工具 | 它查询的内容，包括金额和商户 |
-
-姓名靠规则识别，可能有遗漏。不想让任何内容离开设备时，不要打开 DeepSeek，也不要创建令牌。
-
-## 备份和更新
-
-- 每天凌晨 3 点自动备份，保留 30 天。备份和账本在同一个设备上，请定期复制一份到别处，并放在安全的地方，因为备份没有加密。
-- **备份只有数据库**，也就是账目、分类、余额、持仓和大部分设置。它**不含原始账单文件，也不含密码、邮箱授权码、DeepSeek key 和 AI 工具的令牌**。换电脑前请先看 [备份里有什么](docs/backup.md)。
-- 更新前先备份，数据会保留。更新：[桌面版](docs/desktop.md#更新)，[Docker](docs/docker.md#更新)。恢复：[桌面版](docs/desktop.md#备份和恢复)，[Docker](docs/docker.md#恢复)。
-
-## 常见问题
-
-**忘记密码怎么办？** 账本的数据不会丢。桌面版在图标的菜单里选「忘记密码…」，Docker 见 [重设密码](docs/docker.md#忘记密码)。
-
-**我的银行不在表里？** 可以新建账户并手工填写余额。微信和支付宝里用这张卡付的钱仍然会记录。
-
-**账单读不出来？** 请 [告诉我们](https://github.com/zhangshaoke/home-ledger/issues/new/choose)，但**绝对不要上传真实账单或带真实数据的截图**。请先看 [怎样做一份虚构样本](CONTRIBUTING.md#怎样做一份虚构样本)。
-
-**在外面也想看？** 不要做端口转发。用 Tailscale 这类工具接入家里的网络，见 [从外面访问](docs/docker.md#从外面访问)。
-
-**没有 DeepSeek 怎么分类？** 依靠账单自带的分类、你的规则和本机的关键词。
-
-## 适合谁，不适合谁
-
-适合想看清家里收支、平时用微信、支付宝和上面这些银行的人。也请先知道这几点：
-
-- 它为**一个家庭**设计，最多区分两个人的账户，不适合公司或多个家庭共用。
-- 只认识**中国大陆**的部分账单。其他账户可以手工填写余额。
-- 页面只有中文。
-- **不要把它放到公网上。** 只在自己的电脑或家里的网络使用。
-- 按现状提供，**不作任何保证**。账单格式随时可能变化，重要的数字请以银行和支付平台为准。
-- 页面上的分析和建议只供参考，**不构成投资、税务或法律建议**。
-- 这是个人开源项目，与支付宝、微信、任何银行、东方财富、腾讯和 DeepSeek 都**没有关系**，也没有得到它们的认可。
-
-## 更多说明
-
-| 想做什么 | 看哪里 |
+| From | File |
 |---|---|
-| 了解每一页怎么用 | [功能说明](docs/features.md) |
-| 导出账单，或账单读不对 | [账单说明](docs/statements.md) |
-| 在 Mac 或 Windows 上使用 | [桌面版](docs/desktop.md) |
-| 装在 NAS 上，全家一起看 | [Docker 和 NAS](docs/docker.md) |
-| 备份、恢复、换电脑 | [备份里有什么](docs/backup.md) |
-| 让账单自己进来 | [自动收账单](docs/mailbox.md) |
-| 让 AI 工具查账 | [连接 AI 工具](docs/mcp.md) |
-| 改代码或报告问题 | [开发](docs/development.md)，[参与](CONTRIBUTING.md)，[安全问题](SECURITY.md) |
+| WeChat Pay | CSV, XLSX or ZIP with a password |
+| Alipay | CSV or ZIP with a password |
+| China Merchants Bank credit card | Monthly statement or 「每日信用管家」 (daily mail), as EML or from your mailbox |
+| China Merchants Bank debit card | PDF or ZIP with a password |
+| China Guangfa Bank debit card | PDF, with or without a password |
 
-## 许可
+[How to export each of them](docs/statements.md#how-to-export). For any other account, enter the balance by hand.
 
-[MIT](LICENSE)。安装包和镜像里的第三方软件使用各自的许可，全文随软件附带。
+<br>
+
+## Questions
+
+<details>
+<summary><b>I forgot my password</b></summary>
+
+Your records are not lost. In the desktop app, choose 「忘记密码…」 (Forgot password…) in the menu of its icon. For Docker, see [Forgotten password](docs/docker.md#forgotten-password).
+
+</details>
+
+<details>
+<summary><b>My bank is not in the table</b></summary>
+
+Add an account and enter its balance by hand. What you pay with that card through WeChat or Alipay is still recorded.
+
+</details>
+
+<details>
+<summary><b>A statement cannot be read</b></summary>
+
+Please [tell us](https://github.com/zhangshaoke/home-ledger/issues/new/choose). **Never upload a real statement or a screenshot with real data.** Send an [invented sample](CONTRIBUTING.md#how-to-make-an-invented-sample) instead.
+
+</details>
+
+<details>
+<summary><b>What is in a backup, and how do I update</b></summary>
+
+A backup is made every day at 3 in the morning and kept for 30 days on the same device. It holds the database, but **not the original statements, passwords, the mailbox code, the DeepSeek key or tokens**. It is not encrypted, so keep copies in a safe place. [What is in a backup](docs/backup.md)
+
+Make a backup before you update. Your data stays. Update: [desktop app](docs/desktop.md#update), [Docker](docs/docker.md#update). Restore: [desktop app](docs/desktop.md#backup-and-restore), [Docker](docs/docker.md#restore).
+
+</details>
+
+<details>
+<summary><b>Can I open it away from home</b></summary>
+
+Yes, through a tool like Tailscale that connects you to your home network. Do not use port forwarding. [Access from outside](docs/docker.md#access-from-outside)
+
+</details>
+
+<details>
+<summary><b>How does it sort payments without AI</b></summary>
+
+With the categories in the statements, your own rules and keywords, all on your device.
+
+</details>
+
+<br>
+
+## Good to know
+
+Home Ledger is made for one household and tells apart the accounts of two people at most. It comes **without any warranty**, and statement formats can change at any time, so rely on your bank for important figures. Its analysis is **not investment, tax or legal advice**. This is a personal open source project without any connection to Alipay, WeChat, a bank, Eastmoney, Tencent or DeepSeek.
+
+## Documentation
+
+- **Use it:** [Features](docs/features.md) · [Statements](docs/statements.md) · [Automatic collection](docs/mailbox.md) · [Connect AI tools](docs/mcp.md)
+- **Run it:** [Desktop app](docs/desktop.md) · [Docker and NAS](docs/docker.md) · [Backup](docs/backup.md)
+- **Take part:** [Contributing](CONTRIBUTING.md) · [Development](docs/development.md) · [Security](SECURITY.md)
+
+## License
+
+[MIT](LICENSE). Third-party software in the installers and the image keeps its own licenses, which are included.
