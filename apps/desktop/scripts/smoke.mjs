@@ -37,14 +37,18 @@ function hiddenCopy(original) {
 
 const began = Date.now()
 const step = name => console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(6)} s  ${name}`)
-async function until(what, check, ms = 60_000) {
+/** `alive` throws when waiting has no use any more. */
+async function until(what, check, ms = 60_000, alive = () => {}) {
   for (const deadline = Date.now() + ms; ;) {
     const result = await Promise.resolve().then(check).catch(() => undefined)
     if (result) return result
+    alive()
     if (Date.now() > deadline) throw new Error(`Timed out: ${what}`)
     await delay(100)
   }
 }
+/** An app for Intel is translated at its first start on Apple silicon: its own program, and then the Node that it brings. */
+const firstStartMs = 240_000
 const running = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 async function freePort() {
   const server = createServer().listen(0, '127.0.0.1')
@@ -70,7 +74,7 @@ class App {
     const port = await freePort()
     it.process = spawn(program, [`--inspect=127.0.0.1:${port}`, ...args], { env: environment, stdio: 'ignore' })
     seen.add(it.process.pid)
-    const [target] = await until('inspector', () => fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json()))
+    const [target] = await until('inspector', () => fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json()), firstStartMs, () => it.alive())
     it.socket = new WebSocket(target.webSocketDebuggerUrl)
     it.waiting = new Map()
     it.count = 0
@@ -79,8 +83,8 @@ class App {
       it.waiting.get(message.id)?.(message)
     })
     it.socket.addEventListener('close', () => { for (const answer of it.waiting.values()) answer({ error: { message: 'The app is gone' } }) })
-    await once(it.socket, 'open')
-    await until('electron', () => it.run(`return Boolean(electron.app.isReady())`))
+    await Promise.race([once(it.socket, 'open'), once(it.socket, 'close')])
+    await until('electron', () => it.run(`return Boolean(electron.app.isReady())`), undefined, () => it.alive())
     // Answers for the dialogs, which nobody clicks here. The last ones are kept to look at.
     await it.run(`
       globalThis.shown = []; globalThis.answer = 0; globalThis.chosen = []; globalThis.opened = []
@@ -90,6 +94,10 @@ class App {
       electron.shell.openPath = async path => { opened.push(path); return '' }
       electron.shell.showItemInFolder = path => { opened.push(path) }`)
     return it
+  }
+  alive() {
+    const { exitCode, signalCode } = this.process
+    if (exitCode !== null || signalCode !== null) throw new Error(`The app ended by itself: ${signalCode ?? `exit code ${exitCode}`}`)
   }
   send(method, params) {
     if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('The app is gone'))
@@ -148,8 +156,8 @@ class App {
     for (const [, pid] of list) seen.add(pid)
     return Object.fromEntries(list)
   }
-  async ready() {
-    await until('page', async () => await this.stuck() || (await this.url()).startsWith('http://127.0.0.1:') && this.page(`Boolean(document.querySelector('#root')?.childElementCount)`), 120_000)
+  async ready(ms = 120_000) {
+    await until('page', async () => await this.stuck() || (await this.url()).startsWith('http://127.0.0.1:') && this.page(`Boolean(document.querySelector('#root')?.childElementCount)`), ms, () => this.alive())
     if (await this.stuck()) throw new Error(`The app shows: ${await this.failed()}`)
     const children = await this.children()
     assert.ok(children['dist/main.js'] && children['dist/worker.js'], 'web and worker run')
@@ -228,8 +236,11 @@ try {
   step('start while the port is taken')
   taken = createServer().listen(3690, '127.0.0.1')
   await once(taken, 'listening')
+  const start = Date.now()
   app = await App.start()
-  let origin = await app.ready()
+  const answered = Date.now()
+  let origin = await app.ready(firstStartMs)
+  console.log(`          the first start took ${((Date.now() - start) / 1000).toFixed(1)} s, the app itself answered after ${((answered - start) / 1000).toFixed(1)} s`)
   assert.notEqual(origin, 'http://127.0.0.1:3690')
   assert.equal(origin, `http://127.0.0.1:${settings().port}`)
   taken.close()
