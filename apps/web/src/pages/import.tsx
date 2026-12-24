@@ -1,0 +1,135 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { ImportBatch } from '@ledger/shared'
+import { useDailyImports, useImports, useIntake } from '../hooks'
+import { Button, Card, formatDate, Input, PageHeader, PersonTag, Pill, Segmented } from '../components'
+import { api, message } from '../api'
+import { MailboxLine } from '../mailbox'
+import { batchError, hasLockedPdf, passwordForm } from '../password'
+import { Link } from '../router'
+import { Inbox } from './inbox'
+import styles from '../styles/ui.module.css'
+
+type ImportFilter = 'all' | 'waiting' | 'completed'
+const sources: Record<string, string> = { wechat: '微信', alipay: '支付宝', cmb: '招商银行', cmb_credit: '招商银行', cmb_debit: '招行储蓄卡', cgb_debit: '广发储蓄卡' }
+const batchStatus = { pending: '待重试', waiting_password: '等待解压密码', waiting_login: '等待确认是谁的', completed: '已完成', rejected: '已拒绝' }
+const status = (batch: ImportBatch) => <Pill tone={batch.status === 'completed' ? 'blue' : batch.status === 'pending' ? 'neutral' : 'orange'}>{batchStatus[batch.status]}</Pill>
+const lockedNote = '压缩包里有 PDF 需要单独的打开密码，请在该 PDF 的导入记录中填写。'
+
+const isWaiting = ({ status }: ImportBatch) => status === 'waiting_password' || status === 'waiting_login' || status === 'pending'
+
+/** A mail comes every day, so all of them are one entry that opens. */
+function DailyMails() {
+  const { data } = useDailyImports()
+  if (!data) return null
+  const last = data.batches.find(batch => batch.day)?.day
+  return <article className={styles.batch}>
+    <div className={styles.batchHead}>
+      <div><strong>招行每日邮件</strong><small className={styles.detail}>共 {data.total} 封{last && ` · 最近 ${last}`}</small></div>
+      <Pill tone={data.failed ? 'orange' : 'blue'}>{data.failed ? `${data.failed} 封未导入` : '已完成'}</Pill>
+    </div>
+    <details><summary>{data.total > data.batches.length ? `最近 ${data.batches.length} 封` : '每封邮件'}</summary>
+      {data.batches.map(batch => <div className={styles.coverage} key={batch.id}>
+        <div className={styles.batchHead}><span>{batch.day ?? `${formatDate(batch.createdAt)} 收到`}</span>
+          {batch.status === 'completed' ? <small>{batch.coverage.reduce((sum, item) => sum + item.parsed, 0)} 笔</small> : status(batch)}</div>
+        {batch.error && <p className={styles.error}>{batchError(batch.error)}</p>}
+      </div>)}
+    </details>
+  </article>
+}
+
+function ImportHistory({ batches, page, setPage, loading, error }: {
+  batches: ImportBatch[]; page: number; setPage: (page: number) => void; loading: boolean; error: unknown
+}) {
+  const { upload, password } = useIntake()
+  const [filter, setFilter] = useState<ImportFilter>('all')
+  const [file, setFile] = useState<File>()
+  const [passwordError, setPasswordError] = useState('')
+  const busy = upload.isPending || password.isPending
+  const filtered = batches.filter(batch => filter === 'all' || (filter === 'waiting'
+    ? isWaiting(batch) : batch.status === 'completed'))
+  const dailies = useDailyImports().data
+  const showDailies = page === 1 && Boolean(filter === 'waiting' ? dailies?.batches.some(isWaiting) : dailies?.total)
+  return <main className={styles.page}>
+    <PageHeader title="导入" description="上传微信、支付宝、招行信用卡账单和「每日信用管家」邮件，或招行储蓄卡、广发储蓄卡流水。" />
+    <MailboxLine />
+    <div className={styles.importGrid}>
+      <Card title="上传账单">
+        <form className={styles.uploadForm} onSubmit={e => {
+          e.preventDefault()
+          if (file) upload.mutate(file, { onSuccess: () => setPage(1) })
+        }}>
+          <label>选择文件<Input type="file" accept=".csv,.xlsx,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
+          <p className={styles.note}>支持 CSV、XLSX、PDF、ZIP 和 EML，单个文件最多 8 MB。PDF 支持招行储蓄卡和广发储蓄卡流水。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
+          <Button type="submit" disabled={!file || busy}>{upload.isPending ? '导入中…' : '开始导入'}</Button>
+        </form>
+        {upload.error && <p role="alert" className={styles.error}>{message(upload.error)}</p>}
+        {upload.data && <p role="status" className={styles.muted}>{hasLockedPdf(upload.data) ? lockedNote : batchStatus[upload.data.status]}</p>}
+        <AiStatus />
+        {!loading && !error && page === 1 && !batches.length && <details className={styles.sectionGap}><summary>怎么拿到账单文件</summary>
+          <p className={styles.note}>微信：我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账。<br />支付宝：我的 → 账单 → 右上角「…」→ 开具交易流水证明 → 用于个人对账。<br />收到的 ZIP 不用解压，直接上传。解压密码在微信支付或支付宝的消息里。菜单名称可能会变。</p></details>}
+      </Card>
+      <Card title="导入记录" aside={<Segmented<ImportFilter> items={[
+        { value: 'all', label: '全部' }, { value: 'waiting', label: '待处理' }, { value: 'completed', label: '已完成' },
+      ]} value={filter} change={setFilter} />}>
+        {error ? <p role="alert" className={styles.error}>{message(error)}</p> : filtered.length === 0 && !showDailies && <p role={loading ? 'status' : undefined} className={styles.note}>{loading ? '正在加载…' : '暂无导入记录。'}</p>}
+        {showDailies && <DailyMails />}
+        {filtered.map(batch => <article className={styles.batch} key={batch.id}>
+          <div className={styles.batchHead}>
+            <div><strong>{batch.filename}</strong><small className={styles.detail}>{formatDate(batch.createdAt)}</small></div>
+            {status(batch)}
+          </div>
+          {hasLockedPdf(batch) && <p className={styles.note}>{lockedNote}</p>}
+          {batch.coverage.filter(item => item.source !== 'locked_pdf').map(item => <div className={styles.coverage} key={item.hash}>
+            <small>{sources[item.source] ?? item.source}<PersonTag person={item.person} />{item.person === null && '（还不知道是谁的）'} · 解析 {item.parsed} · 跳过 {item.skipped} · 拒绝 {item.rejected}</small>
+            {item.coverageNote && <p className={styles.error}>账单标注 {item.headerTotal} 条，实际读取 {item.parsed + item.skipped + item.rejected} 条。</p>}
+          </div>)}
+          {batch.error && <p role="alert" className={styles.error}>{batchError(batch.error)}</p>}
+          {batch.status === 'pending' && <small className={styles.muted}>重新上传同一个文件可继续处理。</small>}
+          {batch.status === 'waiting_login' && <p className={styles.note}>还不能确定这份账单是谁的，请在下方「待处理」中选择。选择前这份账单不计入账本。</p>}
+          {batch.status === 'waiting_password' && <form className={styles.inlineForm} onSubmit={async e => {
+            e.preventDefault()
+            const form = e.currentTarget
+            const value = String(new FormData(form).get('password') ?? '')
+            form.reset()
+            setPasswordError('')
+            try {
+              await password.mutateAsync({ id: batch.id, password: value })
+            } catch (error) {
+              setPasswordError(message(error))
+            } finally {
+              password.reset()
+            }
+          }}>
+            <label>{passwordForm(batch.filename).label}<Input type="password" autoComplete="off" name="password" required maxLength={1024} /></label>
+            <Button type="submit" secondary disabled={busy}>{passwordForm(batch.filename).submit}</Button>
+          </form>}
+        </article>)}
+        {(batches.length === 100 || page > 1) && <div className={styles.pager}>
+          <Button secondary disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>上一页</Button>
+          <span>第 {page} 页</span>
+          <Button secondary disabled={batches.length < 100 || loading} onClick={() => setPage(page + 1)}>下一页</Button>
+        </div>}
+        {passwordError && <p role="alert" className={styles.error}>{passwordError}</p>}
+      </Card>
+    </div>
+    <Inbox />
+  </main>
+}
+
+function AiStatus() {
+  const { data } = useQuery({ queryKey: ['ai-progress'], queryFn: api.aiProgress, refetchInterval: 5000 })
+  if (!data) return null
+  return <p role="status" className={styles.note}>{data.state !== 'on'
+    ? <> {data.state === 'no_key' ? '未设置 DeepSeek API key' : 'AI 分类已关闭'} · <Link href="/settings/ai">去设置</Link></>
+    : data.waitingMerchants ? `AI 正在分类 ${data.waitingMerchants} 个商户`
+      : <>已自动分类 {data.automaticRows} 笔{data.guessedRows > 0 && <>，其中 <Link href="/transactions?category=guessed">{data.guessedRows} 笔是猜的</Link></>}
+        {data.reviewMerchants > 0 && `，${data.reviewMerchants} 个商户待你确认`}</>
+  }</p>
+}
+
+export function ImportsPage() {
+  const [page, setPage] = useState(1)
+  const batches = useImports(page)
+  return <ImportHistory batches={batches.data ?? []} page={page} setPage={setPage} loading={batches.isFetching} error={batches.error} />
+}

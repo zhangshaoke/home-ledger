@@ -1,0 +1,76 @@
+export interface Account {
+  id: string
+  name: string
+  kind: string
+  mode: string
+  /** whose it is, once the accounts belong to two people */
+  person?: string
+}
+export interface Posting {
+  accountId: string
+  account: Account
+  amountCents: number
+  currency: string
+  effectiveAt: string
+}
+export interface LedgerEntry {
+  id: string
+  effectiveAt: string
+  kind: string
+  state: string
+  reason: string | null
+  counterparty: string
+  description: string
+  category: string | null
+  amountCents: number
+  currency: string
+  postings: Posting[]
+}
+export interface Transactions {
+  page: number
+  pageSize: number
+  total: number
+  accounts: Account[]
+  entries: LedgerEntry[]
+}
+export interface Coverage {
+  hash: string
+  /** locked_pdf: a PDF in an archive with a password of its own, listed as a separate batch */
+  source: 'wechat' | 'alipay' | 'cmb_credit' | 'cmb_debit' | 'cgb_debit' | 'locked_pdf'
+  parsed: number
+  skipped: number
+  rejected: number
+  headerTotal: number | null
+  coverageNote: string | null
+  /** what a card bill prints as owed on its closing day */
+  owed?: { currency: string; cents: number }[]
+  /** whose Alipay or WeChat file it is, once the accounts belong to two people. null while nobody has said. */
+  person?: string | null
+}
+export interface ImportBatch {
+  id: string
+  filename: string
+  status: 'pending' | 'waiting_password' | 'waiting_login' | 'completed' | 'rejected'
+  createdAt: string
+  completedAt: string | null
+  error: string | null
+  coverage: Coverage[]
+  /** the day of a daily card mail */
+  day: string | null
+}
+/** GET /api/imports/daily . The mails 每日信用管家, which GET /api/imports leaves out. batches has the newest days, at most 100. */
+export interface DailyImports { total: number; failed: number; batches: ImportBatch[] }
+
+/** The name of an account in a text that has no room for a tag. */
+export const accountLabel = ({ name, person }: { name: string; person?: string }) => person ? `${name}（${person}）` : name
+
+export function formatMoney(cents: number, currency = 'CNY', showPositive = false) {
+  if (!Number.isSafeInteger(cents)) throw new RangeError('Expected safe integer cents')
+  const absolute = BigInt(Math.abs(cents))
+  const units = (absolute / 100n).toLocaleString('zh-CN')
+  const fraction = (absolute % 100n).toString().padStart(2, '0')
+  const sign = cents < 0 ? '−' : showPositive && cents > 0 ? '+' : ''
+  return `${sign}${currency === 'CNY' ? '¥' : `${currency} `}${units}.${fraction}`
+}
+
+export * from './contract'

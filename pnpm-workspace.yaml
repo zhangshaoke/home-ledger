@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+  # The desktop app has dependencies and a lock file of its own.
+  - '!apps/desktop'
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
+  - '@prisma/engines'
+  - prisma
+# pdfjs-dist only extracts text here, so its optional native canvas is left out.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
+# The version that exceljs asks for brings buffers, a package without any license.
+overrides:
+  exceljs>unzipper: 0.12.5

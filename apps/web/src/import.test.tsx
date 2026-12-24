@@ -1,0 +1,49 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { DailyImports } from '@ledger/shared'
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, it } from 'vitest'
+import { batches, dailyImports, rows } from '../dev/fixtures'
+import { AmountNotice } from './display'
+import { ImportsPage } from './pages/import'
+import { TransactionRow } from './transaction-row'
+
+const render = (content: ReactNode, dailies: DailyImports = dailyImports) => {
+  const client = new QueryClient()
+  client.setQueryData(['imports', 1], batches)
+  client.setQueryData(['imports', 'daily'], dailies)
+  return renderToStaticMarkup(<QueryClientProvider client={client}>{content}</QueryClientProvider>)
+}
+
+it('lists all daily mails as one entry with their days beside the other imports', () => {
+  const html = render(<ImportsPage />)
+  expect(html).not.toContain('cmb-daily.eml')
+  expect(html.match(/招行每日邮件/g)).toHaveLength(1)
+  expect(html).toContain('共 28 封 · 最近 2026-12-21')
+  expect(html).toContain('1 封未导入')
+  expect(html).toContain('一笔都没有导入')
+  expect(html).toContain('2026-12-19')
+  for (const batch of batches) expect(html).toContain(batch.filename)
+  expect(render(<ImportsPage />, { total: 0, failed: 0, batches: [] })).not.toContain('招行每日邮件')
+})
+
+it('shows the card and the way of payment at the row, and why the yuan amount is missing', () => {
+  const row = render(<table><tbody><TransactionRow entry={rows.find(row => row.card)!} /></tbody></table>)
+  expect(row).toContain('尾号 9999 · Apple Pay')
+  expect(row).toContain('MYR 12.00')
+  expect(row).toContain('人民币金额以月账单为准')
+  expect(render(<AmountNotice values={[{ cents: 100, partial: true, reasons: ['foreign_unbilled'] }]} />)).toContain('外币交易的人民币金额以月账单为准')
+})
+
+it('says whose file it is, and which account of two a row belongs to', () => {
+  const html = render(<ImportsPage />)
+  expect(html.replace(/<[^>]*>/g, '')).toContain('支付宝 小林 · 解析 21')
+  expect(html).toContain('支付宝（还不知道是谁的） · 解析 22')
+  expect(html).toContain('等待确认是谁的')
+  const table = render(<table><tbody>{rows.map(row => <TransactionRow key={row.id} entry={row} />)}</tbody></table>)
+  const text = table.replace(/<[^>]*>/g, '|')
+  expect(text).toMatch(/余额宝\|* \|*我\|/)
+  // A transfer between the two names both, although their accounts have one name.
+  expect(table.replace(/<[^>]*>/g, '')).toContain('余额宝 我 → 余额宝 小林')
+  expect(table).toContain('由别人付款，付款人的账单里还没有这笔')
+})

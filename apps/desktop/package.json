@@ -1,0 +1,24 @@
+{
+  "name": "home-ledger",
+  "productName": "家庭账本",
+  "version": "1.0.0",
+  "description": "家庭账本",
+  "private": true,
+  "license": "MIT",
+  "author": "zhangshaoke",
+  "homepage": "https://github.com/zhangshaoke/home-ledger",
+  "main": "dist/main.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test scripts/unit.test.mjs",
+    "service": "node scripts/service.mjs",
+    "dist": "tsc && electron-builder --publish never",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "typescript": "5.9.3"
+  }
+}

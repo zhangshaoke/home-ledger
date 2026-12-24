@@ -1,0 +1,140 @@
+name: Release
+# A tag makes the image, the installers and a draft. A person reads the draft and publishes it, see docs/release.md.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        name: Compare the tag with the version in the files
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+          for file in package.json apps/desktop/package.json; do
+            test "$(node -p 'require("./" + process.argv[1]).version' "$file")" = "$version" || { echo "$file has another version than the tag"; exit 1; }
+          done
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          printf 'version=%s\nprerelease=%s\n' "$version" "$prerelease" >> "$GITHUB_OUTPUT"
+  tests:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+  desktop:
+    needs: [version, tests]
+    uses: ./.github/workflows/desktop.yml
+  build:
+    needs: [version, tests]
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Without a name. Only the last job but one gives both parts their tags.
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/home-ledger,push-by-digest=true,name-canonical=true,push=true
+      - name: Keep the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir digests && touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-digest-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+  image:
+    needs: [version, build, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-digest-*
+          path: digests
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Name both parts as one image
+        working-directory: digests
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/home-ledger
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          set -- --tag "$IMAGE:$VERSION"
+          if [ "$PRERELEASE" = false ]; then set -- "$@" --tag "$IMAGE:latest"; fi
+          for digest in *; do set -- "$@" "$IMAGE@sha256:$digest"; done
+          docker buildx imagetools create "$@"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+  draft:
+    needs: [version, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Make a draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          mkdir files
+          for name in mac-arm64.dmg mac-x64.dmg win-x64.exe; do
+            find artifacts -type f -name "Home-Ledger-$VERSION-$name" -exec cp {} files/ \;
+            test -s "files/Home-Ledger-$VERSION-$name" || { echo "The installer $name is missing"; exit 1; }
+          done
+          cp compose.yaml files/
+          (cd files && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          set -- --draft --verify-tag --title "家庭账本 $VERSION" --notes-file .github/release-notes.md
+          if [ "$PRERELEASE" = true ]; then set -- "$@" --prerelease; fi
+          gh release create "$GITHUB_REF_NAME" files/* "$@"

@@ -1,0 +1,3 @@
+# Not a part of the workspace of the service, so that its image and tests need no Electron.
+packages: []
+nodeLinker: hoisted

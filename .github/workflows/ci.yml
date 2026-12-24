@@ -1,0 +1,75 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The release runs the same tests.
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Before the installation, so that only files of the repository are read.
+      - name: Look for private data
+        run: node scripts/check-public.mjs .
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:scripts
+      # Without install scripts, so nothing downloads Electron. These tests do not start the app.
+      - name: Check the desktop app
+        run: |
+          pnpm --dir apps/desktop install --frozen-lockfile --ignore-scripts
+          pnpm --dir apps/desktop typecheck
+          pnpm --dir apps/desktop test
+      - name: Check the licenses of what is shipped
+        run: |
+          pnpm --filter @ledger/api deploy --prod --legacy "$RUNNER_TEMP/api"
+          node scripts/prune-modules.mjs "$RUNNER_TEMP/api"
+          node scripts/notices.mjs --out "$RUNNER_TEMP/notices.txt" --tree "$RUNNER_TEMP/api/node_modules" --package apps/web
+  docker:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t ledger:ci .
+      - run: docker run --rm ledger:ci node -e "require('./dist/database').connect('file:/tmp/smoke.db').then(db=>db.\$disconnect())"
+      - name: Smoke-test web, worker and maintenance
+        env:
+          LEDGER_IMAGE: ledger:ci
+          LEDGER_PETROL_PROVINCE: none
+        run: |
+          LEDGER_PASSWORD_HASH="$(node -e 'const {scryptSync}=require("node:crypto"); const salt=Buffer.alloc(16); console.log("scrypt:"+salt.toString("hex")+":"+scryptSync("synthetic-ci",salt,64).toString("hex"))')"
+          export LEDGER_PASSWORD_HASH
+          trap 'docker compose down -v' EXIT
+          docker compose up --no-build --pull never --wait
+          backup="$(docker compose exec -T worker ledger-maintenance backup)"
+          set +e
+          docker compose run --rm --no-deps --entrypoint ledger-maintenance worker restore "$backup"
+          status=$?
+          set -e
+          test "$status" = 75
+          docker compose stop
+          docker compose run --rm --no-deps --entrypoint ledger-maintenance worker restore "$backup"
+          docker compose up --no-build --pull never --wait

@@ -1,0 +1,64 @@
+appId: io.github.zhangshaoke.home-ledger
+productName: 家庭账本
+copyright: Copyright (c) 2026 zhangshaoke
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*.js
+  - assets/**
+  - package.json
+asar: true
+npmRebuild: false
+# The service runs on its own Node, so nobody can use the app itself as one.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+extraResources:
+  - from: resources/${platform}-${arch}
+    to: .
+    filter: ['**/*', '!THIRD-PARTY-NOTICES.txt']
+afterAllArtifactBuild: scripts/compress.cjs
+mac:
+  category: public.app-category.finance
+  icon: ../web/public/ledger-512.png
+  artifactName: Home-Ledger-${version}-mac-${arch}.${ext}
+  electronLanguages: [zh_CN, en]
+  target: dmg
+  # Beside the licenses of Electron and Chromium.
+  extraResources:
+    - from: ../../LICENSE
+      to: LICENSE.txt
+    - from: resources/${platform}-${arch}/THIRD-PARTY-NOTICES.txt
+      to: THIRD-PARTY-NOTICES.txt
+  # Not signed by a known developer. Without any signature a Mac with Apple silicon starts no program.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+dmg:
+  title: 家庭账本
+  sign: false
+  writeUpdateInfo: false
+win:
+  icon: ../web/public/ledger-512.png
+  artifactName: Home-Ledger-${version}-win-${arch}.${ext}
+  electronLanguages: [zh-CN, en-US]
+  executableName: Home Ledger
+  target: nsis
+  extraFiles:
+    - from: ../../LICENSE
+      to: LICENSE.txt
+    - from: resources/${platform}-${arch}/THIRD-PARTY-NOTICES.txt
+      to: THIRD-PARTY-NOTICES.txt
+nsis:
+  oneClick: true
+  perMachine: false
+  installerLanguages: [zh_CN]
+  language: '2052'
+  shortcutName: 家庭账本
+  uninstallDisplayName: 家庭账本
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+  packElevateHelper: false
+  include: build/installer.nsh

@@ -1,0 +1,88 @@
+name: Desktop
+# Builds the installers for Mac and Windows and tries them. release.yml calls it.
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Also build for the Mac, whose minutes count ten times
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir apps/desktop install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the installer
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          pnpm test
+          pnpm service win32 x64
+          pnpm dist --win --x64
+      - name: Install, use and uninstall it
+        working-directory: apps/desktop
+        run: node scripts/smoke.mjs --installer (Get-Item release/Home-Ledger-*-win-x64.exe).FullName
+      # The tests start pnpm as a program, and on Windows it usually is a script.
+      - name: API tests
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pnpm" @pnpm/exe@10.33.2
+          export PATH="$(cygpath "$RUNNER_TEMP")/pnpm/node_modules/@pnpm/exe:$PATH"
+          # This drive is much faster than the one of the user's own folder.
+          export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
+          pnpm --filter @ledger/api test --shard=1/2 > "$RUNNER_TEMP/first.log" 2>&1 & first=$!
+          second=0; pnpm --filter @ledger/api test --shard=2/2 || second=$?
+          wait "$first" || second=$?
+          cat "$RUNNER_TEMP/first.log"
+          exit "$second"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows
+          path: apps/desktop/release/Home-Ledger-*.exe
+          if-no-files-found: error
+  mac:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mac }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir apps/desktop install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the installers
+        working-directory: apps/desktop
+        run: |
+          pnpm service darwin arm64
+          pnpm service darwin x64
+          pnpm dist --mac --arm64 --x64
+      # The one for Intel runs through Rosetta here.
+      - name: Try both
+        working-directory: apps/desktop
+        run: |
+          node scripts/smoke.mjs release/mac-arm64/*.app/Contents/MacOS/* --visible
+          node scripts/smoke.mjs release/mac/*.app/Contents/MacOS/* --visible
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-mac
+          path: apps/desktop/release/Home-Ledger-*.dmg
+          if-no-files-found: error

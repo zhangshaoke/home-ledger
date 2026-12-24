@@ -1,0 +1,16 @@
+# Security updates only. The limit of zero turns the regular updates off, security updates do not count for it.
+# "Dependabot security updates" must be on in the settings of the repository.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0

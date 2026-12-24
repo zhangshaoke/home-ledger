@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { findings } from './check-public.mjs'
+import { fits } from './notices.mjs'
+
+const folder = t => {
+  const path = mkdtempSync(join(tmpdir(), 'ledger-scripts-'))
+  t.after(() => rmSync(path, { recursive: true, force: true }))
+  return path
+}
+
+test('knows which licenses fit', () => {
+  for (const name of ['MIT', '(MIT OR GPL-3.0-or-later)', 'MIT and ISC', '(MIT AND Zlib)', 'GPL-2.0 OR (MIT AND ISC)']) assert.equal(fits(name), true, name)
+  for (const name of ['GPL-3.0', 'EPL-2.0', 'unknown', 'MIT AND GPL-2.0', 'SEE LICENSE IN LICENSE.md', 'MIT ISC']) assert.equal(fits(name), false, name)
+})
+
+// Put together here, so that this file passes the check itself.
+const secrets = {
+  'a private key': '-----BEGIN ' + 'PRIVATE KEY-----',
+  'an access key': 'sk-' + 'a1b2'.repeat(8),
+  'a password hash': 'scrypt:' + 'ab'.repeat(16) + ':' + 'cd'.repeat(64),
+  'a mail address': 'somebody' + '@' + 'mail.com',
+  'a private address of a network': ['192', '168', '7', '20'].join('.'),
+  'a private host name': 'nas.some-net' + '.ts.net',
+  'a home folder': '/Users' + '/somebody/data',
+  'the number of a bank card': '411111' + '1111111111'.replace(/^1{9}/, '111111111'),
+  'the number of an identity card': '110101' + '19900307' + '7571',
+  'a mobile number': '139' + '27461850',
+}
+test('finds each kind of private data and does not print it', t => {
+  const root = folder(t)
+  for (const [i, text] of Object.values(secrets).entries()) writeFileSync(join(root, `${i}.txt`), `first line\nvalue ${text} end\n`)
+  const found = findings(root)
+  for (const [i, [what, text]] of Object.entries(secrets).entries()) {
+    if (what !== 'the number of a bank card') assert.ok(found.includes(`${i}.txt:2: ${what}`), what)
+    assert.ok(!found.join().includes(text), what)
+  }
+})
+test('finds card numbers by their check digit', t => {
+  const root = folder(t)
+  writeFileSync(join(root, 'a.txt'), ['4539', '1488', '0343', '6467'].join('') + '\n' + ['4539', '1488', '0343', '6468'].join(''))
+  assert.deepEqual(findings(root), ['a.txt:1: the number of a bank card'])
+})
+test('leaves invented and published values alone', t => {
+  const root = folder(t)
+  writeFileSync(join(root, 'a.txt'), 'http://127.0.0.1 a@example.invalid service@mail.alipay.com vite@7.3.8 0.0.0.0 1.10.0.1.2 /home/node')
+  assert.deepEqual(findings(root), [])
+})
+test('finds private words in texts, names and binary files', t => {
+  const root = folder(t)
+  writeFileSync(join(root, 'a.txt'), 'one\nThe SecretShop here')
+  writeFileSync(join(root, 'secretshop.md'), '')
+  writeFileSync(join(root, 'b.png'), Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from('张测试')]))
+  writeFileSync(join(root, 'statement.eml'), '')
+  assert.deepEqual(findings(root, ['secretshop', '张测试']).sort(), ['a.txt:2: private word 1', 'b.png:1: private word 2',
+    'secretshop.md: private word 1 in the name', 'statement.eml: a kind of file that can hold real data'])
+})
+
+test('exports one commit without history and stops for a private word', { skip: process.platform === 'win32' }, t => {
+  const root = folder(t)
+  const source = join(root, 'source')
+  mkdirSync(join(source, 'scripts'), { recursive: true })
+  const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Real Name', '-c', 'user.email=real@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim()
+  for (const name of ['export-public.sh', 'check-public.mjs']) execFileSync('cp', [join(import.meta.dirname, name), join(source, 'scripts', name)])
+  git(source, 'init', '--quiet')
+  writeFileSync(join(source, '.gitignore'), 'kept.txt\n')
+  writeFileSync(join(source, 'kept.txt'), 'tracked although ignored\n')
+  git(source, 'add', '--all', '--force')
+  git(source, 'commit', '--quiet', '-m', 'one')
+  writeFileSync(join(source, 'open.txt'), 'later')
+  const words = join(root, 'words')
+  const run = (target, word) => {
+    writeFileSync(words, word + '\n')
+    return spawnSync('sh', [join(source, 'scripts/export-public.sh'), 'HEAD', join(root, target)], { encoding: 'utf8', env: { ...process.env, PRIVATE_WORDS: words } })
+  }
+  const good = run('good', 'hidden name')
+  assert.equal(good.status, 0, good.stderr)
+  assert.equal(git(join(root, 'good'), 'log', '--format=%an %ae %cn %ce %ad', '--date=format:%z'), 'Home Ledger noreply@home-ledger.invalid Home Ledger noreply@home-ledger.invalid +0000')
+  assert.equal(git(join(root, 'good'), 'rev-parse', 'HEAD^{tree}'), git(source, 'rev-parse', 'HEAD^{tree}'))
+  assert.ok(!readdirSync(join(root, 'good')).includes('open.txt'))
+  const bad = run('bad', 'although')
+  assert.equal(bad.status, 1)
+  assert.match(bad.stderr, /kept\.txt:1: private word 1/)
+  assert.ok(!readdirSync(join(root, 'bad')).includes('.git'))
+  assert.match(run('good', 'hidden name').stderr, /not empty/)
+})

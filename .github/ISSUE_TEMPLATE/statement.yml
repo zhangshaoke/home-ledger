@@ -1,0 +1,48 @@
+name: 账单读不出来 / A statement cannot be read
+description: 某种账单导入失败，或读出的内容不对 / A kind of statement fails to import, or its content is read wrongly
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **绝对不要上传真实的账单，打码的也不行，也不要上传带真实数据的截图。**
+        CSV、XLSX、PDF 和邮件里常有看不见的内容，例如姓名、卡号和交易单号。
+        请按 [怎样做一份虚构样本](https://github.com/zhangshaoke/home-ledger/blob/main/CONTRIBUTING.md#怎样做一份虚构样本) 写几行，作为文字粘贴在下面。
+
+        **Never upload a real statement, not even a redacted one, or a screenshot with real data.**
+        CSV, XLSX, PDF and mails often contain things that you do not see, such as names, card numbers and transaction numbers.
+        Please write a few rows as described in [How to make an invented sample](https://github.com/zhangshaoke/home-ledger/blob/main/CONTRIBUTING.en.md#how-to-make-an-invented-sample) and paste them below as text.
+  - type: input
+    id: source
+    attributes:
+      label: 哪一家的哪种账单 / Which statement, and from whom
+      placeholder: 例如 支付宝，用于个人对账，CSV / For example Alipay, 用于个人对账 (For personal reconciliation), CSV
+    validations: { required: true }
+  - type: input
+    id: exported
+    attributes:
+      label: 从哪里导出，大概什么时候 / Where did you export it, and roughly when
+      placeholder: 例如 手机 App 的「账单」，2026 年 12 月 / For example 「账单」 (Bills) in the phone app, December 2026
+    validations: { required: true }
+  - type: textarea
+    id: message
+    attributes:
+      label: 页面显示的错误，或哪里不对 / The error on the page, or what is wrong
+    validations: { required: true }
+  - type: textarea
+    id: sample
+    attributes:
+      label: 虚构样本 / Invented sample
+      description: 表头照抄，内容全部编造，两三行就够。 / Copy the header exactly and invent all content. Two or three rows are enough.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: 家庭账本的版本 / Version of Home Ledger
+    validations: { required: true }
+  - type: checkboxes
+    id: private
+    attributes:
+      label: 发送前 / Before you send it
+      options:
+        - label: 样本是我自己编的，没有从真实账单里复制任何姓名、金额、时间、单号、卡号或商户 / I invented the sample myself and copied no name, amount, time, transaction number, card number or merchant from a real statement
+          required: true

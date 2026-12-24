@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in
+  backup)
+    exec ledger-service node dist/jobs/backup-cli.js backup
+    ;;
+  restore)
+    if [ "$#" -ne 2 ]; then
+      echo 'Usage: ledger-maintenance restore /data/backups/FILE.db' >&2
+      exit 2
+    fi
+    export LEDGER_RESTORE_LOCKED=1
+    exec flock --no-fork --exclusive --nonblock --conflict-exit-code 75 \
+      "${LEDGER_DATA_DIR:-/data}/.ledger-services.lock" node dist/jobs/backup-cli.js "$@"
+    ;;
+  *)
+    echo 'Usage: ledger-maintenance backup | restore /data/backups/FILE.db' >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,15 @@
+name: 建议 / Suggestion
+description: 希望增加或改进什么 / What you would like to have added or improved
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不要附上真实的账单，也不要附上带真实数据的截图。
+
+        Do not attach a real statement or a screenshot with real data.
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想解决什么问题 / Which problem should it solve
+      description: 先说遇到的情况，再说想要的做法。 / First describe the situation, then what you would like.
+    validations: { required: true }

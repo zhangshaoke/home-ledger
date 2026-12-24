@@ -1,0 +1,521 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Account {
+  id       String    @id
+  name     String
+  kind     String
+  mode     String    @default("auto")
+  postings Posting[]
+  dashboardGroup String?
+  institution String?
+  last4 String?
+  currency String @default("CNY")
+  repaymentDay Int?
+  /// 1 or 2, the first or the second person of the settings.
+  personId Int @default(1)
+  /// The owner said whose it is.
+  personChosen Boolean @default(false)
+  snapshots BalanceSnapshot[]
+  holdings Holding[]
+
+  @@map("accounts")
+}
+
+model ImportBatch {
+  id           String        @id
+  filename     String
+  status       String
+  createdAt    DateTime      @default(now())
+  completedAt  DateTime?
+  error        String?
+  coverage     String?
+  /// The day of a daily card mail.
+  day          String?
+  /// JSON of the read rows, as long as the owner has not said whose file it is.
+  waiting      String?
+  observations Observation[]
+
+  @@map("import_batches")
+}
+
+/// Which login a wallet file belongs to. The marker is a keyed hash, never the printed name or account.
+model LoginMarker {
+  marker String @id
+  login  String
+
+  @@map("login_markers")
+}
+
+/// Whose a login is, when the owner said so.
+model LoginPerson {
+  login    String @id
+  personId Int
+
+  @@map("login_people")
+}
+
+model SourceRecord {
+  id            String        @id
+  source        String
+  sourceAccount String
+  providerId    String?
+  contentHash   String
+  occurrence    Int
+  /// For a row of the daily card mail: the statement's record of the same payment, which has the transaction.
+  confirmedById String?
+  transaction   Transaction?
+  observations  Observation[]
+
+  @@unique([source, sourceAccount, providerId])
+  @@index([source, sourceAccount, contentHash])
+  @@map("source_records")
+}
+
+model Observation {
+  id             String       @id
+  sourceRecordId String
+  batchId        String
+  statementHash  String
+  exportedAt     String?
+  status         String
+  payload        String
+  sourceRecord   SourceRecord @relation(fields: [sourceRecordId], references: [id])
+  batch          ImportBatch  @relation(fields: [batchId], references: [id])
+
+  @@index([sourceRecordId])
+  @@map("observations")
+}
+
+model Transaction {
+  id                  String        @id
+  sourceRecordId      String?       @unique
+  sourceRecord        SourceRecord? @relation(fields: [sourceRecordId], references: [id])
+  kind                String
+  state               String
+  reason              String?
+  effectiveAt         String
+  amountCents         BigInt
+  currency            String
+  originalCurrency    String?
+  originalAmountCents BigInt?
+  counterparty        String
+  description         String
+  category            String?
+  merchantRef         String?
+  /// The last four digits a card row prints.
+  card                String?
+  /// The wallet or device that the daily card mail writes into the merchant.
+  method              String?
+  aiPrivate           Boolean       @default(false)
+  mergedIntoId        String?
+  mergedInto          Transaction?  @relation("merged", fields: [mergedIntoId], references: [id])
+  mergedCopies        Transaction[] @relation("merged")
+  parentId            String?
+  parent              Transaction?  @relation("linked", fields: [parentId], references: [id])
+  children            Transaction[] @relation("linked")
+  postings            Posting[]
+
+  @@index([effectiveAt, id])
+  @@index([merchantRef])
+  @@index([parentId])
+  @@index([mergedIntoId], map: "m2_transaction_merge_idx")
+  @@map("transactions")
+}
+
+model Posting {
+  id            String      @id @default(cuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  accountId     String
+  account       Account     @relation(fields: [accountId], references: [id])
+  amountCents   BigInt
+  currency      String
+  effectiveAt   String
+
+  @@index([transactionId])
+  @@index([accountId, effectiveAt])
+  @@map("postings")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  /// owner or family
+  role      String   @default("owner")
+
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model BalanceSnapshot {
+  id String @id
+  accountId String
+  account Account @relation(fields: [accountId], references: [id])
+  effectiveAt String
+  balanceCents BigInt
+  cnyCents BigInt?
+  acknowledged Boolean @default(false)
+
+  @@unique([accountId, effectiveAt])
+  @@map("balance_snapshots")
+}
+
+model TransactionAnnotation {
+  transactionId String @id
+  userCategory Boolean @default(false)
+  categoryId String?
+  note String?
+  categoryEditedAt DateTime?
+  noteEditedAt DateTime?
+
+  @@map("transaction_annotations")
+}
+
+model Classification {
+  transactionId String @id
+  categoryId String?
+  source String?
+  ruleId String?
+  label String?
+  kind String
+  merchant String?
+  guessed Boolean @default(false)
+  personal Boolean @default(false)
+  asked Boolean @default(false)
+
+  @@index([label, categoryId])
+  @@map("classifications")
+}
+
+model CategoryRule {
+  id String @id
+  field String
+  op String
+  value String
+  categoryId String
+  priority Int
+  createdFrom String
+
+  @@map("category_rules")
+}
+
+model ApprovedLabel {
+  label String @id
+
+  @@map("approved_labels")
+}
+
+model LabelCache {
+  label String @id
+  categoryId String
+
+  @@map("label_cache")
+}
+
+model MerchantAiDecision {
+  label String
+  kind String
+  categoryId String?
+  agreed Boolean
+  settled Boolean @default(false)
+
+  @@id([label, kind])
+  @@map("merchant_ai_decisions")
+}
+
+model DashboardSettings {
+  id Int @id
+  savingsTarget Float @default(0.5)
+  aiEnabled Boolean @default(false)
+  chatEnabled Boolean @default(false)
+  firstPerson String @default("我")
+  secondPerson String @default("家人")
+  /// Where the household is. Decides the petrol price and which electricity prices are filled in.
+  province String?
+
+  @@map("dashboard_settings")
+}
+
+model MatchDecision {
+  id       String @id
+  winnerId String
+  loserId  String
+  status   String
+  patch    String?
+
+  @@index([winnerId])
+  @@index([loserId])
+  @@map("match_decisions")
+}
+
+model StartupTask {
+  name String @id
+
+  @@map("startup_tasks")
+}
+
+model OwnerCorrection {
+  eventId   String
+  field     String
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@id([eventId, field])
+  @@map("owner_corrections")
+}
+
+model Security {
+  id       String       @id @default(cuid())
+  code     String
+  name     String
+  type     String
+  market   String
+  priceCurrencyUnverifiedAt String?
+  navFrom     String?
+  navTo       String?
+  purchaseFee Int?
+  holdings Holding[]
+  prices   DailyPrice[]
+  events   FundEvent[]
+
+  @@unique([market, code])
+  @@map("securities")
+}
+
+model Holding {
+  id         String         @id @default(cuid())
+  accountId  String
+  securityId String
+  account    Account        @relation(fields: [accountId], references: [id])
+  security   Security       @relation(fields: [securityId], references: [id])
+  trades     HoldingTrade[]
+  mayMissShares Boolean     @default(false)
+
+  @@unique([accountId, securityId])
+  @@index([securityId])
+  @@map("holdings")
+}
+
+model HoldingTrade {
+  id                String       @id @default(cuid())
+  holdingId         String
+  type              String
+  date              String
+  shares            BigInt
+  amountCents       BigInt
+  feeCents          BigInt
+  cashTransactionId String?      @unique
+  targetShares      BigInt?
+  holding           Holding      @relation(fields: [holdingId], references: [id])
+
+  @@index([holdingId, date])
+  @@map("holding_trades")
+}
+
+model DailyPrice {
+  securityId String
+  date       String
+  price      BigInt
+  security   Security @relation(fields: [securityId], references: [id])
+
+  @@id([securityId, date])
+  @@map("daily_prices")
+}
+
+model FundEvent {
+  securityId String
+  date       String
+  kind       String
+  value      BigInt
+  security   Security @relation(fields: [securityId], references: [id])
+
+  @@id([securityId, date])
+  @@map("fund_events")
+}
+
+model FundLookup {
+  name      String   @id
+  status    String
+  code      String?
+  type      String?
+  checkedAt DateTime
+
+  @@map("fund_lookups")
+}
+
+model JobRun {
+  name       String   @id
+  startedAt  DateTime
+  finishedAt DateTime?
+  result     String
+
+  @@map("job_runs")
+}
+
+model MailReceipt {
+  mailbox     String
+  uidValidity String
+  uid         String
+  status      String
+  createdAt   DateTime @default(now())
+
+  failures     Int      @default(0)
+  retryAt      DateTime?
+  acknowledged Boolean  @default(false)
+
+  @@id([mailbox, uidValidity, uid])
+  @@index([mailbox, uidValidity, retryAt])
+  @@map("mail_receipts")
+}
+
+model RecurringCharge {
+  id          String @id @default(cuid())
+  name        String
+  accountId   String?
+  categoryId  String?
+  amountCents BigInt
+  currency    String
+  cycle       String
+  nextDate    String
+  anchorDay   Int
+
+  @@index([nextDate])
+  @@map("recurring_charges")
+}
+
+model NotificationDelivery {
+  kind      String
+  dueDate   String
+  status    String
+
+  failures Int @default(0)
+  retryAt DateTime?
+
+  @@id([kind, dueDate])
+  @@map("notification_deliveries")
+}
+
+model AdviceState {
+  id          Int       @id
+  enabled     Boolean   @default(false)
+  trigger     String?
+  ratios      String?
+  suggestions String?
+  analyzedAt  DateTime?
+  failures    Int       @default(0)
+  retryAt     DateTime?
+  lockedUntil DateTime?
+
+  @@map("advice_state")
+}
+
+model AdviceDismissal {
+  findingId String @id
+  ratios    String
+
+  @@map("advice_dismissals")
+}
+
+/// Rows the owner does not want to see. No relation, because the fee of a payment is written anew with every import.
+model HiddenTransaction {
+  transactionId String    @id
+  hiddenAt      DateTime?
+
+  @@map("hidden_transactions")
+}
+
+/// New rows of these merchants are hidden from the start.
+model HiddenMerchant {
+  merchant String @id
+
+  @@map("hidden_merchants")
+}
+
+model UtilityTariff {
+  id          String  @id @default(cuid())
+  kind        String
+  validFrom   String
+  /// JSON: [{ upTo, price, peak, valley }]
+  tiers       String
+  timeOfUse   Boolean @default(false)
+  valleyShare Float?
+  source      String?
+  sourceDate  String?
+
+  @@unique([kind, validFrom])
+  @@map("utility_tariffs")
+}
+
+model UtilityReading {
+  id       String  @id @default(cuid())
+  kind     String
+  type     String
+  date     String
+  fromDate String?
+  cents    BigInt?
+  units    Float?
+
+  @@unique([kind, type, date])
+  @@map("utility_readings")
+}
+
+/// The owner knows that this balance runs out. Valid until a payment after paidOn.
+model UtilityKnown {
+  kind   String @id
+  paidOn String
+
+  @@map("utility_known")
+}
+
+/// The last good price of petrol in yuan per litre.
+model PetrolPrice {
+  province  String   @id
+  validFrom String
+  price92   Float
+  price95   Float
+  /// To the price before
+  change92  Float?
+  change95  Float?
+  fetchedAt DateTime
+
+  @@map("petrol_prices")
+}
+
+/// What an AI tool changed through MCP, with everything needed to take it back.
+model AiChange {
+  id            String    @id
+  createdAt     DateTime  @default(now())
+  tokenId       String
+  tokenName     String
+  /// The model's name for one round of work, so that it can be undone as a whole.
+  run           String
+  /// The same key never writes twice.
+  requestKey    String
+  /// Hash of the tool and its input, to notice a key that is used for something else.
+  request       String
+  tool          String
+  reason        String
+  title         String
+  transactionId String?
+  accountId     String?
+  /// JSON for the page: field, before and after.
+  fields        String
+  /// JSON of the changed rows as SQL literals.
+  rows          String
+  /// JSON the model got.
+  answer        String
+  undoneAt      DateTime?
+  undoneBy      String?
+
+  @@unique([tokenId, requestKey])
+  @@index([createdAt])
+  @@map("ai_changes")
+}
