@@ -15,6 +15,7 @@ export const partialReasons: Record<PartialReason, string> = {
   foreign_unbilled: '外币交易的人民币金额以月账单为准',
   investments_missing: '在「投资」登记持仓',
   unlinked_trade: '在「投资」为交易关联资金流水',
+  loan_not_counted: '未计房贷，那时还没填剩余本金',
   open_entry: '有流水两边不平，见「导入」的待处理事项',
 }
 export const money = (cents: number | null, currency = 'CNY', signed = false) =>

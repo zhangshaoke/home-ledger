@@ -162,9 +162,9 @@ describe('the other readers', () => {
   it('counts the whole instalment as spending in every place, as before the loan', async () => {
     const it = await create()
     const spending = async () => {
-      const { expense: { repaid: _, ...expense }, income, surplus, savings, pace, allocation } = await it.metrics.overview('month', '2026-02')
+      const { expense: { value, count, dailyAverageCents, series, changeRate }, income, surplus, savings, pace, allocation } = await it.metrics.overview('month', '2026-02')
       const ledger = await it.metrics.read()
-      return JSON.stringify({ expense, income, surplus, savings, pace, allocation, category: ledger.categorySummary('2026-02', 'expense'), housing: ledger.categoryDetail('housing-1', '2026-02') })
+      return JSON.stringify({ value, count, dailyAverageCents, series, changeRate, income, surplus, savings, pace, allocation, category: ledger.categorySummary('2026-02', 'expense'), housing: ledger.categoryDetail('housing-1', '2026-02') })
     }
     await it.pay('salary', '2026-02-05', 10_000_00, { kind: 'income', counterparty: '合成公司' })
     await it.pay('feb', '2026-02-20', instalment)

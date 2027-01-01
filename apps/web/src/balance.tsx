@@ -5,6 +5,7 @@ import { Button, Card, Input, PersonTag } from './components'
 import { Money, money, thisMinute, today } from './display'
 import { cents, Dialog, field, SaveForm } from './forms'
 import { useRefresh } from './hooks'
+import { principalHint } from './loans'
 import { Link } from './router'
 import styles from './styles/ui.module.css'
 
@@ -29,17 +30,17 @@ export function MissingBalancesLine({ count }: { count: number }) {
   return count > 0 ? <p className={`${styles.note} ${styles.missingLine}`}>还有 {count} 个账户没填余额。<Link href="/accounts">去「账户」填写</Link></p> : null
 }
 
-const balanceLabel = (account: AccountSummary) => (account.group === 'credit' ? '当前欠款' : '当前余额')
+const balanceLabel = (account: AccountSummary) => ({ credit: '当前欠款', loan: '剩余本金' }[account.group as string] ?? '当前余额')
   + `（${account.currency === 'CNY' ? '元' : account.currency}）`
 
-/** Card debt is entered as a positive number and stored as a negative balance. */
+/** A debt is entered as a positive number and stored as a negative balance. */
 export function balanceInput(account: AccountSummary, text: string, date = today(), now = new Date()): SnapshotInput {
   const value = cents(text.replace(/[,，\s¥￥]/g, ''), true)
   const minute = thisMinute(now)
   return {
     // Wallet rows have exact times, so later payments of today still count. Card rows often have only a date.
     date: account.group === 'platform' && date === minute.slice(0, 10) ? minute : date,
-    balanceCents: account.group === 'credit' ? 0 - value : value,
+    balanceCents: ['credit', 'loan'].includes(account.group) ? 0 - value : value,
   }
 }
 
@@ -102,7 +103,7 @@ export function BalanceCard({ accounts }: { accounts: AccountSummary[] }) {
 export function BalanceDialog({ account, close }: { account: AccountSummary; close: () => void }) {
   const result = useRef<SnapshotResult>()
   const [difference, setDifference] = useState<number>()
-  return <Dialog title={`更新余额 · ${accountLabel(account)}`} close={close}>{difference
+  return <Dialog title={`${account.group === 'loan' ? '更新剩余本金' : '更新余额'} · ${accountLabel(account)}`} close={close}>{difference
     ? <p role="status">余额已保存，和账面相差 {money(Math.abs(difference), account.currency)}。<Link href="/import">在「导入」的待处理事项中核对</Link></p>
     : <SaveForm save={async form => { result.current = await api.snapshot(account.id, balanceInput(account, field(form, 'balance'), field(form, 'date'))) }}
       done={() => {
@@ -110,8 +111,8 @@ export function BalanceDialog({ account, close }: { account: AccountSummary; clo
         if (gap && account.mode !== 'manual') setDifference(gap)
         else close()
       }}>
-      <p className={styles.muted}>{account.group === 'credit' ? '填写信用卡应用里现在显示的欠款，直接填正数。'
-        : isAlipayWallet(account.id) ? '填写余额宝现在显示的金额。' : '填写银行或支付应用里现在显示的余额。'}和账面不同时，差额会列入待处理事项。</p>
+      {account.group === 'loan' ? <p className={styles.muted}>填写银行应用里显示的剩余本金，直接填正数。{principalHint}忘了的日子可以以后补填，填更早的日子会从那天开始记。</p> : <p className={styles.muted}>{account.group === 'credit' ? '填写信用卡应用里现在显示的欠款，直接填正数。'
+        : isAlipayWallet(account.id) ? '填写余额宝现在显示的金额。' : '填写银行或支付应用里现在显示的余额。'}和账面不同时，差额会列入待处理事项。</p>}
       <label>{balanceLabel(account)}<Input name="balance" inputMode="decimal" autoComplete="off" required /></label>
       <label>日期<Input name="date" type="date" required max={today()} defaultValue={today()} /></label>
     </SaveForm>}</Dialog>

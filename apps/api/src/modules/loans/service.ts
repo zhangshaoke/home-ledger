@@ -56,7 +56,6 @@ export class LoansService {
   async proposal(): Promise<LoanProposal> {
     if (await this.source() === 'sums') return { available: false, accounts: [], payments: [] }
     const ledger = await this.journal(this.db)
-    const date = shanghaiToday()
     const taken = new Set(ledger.loans.flatMap(({ loan }) => loan.rules.map(({ payee, cents }) => `${cents} ${payee}`)))
     const groups = new Map<string, LoanPayee & { days: number[]; said: boolean }>()
     for (const row of ledger.rows) {
@@ -75,7 +74,7 @@ export class LoansService {
       groups.set(key, group)
     }
     const payments = [...groups.values()].sort((a, b) => Number(b.said) - Number(a.said) || b.count - a.count || b.last.localeCompare(a.last)).slice(0, 20)
-      .map(({ days, said: _, ...group }) => ({ ...group, day: usualDay(days)! }))
+      .map(({ payee, name, cents, count, last, days }) => ({ payee, name, cents, count, last, day: usualDay(days)! }))
     const accounts = ledger.accounts.filter(canBecomeLoan).map(account => {
       const last = ledger.snapshots.get(account.id)?.at(-1)
       return { id: account.id, name: accountLabel(account), cents: last ? cents(last.balanceCents) : null, date: last?.effectiveAt.slice(0, 10) ?? null }

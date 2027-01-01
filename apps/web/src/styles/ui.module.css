@@ -252,6 +252,11 @@ summary { cursor: pointer; }
 .inlineForm > p { grid-column: 1 / -1; }
 .actionRow { margin-top: .65rem; }
 .check { display: flex; align-items: center; gap: .45rem; }
+.choices { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; }
+.choices legend { margin-bottom: .4rem; }
+.table.changeTable :is(th, td):nth-child(n + 2) { text-align: right; font-variant-numeric: tabular-nums; }
+.loanPayment { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
+.loanPayment > :only-child { grid-column: 1 / -1; }
 .settings { display: grid; grid-template-columns: 15rem minmax(0, 44rem); gap: .9rem 1.6rem; align-items: start; }
 .settings .card { scroll-margin-top: 1rem; }
 /* The lower sections cannot reach the top of the window, so the border shows which one a link opened. */

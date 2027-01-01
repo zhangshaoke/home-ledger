@@ -104,6 +104,7 @@ export function fixtureServer() {
     if (path === '/setup') return { body: { needed: scenario === 'setup' } }
     if (expired) return { status: 401, body: { message: '请登录' } }
     if (scenario === 'error' && !path.startsWith('/imports')) return { status: 503, body: { message: '示例服务暂不可用' } }
+    if (path === '/loans/new') return { body: { available: true, accounts: [], payments: [] } }
     if (path === '/session') return { body: { role: 'owner' } }
     if (path === '/settings/books') return { body: { ...booksCheck, source: figures } }
     if (path === '/settings/family') return { body: { active: false } }
