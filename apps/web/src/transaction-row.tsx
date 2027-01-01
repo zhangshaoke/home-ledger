@@ -90,7 +90,7 @@ export function TransactionRow({ entry, actions, hidden = false }: { entry: Tran
         <strong>{name}</strong><EntryAmount entry={entry} />
       </button>
       <strong className={styles.desktopEntry}>{name}</strong>
-      {entry.flow && <small className={`${styles.detail} ${styles.entryFlow}`}>{flowText(entry)}</small>}
+      {entry.flow && flowText(entry) !== entryAccounts(entry) && <small className={`${styles.detail} ${styles.entryFlow}`}>{flowText(entry)}</small>}
       {description && description !== counterparty && <small className={`${styles.detail} ${styles.entryExtra}`}>{description}</small>}
     </td>
     <td data-label="账户" className={styles.transactionAccount}><EntryAccounts entry={entry} />
