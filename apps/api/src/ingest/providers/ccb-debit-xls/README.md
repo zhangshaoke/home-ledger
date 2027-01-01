@@ -8,6 +8,7 @@
 - **Identity:** day, amount, currency, balance and 「摘要」.
 - **The shop:** 「交易地点」 is like 支付宝-支付宝外部商户-示例店. The shop is its last part, the wallet goes into the note. The bank hides a part of 「对方户名」.
 - **Left out:** rows with zero in both amounts, such as a query of the balance. They are counted.
+- **Account number:** a file without it is accepted, and the ledger asks which card it is. An unreadable one is refused.
 - **Refused:** money in and out in one row, amounts below zero, files without 「账户余额」, accounts in another currency.
 
 **Real statement:** none read yet. Column names and words come from double-entry-generator, some ordinary words for 「摘要」 such as 贷款还款 are our own.

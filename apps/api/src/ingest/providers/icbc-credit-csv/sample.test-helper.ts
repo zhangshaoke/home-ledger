@@ -52,7 +52,7 @@ export default {
   rejects: {
     'no totals': whole.slice(0, -1),
     'a row after the totals': [...whole, whole[first]],
-    'no card number': whole.filter(row => !row[0].startsWith('卡号')),
+    'an unreadable card number': whole.map(row => row.map(cell => cell.startsWith('卡号') ? '卡号: 1234****98x6' : cell)),
     'a debit account': whole.map(row => row.map(cell => cell.replace('子账户类别:', '子账户类别: 活期'))),
     'an unknown currency': whole.map((row, i) => i === first ? row.map(cell => cell === '人民币' ? '示例币' : cell) : row),
     'a row in another currency': whole.map((row, i) => i === first ? row.map(cell => cell === '人民币' ? '美元' : cell) : row),

@@ -12,6 +12,15 @@ const second = (cells: string[][]) => cells.map(row => {
   return [...row.slice(0, 2), detail, ...row.slice(2, 13), ...total ? [] : [number], '']
 })
 
+test('without a card number the row says so', async () => {
+  const cells = sample.cells()
+  for (const silent of [cells.filter(row => !row[0].startsWith('卡号')), cells.map(row => row[0].startsWith('卡号') ? ['卡号:'] : row)]) {
+    const { rows } = await read(silent)
+    expect(rows.length).toBe(14)
+    expect(new Set(rows.map(row => row.method))).toEqual(new Set(['']))
+  }
+})
+
 test('a payment is the same one in the second format', async () => {
   const [one, two] = [await read(sample.cells()), await read(second(sample.cells()))]
   expect([one.provider!.id, two.provider!.id]).toEqual(['icbc-debit-csv', 'icbc-debit-csv-2'])

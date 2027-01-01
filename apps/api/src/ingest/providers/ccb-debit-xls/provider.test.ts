@@ -16,6 +16,15 @@ test('a file without the column of the time has the same payments', async () => 
   expect(without.rows).toEqual(rows.map(row => ({ ...row, date: row.date.slice(0, 10) })))
 })
 
+test('without a card number the row says so', async () => {
+  const cells = whole
+  for (const silent of [cells.filter(row => !row[0].startsWith('账')), cells.map(row => row[0].startsWith('账') ? ['账　　号：'] : row)]) {
+    const { rows } = await read(sample.file, sample.write(silent))
+    expect(rows.length).toBe(17)
+    expect(new Set(rows.map(row => row.method))).toEqual(new Set(['']))
+  }
+})
+
 test('a row without an amount is counted and not booked', async () => {
   const statement = await read(sample.file, sample.write(whole))
   expect([statement.parsed, statement.skipped]).toEqual([17, 1])

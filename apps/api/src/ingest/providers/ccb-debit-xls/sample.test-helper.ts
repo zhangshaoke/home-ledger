@@ -57,7 +57,7 @@ export default {
   },
   rejects: {
     'no title of the bank': whole.slice(1),
-    'no account number': whole.filter(row => !row[0].startsWith('账')),
+    'an unreadable account number': whole.map(row => row[0].startsWith('账') ? [row[0], '6217****24x8'] : row),
     'a row after the end': [...whole, whole[first]],
     'money in and out in one row': change(3, () => '1'),
     'no amount at all': whole.map((row, i) => i === first ? row.map((cell, i) => i === 3 || i === 4 ? '' : cell) : row),

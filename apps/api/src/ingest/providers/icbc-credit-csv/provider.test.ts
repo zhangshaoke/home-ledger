@@ -17,6 +17,15 @@ test('keeps the name of a person out of the row', async () => {
   expect(text).not.toContain('测试甲')
 })
 
+test('without a card number the row says so', async () => {
+  const cells = credit.cells()
+  for (const silent of [cells.filter(row => !row[0].startsWith('卡号')), cells.map(row => row[0].startsWith('卡号') ? ['卡号:'] : row)]) {
+    const { rows } = (await unpack(credit.file, credit.write(silent)))[0].statement
+    expect(rows.length).toBe(14)
+    expect(new Set(rows.map(row => row.method))).toEqual(new Set(['']))
+  }
+})
+
 test('reads the totals under the name that the debit accounts use', async () => {
   const cells = credit.cells()
   const renamed = cells.map(row => row[0] === '合计金额' ? ['人民币合计', ...row.slice(1)] : row)

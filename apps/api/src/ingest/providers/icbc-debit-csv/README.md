@@ -7,6 +7,7 @@
 - **Identity:** the same as in the second format: day, amount, currency, balance and 「摘要」. A payment in both files is booked once.
 - **Dashes:** a payment in yuan has 「-」 in the three columns of the original amount.
 - **The shop:** with 财付通 or 支付宝 as 「对方户名」, the shop is in 「交易场所」.
+- **Card number:** a file without it is accepted, and the ledger asks which card it is. An unreadable one is refused.
 - **Refused:** accounts in another currency.
 
 **Real statement:** none read yet. Column names and words come from double-entry-generator.

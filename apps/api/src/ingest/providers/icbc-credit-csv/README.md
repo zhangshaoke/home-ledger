@@ -7,6 +7,7 @@
 - **Amounts:** 「记账金额」 is what the bank books. 「交易金额」 is the price in the currency of the shop, kept as the original amount.
 - **Identity:** day, amount, currency, day of booking, balance and 「摘要」.
 - **Hidden words:** the bank can print stars as 「摘要」. They stay as printed.
+- **Card number:** a file without it is accepted, and the ledger asks which card it is. An unreadable one is refused.
 - **Refused:** a file with a row booked in another currency than yuan, because 「合计金额」 names no currency. Debit accounts have folders of their own.
 
 **Real statement:** none read yet. Column names and words come from double-entry-generator.

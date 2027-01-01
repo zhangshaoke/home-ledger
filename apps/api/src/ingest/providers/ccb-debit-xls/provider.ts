@@ -1,12 +1,11 @@
 // The names of the columns and the words of the bank come from double-entry-generator (Apache-2.0, third-party/double-entry-generator.txt),
 // pkg/provider/ccb at 97a4f65. The code is new.
-import { Reject } from '../contract'
 import { tableProvider } from '../table'
 import { clock, currency, day, inOut, lastFour, money } from '../values'
 
 /** 支付宝-支付宝外部商户-示例店: the wallet, what it says about itself, and the shop. */
 const throughWallet = /^(支付宝|财付通|微信支付)-(?:(?:支付宝外部商户|支付宝|财付通|微信支付|消费)-)*(.+)$/
-const accountLine = /^账\s*号\s*[:：]/
+const accountLine = /^账\s*号\s*[:：]\s*/
 const zero = /^0(?:\.0+)?$/
 
 export default tableProvider({
@@ -15,8 +14,7 @@ export default tableProvider({
   columns: ['记账日', '交易日期', '支出', '收入', '账户余额', '币种', '摘要', '对方账号', '对方户名', '交易地点'],
   optional: ['交易时间'],
   row(cell, top, line) {
-    const number = top.rows.find(cells => accountLine.test(cells[0]))
-    if (!number) throw new Reject('账单没有印账号')
+    const number = top.rows.find(cells => accountLine.test(cells[0]))?.join('').replace(accountLine, '')
     const [paid, received] = [cell('支出'), cell('收入')]
     if (zero.test(paid) && zero.test(received)) return '金额为零'
     const [date, time] = [day(cell('记账日')), cell('交易时间')]
@@ -27,7 +25,7 @@ export default tableProvider({
     return {
       // The balances count by the day of booking. The time belongs to the day of the payment.
       line, date, ...(time && day(cell('交易日期')) === date && { time: clock(time) }),
-      cents: inOut(received, paid), currency: currency(cell('币种')), account: lastFour(number.join('').replace(accountLine, '')), balance: money(cell('账户余额')),
+      cents: inOut(received, paid), currency: currency(cell('币种')), account: number ? lastFour(number) : '', balance: money(cell('账户余额')),
       text: { type, party, note: wallet ? [wallet, name].filter(Boolean).join(' ') : party === place ? name : place },
     }
   },
