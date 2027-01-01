@@ -34,7 +34,7 @@ In 「待处理」 (To do) the ledger asks you what it cannot decide by itself. 
 
 Common ones are:
 
-- A statement waits for a password, or it is not known whose it is
+- A statement waits for a password, or it is not known whose it is or which card it is of
 - Two transactions may be the same one
 - It is not known which account paid
 - The category of a merchant cannot be judged at all

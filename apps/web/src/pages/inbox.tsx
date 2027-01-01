@@ -11,7 +11,7 @@ import { batchError, passwordForm } from '../password'
 
 const types: Record<InboxItem['type'], string> = {
   password: '等待密码', match: '待确认合并', unresolved: '流水待核对', uncategorized: '待分类',
-  balance_gap: '余额差额', foreign_liability: '外币负债', mail_manual: '邮件待手动导入', trade_link: '待关联投资交易', top_up: '该充值了', login: '账单是谁的',
+  balance_gap: '余额差额', foreign_liability: '外币负债', mail_manual: '邮件待手动导入', trade_link: '待关联投资交易', top_up: '该充值了', login: '账单是谁的', card: '账单是哪张卡的',
 }
 
 export function Inbox() {
@@ -38,7 +38,7 @@ function PasswordAction({ batchId, filename }: { batchId: string; filename: stri
   return <SaveForm inline compact label={submit} save={async form => {
     const password = String(form.get('password') ?? '')
     const result = await api.password(batchId, password)
-    if (!['completed', 'waiting_login'].includes(result.status)) throw new Error(result.error ? batchError(result.error) : '账单尚未完成导入')
+    if (!['completed', 'waiting_login', 'waiting_card'].includes(result.status)) throw new Error(result.error ? batchError(result.error) : '账单尚未完成导入')
   }}>
     <label>{label}<Input type="password" name="password" autoComplete="off" required maxLength={1024} /></label>
   </SaveForm>
@@ -61,7 +61,7 @@ function Action({ item, action, secondary }: { item: InboxItem; action: InboxAct
       ...(input !== 'none' ? { value: input === 'cny_amount' ? String(cents(value, true)) : value } : {}) })
   }}>
     {input === 'cny_amount' && <label>人民币金额（元）<Input name="value" defaultValue={suggestion ?? ''} inputMode="decimal" required /></label>}
-    {input === 'text' && <label>确认内容<Input name="value" defaultValue={suggestion ?? ''} required /></label>}
+    {input === 'text' && <label>{item.type === 'card' ? '卡号后四位' : '确认内容'}<Input name="value" defaultValue={suggestion ?? ''} required {...(item.type === 'card' && { inputMode: 'numeric', maxLength: 4 })} /></label>}
     {searchRefund && <TransactionPicker name="value" label="原消费流水" expensesOnly
       value={suggestion ?? undefined} exclude={item.transactions.map(row => row.id)} />}
     {(input === 'account' || input === 'category' || input === 'transaction' && !searchRefund) &&

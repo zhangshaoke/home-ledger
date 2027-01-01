@@ -90,7 +90,10 @@ async function readZip(bytes: Buffer, workbook: boolean, password: string | unde
   }
 }
 
-export async function unpack(filename: string, bytes: Buffer, password?: string, locked: LockedPdf[] = []): Promise<ParsedFile[]> {
+/** The last four digits of the cards that the owner named, by the hash of the file. */
+export type Cards = Record<string, string>
+
+export async function unpack(filename: string, bytes: Buffer, password?: string, locked: LockedPdf[] = [], cards: Cards = {}): Promise<ParsedFile[]> {
   if (!bytes.length || bytes.length > compressedLimit) throw new IntakeError('Upload size limit exceeded')
   const budget = { remaining: expandedLimit, entries: 0 }
   const archive = extension(filename) === '.zip'
@@ -112,13 +115,13 @@ export async function unpack(filename: string, bytes: Buffer, password?: string,
     seen.add(hash)
     let statement: Statement
     try {
-      if (ext === '.pdf') statement = await parseDebitPdf(file.bytes, password)
-      else if (ext === '.eml') statement = readMail(file.bytes, budget) ?? parseCmbCredit(file.name, file.bytes, budget)
+      if (ext === '.pdf') statement = await parseDebitPdf(file.bytes, password, cards[hash])
+      else if (ext === '.eml') statement = readMail(file.bytes, budget, undefined, cards[hash]) ?? parseCmbCredit(file.name, file.bytes, budget)
       else {
         const rows = workbook ? await readXlsx(file.bytes) : ext === '.csv' ? readCsv(file.bytes) : await readXls(file.bytes)
         const doc = { kind: 'table' as const, rows }
         const provider = find(doc)
-        statement = provider ? read(provider, doc) : parseRows(rows, ext === '.csv' ? 'csv' : 'xlsx')
+        statement = provider ? read(provider, doc, cards[hash]) : parseRows(rows, ext === '.csv' ? 'csv' : 'xlsx')
       }
     } catch (error) {
       if (!archive || !(error instanceof PasswordRequired)) throw error

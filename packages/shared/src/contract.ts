@@ -349,7 +349,7 @@ export interface Trade extends Omit<TradeInput, 'type'> { id: string; type: Trad
 
 export type InboxType =
   | 'password' | 'match' | 'unresolved' | 'uncategorized' | 'balance_gap' | 'foreign_liability'
-  | 'mail_manual' | 'trade_link' | 'top_up' | 'login'
+  | 'mail_manual' | 'trade_link' | 'top_up' | 'login' | 'card'
 export interface InboxItem {
   /** always `${type}:${key}` */
   id: string

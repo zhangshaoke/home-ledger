@@ -12,11 +12,11 @@ import styles from '../styles/ui.module.css'
 
 type ImportFilter = 'all' | 'waiting' | 'completed'
 const sources: Record<string, string> = { wechat: '微信', alipay: '支付宝', cmb: '招商银行', cmb_credit: '招商银行', cmb_debit: '招行储蓄卡', cgb_debit: '广发储蓄卡' }
-const batchStatus = { pending: '待重试', waiting_password: '等待解压密码', waiting_login: '等待确认是谁的', completed: '已完成', rejected: '已拒绝' }
+const batchStatus = { pending: '待重试', waiting_password: '等待解压密码', waiting_login: '等待确认是谁的', waiting_card: '等待确认是哪张卡', completed: '已完成', rejected: '已拒绝' }
 const status = (batch: ImportBatch) => <Pill tone={batch.status === 'completed' ? 'blue' : batch.status === 'pending' ? 'neutral' : 'orange'}>{batchStatus[batch.status]}</Pill>
 const lockedNote = '压缩包里有 PDF 需要单独的打开密码，请在该 PDF 的导入记录中填写。'
 
-const isWaiting = ({ status }: ImportBatch) => status === 'waiting_password' || status === 'waiting_login' || status === 'pending'
+const isWaiting = ({ status }: ImportBatch) => status !== 'completed' && status !== 'rejected'
 
 /** A mail comes every day, so all of them are one entry that opens. */
 function DailyMails() {
@@ -92,6 +92,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           {batch.error && <p role="alert" className={styles.error}>{batchError(batch.error)}</p>}
           {batch.status === 'pending' && <small className={styles.muted}>重新上传同一个文件可继续处理。</small>}
           {batch.status === 'waiting_login' && <p className={styles.note}>还不能确定这份账单是谁的，请在下方「待处理」中选择。选择前这份账单不计入账本。</p>}
+          {batch.status === 'waiting_card' && <p className={styles.note}>这份账单没有印卡号，请在下方「待处理」中说明是哪张卡。在这之前一笔都不计入账本。</p>}
           {batch.status === 'waiting_password' && <form className={styles.inlineForm} onSubmit={async e => {
             e.preventDefault()
             const form = e.currentTarget

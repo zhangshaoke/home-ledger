@@ -57,7 +57,7 @@ export interface Row {
   /** Whole cents. Above zero: the account has more, or owes less. */
   cents: number
   currency: string
-  /** The last four digits of the card or account of this statement, or '' if the file prints none. */
+  /** The last four digits of the card or account of this statement, or '' if the file prints none. Then the owner is asked, and nothing is booked before. */
   account: string
   /** The balance after this row. A debt is below zero. */
   balance?: number
