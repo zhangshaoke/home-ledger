@@ -485,6 +485,8 @@ describe('the answer 是另一笔 holds until the owner changes it', () => {
         expect(await self.result()).toMatchObject(it.two)
         expect((await questions(self)).map(item => [item.detail, item.transactions.map(row => row.amountCents), item.actions.map(action => action.label)]))
           .toEqual([[again('wechat.csv'), [it.cents], ['是另一笔，以后不再问', '是同一笔，只记一笔']]])
+        // The figures say that something is open.
+        expect((await new MetricsService(self.db).read()).totals({ from: '2026-01-01', to: '2026-01-31' }).expense).toMatchObject({ partial: true, reasons: expect.arrayContaining(['unresolved_rows']) })
       }
     })
 
