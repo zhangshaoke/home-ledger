@@ -309,6 +309,46 @@ it('refuses to call a row of a statement not charged, and the last answer counts
   expect((await it.legs(40_000)).map(([reason]) => reason).sort()).toEqual([null, 'outside_account'].sort())
 })
 
+describe('a transfer to an account that is not in the books', () => {
+  const sent = cgb([['2025-03-10', -40_000, '转账支出', '6214000012345500']])
+  const received = cmb([cmbRow('2025-03-11', 40_000, '汇入汇款')])
+  const both = [['account_contradicted', [cgbId, -40_000], ['in-transit', 40_000]], ['unknown_transfer_counterpart', [cmbId, 40_000], ['in-transit', -40_000]]]
+  it.each(['captured', 'not_charged'])('the other card of the owner has it later: %s', async action => {
+    const it = await ledger(sent)
+    await act(it, '2025-03-10', 'outside_account')
+    await it.upload(received)
+    for (const again of [sent, received]) {
+      expect((await it.legs(40_000)).sort()).toEqual(both)
+      const items = await it.questions()
+      expect(items.map(item => [item.detail, item.actions.map(action => action.id)])).toEqual([[expect.stringMatching(/^你回答过，这笔钱的另一边是「不在账本里的账户」。但/), ['captured', 'not_charged']]])
+      await it.upload(again).catch(() => undefined)
+    }
+    await act(it, (await it.questions())[0].title.slice(0, 10), action)
+    for (let i = 0; i < 2; i++) {
+      const legs = await it.legs(40_000)
+      if (action === 'captured') {
+        expect(legs.map(([reason]) => reason).sort()).toEqual(['outside_account', 'unknown_transfer_counterpart'])
+        expect((await it.questions()).map(item => item.title.slice(0, 10))).toEqual(['2025-03-11'])
+      } else {
+        // One day on the way.
+        expect(legs).toEqual([[null, [cgbId, -40_000], [cmbId, 40_000], ['in-transit', -40_000], ['in-transit', 40_000]]])
+        expect(await it.questions()).toEqual([])
+      }
+      await it.prepare()
+    }
+  })
+
+  it('both cards were answered before the numbers told that they are one transfer: one question', async () => {
+    const it = await ledger(sent)
+    await act(it, '2025-03-10', 'outside_account')
+    await it.upload(received)
+    await act(it, (await it.questions())[0].title.slice(0, 10), 'captured')
+    await act(it, '2025-03-11', 'outside_account')
+    expect(await it.questions()).toEqual([])
+    expect((await it.legs(40_000)).map(([reason]) => reason)).toEqual(['outside_account', 'outside_account'])
+  })
+})
+
 describe('a repayment of loan principal', () => {
   const party = '示例银行客户零售贷款专户'
   const months = ['2025-02', '2025-03', '2025-04']

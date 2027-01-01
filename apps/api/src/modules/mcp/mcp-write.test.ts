@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { clockAt } from '../../clock.test-helper'
 import { csv, row, row as wechatRow } from '../../ingest/fixtures.test-helper'
 import { cardRow, mail, section, summary } from '../../ingest/parsers/cmb-credit.test-helper'
+import { cgbPdf } from '../../ingest/parsers/cgb-debit.test-helper'
 import { debitPdf, holder, type DebitRow } from '../../ingest/parsers/cmb-debit.test-helper'
 import { organizationName, personName } from '../categories/person-name'
 import { migrate } from '../../migrate'
@@ -294,6 +295,25 @@ it.each([['captured', '是两笔，以后不再问', 2_001], ['not_charged', '�
   expect(books()).toEqual(before)
   const { change_id: id } = await call(mcp, 'answer_open_question', input)
   expect([await questions(), await spent('2026-01')]).toEqual([[], cents])
+  expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
+  expect([await questions(), books(), await figures()]).toEqual([asked, before, shown])
+})
+
+it.each([['captured', '是两笔，以后不再问'], ['not_charged', '是同一笔，只记一笔']])('a second answer about an account out of the books can be taken back, and then it is asked again: %s', async (action, label) => {
+  await upload(['cgb.pdf', cgbPdf([{ time: '2026-01-15 08:15:30', cents: -1_000, summary: '转账支出', party: holder, account: '6214000012345500' }], { period: ['2026-01-15', '2026-01-15'] })])
+  const mcp = await connected('甲工具', 'write')
+  const questions = async () => (await call(mcp, 'list_open_questions', { type: 'unresolved' })).questions as Answer[]
+  await write(mcp, 'answer_open_question', { question_id: (await questions())[0].question_id, action: 'outside_account' })
+  expect(await questions()).toEqual([])
+  await upload(debit([{ date: '2026-01-15', cents: 1_000, summary: '汇入汇款', party: holder }]))
+  const [asked, before, shown] = [await questions(), books(), await figures()]
+  expect(asked).toMatchObject([{ payment_count: 2, detail: expect.stringContaining('你回答过，这笔钱的另一边是「不在账本里的账户」。但「debit.pdf」') }])
+  const input = { ...common(), question_id: asked[0].question_id, action }
+  expect(await call(mcp, 'answer_open_question', { ...input, dry_run: true })).toMatchObject({ status: 'dry_run', title: expect.stringContaining(label) })
+  expect(books()).toEqual(before)
+  const { change_id: id } = await call(mcp, 'answer_open_question', input)
+  // Another payment than the one sent, so nobody knows where the received one came from.
+  expect(await questions()).toHaveLength(action === 'captured' ? 1 : 0)
   expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
   expect([await questions(), books(), await figures()]).toEqual([asked, before, shown])
 })
