@@ -136,7 +136,7 @@
       "status": "posted",
       "method": "2468",
       "counterparty": "示例超市",
-      "description": "消费",
+      "description": "消费 交易日期 2026年1月7日 23:59:10",
       "direction": "支出",
       "cents": 8860,
       "fee": 0,
@@ -378,7 +378,57 @@
       }
     },
     {
-      "providerId": "35e5b13445f3096ff921c474e5c93a5642fbb5966211a6f5ab91171eb29c23c3",
+      "providerId": "19ff727a9417d19f0d1e2f6a29e907b245fa6d57e21ecd4babd7e81b49e2cb97",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-23",
+      "type": "消费",
+      "status": "posted",
+      "method": "2468",
+      "counterparty": "示例茶馆",
+      "description": "消费 财付通 财***有限公司 交易日期 2026年1月22日 23:50:00",
+      "direction": "支出",
+      "cents": 2100,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-23"
+      },
+      "balance": 464483,
+      "role": "wallet",
+      "origin": {
+        "provider": "ccb-debit-xls",
+        "line": 22
+      }
+    },
+    {
+      "providerId": "18e5e74ec8fa92811fda1ed47582d31163b1944faeec0f22b69072a9c0ca8d2d",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-24",
+      "type": "消费",
+      "status": "posted",
+      "method": "2468",
+      "counterparty": "示例书店",
+      "description": "消费 财付通 财***有限公司 交易日期 2026年1月22日 20:00:00",
+      "direction": "支出",
+      "cents": 3300,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-24"
+      },
+      "balance": 461183,
+      "role": "wallet",
+      "origin": {
+        "provider": "ccb-debit-xls",
+        "line": 23
+      }
+    },
+    {
+      "providerId": "6ba67b8b3653a2d146807863588adb5fafab2601b378edb984b7650345c89131",
       "originalId": "",
       "merchantRef": "",
       "date": "2026-01-26 03:00:00",
@@ -395,15 +445,15 @@
         "currency": "CNY",
         "postedAt": "2026-01-26"
       },
-      "balance": 466383,
+      "balance": 460983,
       "role": "fee",
       "origin": {
         "provider": "ccb-debit-xls",
-        "line": 23
+        "line": 25
       }
     },
     {
-      "providerId": "bfcb0a1ce744b31eebad16a916e4505406641f1ccfb917c61b9a6cbd0dcd55de",
+      "providerId": "c3523a09c3a28a370094b0d0b58c78a6f86d3e55b46f133b37f89767f1fb54a2",
       "originalId": "",
       "merchantRef": "",
       "date": "2026-01-28 15:45:00",
@@ -420,15 +470,15 @@
         "currency": "CNY",
         "postedAt": "2026-01-28"
       },
-      "balance": 456383,
+      "balance": 450983,
       "role": "unknown",
       "origin": {
         "provider": "ccb-debit-xls",
-        "line": 24
+        "line": 26
       }
     }
   ],
-  "parsed": 17,
+  "parsed": 19,
   "skipped": 1,
   "rejected": 0,
   "headerTotal": null,
@@ -511,8 +561,16 @@
         "cents": 466583
       },
       {
+        "date": "2026-01-23",
+        "cents": 464483
+      },
+      {
+        "date": "2026-01-24",
+        "cents": 461183
+      },
+      {
         "date": "2026-01-26",
-        "cents": 466383
+        "cents": 460983
       }
     ]
   }

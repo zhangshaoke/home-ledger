@@ -17,16 +17,18 @@ export default tableProvider({
     const number = top.rows.find(cells => accountLine.test(cells[0]))?.join('').replace(accountLine, '')
     const [paid, received] = [cell('支出'), cell('收入')]
     if (zero.test(paid) && zero.test(received)) return '金额为零'
-    const [date, time] = [day(cell('记账日')), cell('交易时间')]
+    // The balances count by the day of booking. An earlier day of the payment stays in the note.
+    const [date, paidOn, time] = [day(cell('记账日')), day(cell('交易日期')), cell('交易时间') && clock(cell('交易时间'))]
+    const [year, month, dayOfMonth] = paidOn.split('-').map(Number)
+    const earlier = paidOn === date ? '' : `交易日期 ${year}年${month}月${dayOfMonth}日${time && ` ${time}`}`
     const [type, name, place] = [cell('摘要'), cell('对方户名'), cell('交易地点')]
     const [, wallet, shop] = throughWallet.exec(place) ?? []
     // The bank hides a part of the name on the other side. For a purchase the place is the better name.
     const party = shop ?? (/消费|无卡自助/.test(type) ? place || name : name || place)
     return {
-      // The balances count by the day of booking. The time belongs to the day of the payment.
-      line, date, ...(time && day(cell('交易日期')) === date && { time: clock(time) }),
+      line, date, ...(time && !earlier && { time }),
       cents: inOut(received, paid), currency: currency(cell('币种')), account: number ? lastFour(number) : '', balance: money(cell('账户余额')),
-      text: { type, party, note: wallet ? [wallet, name].filter(Boolean).join(' ') : party === place ? name : place },
+      text: { type, party, note: [wallet, wallet || party === place ? name : place, earlier].filter(Boolean).join(' ') },
     }
   },
   footer: (_, cells) => /以上数据仅供参考|具体内容请以柜台为准/.test(cells.join('')),
