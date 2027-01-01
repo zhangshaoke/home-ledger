@@ -66,7 +66,9 @@ describe.each(folders)('%s', id => {
   beforeAll(async () => {
     sample = ((await import(join(folder, 'sample.test-helper'))) as { default: Sample }).default
     whole = sample.cells()
-    lines = (await readCells(whole)).rows.map(row => row.origin!.line)
+    // The rows of a PDF are numbered from 1. In the cells of its sample they follow the column names.
+    const above = provider.kind === 'pages' ? whole.findIndex(row => sample.amounts.every(name => row.includes(name))) + 1 : 0
+    lines = (await readCells(whole)).rows.map(row => row.origin!.line + above)
   })
 
   test('has a complete folder and a fixed name', () => {
@@ -94,7 +96,7 @@ describe.each(folders)('%s', id => {
   })
 
   test('reads the same rows below one more title line', async () => {
-    if (provider.kind !== 'table') return
+    if (provider.kind === 'pages') return
     expect(content(await readCells([['示例说明'], ...whole]))).toEqual(content(await readCells(whole)))
   })
 
@@ -124,12 +126,13 @@ describe.each(folders)('%s', id => {
     if (!provider.proves.length) return
     const header = whole.find(row => sample.amounts.every(name => row.includes(name)))!
     // Without totals or a count, nothing can show that the file begins or ends too early.
-    const inner = provider.proves.some(proof => proof !== 'balance') ? lines : [...lines].sort((a, b) => a - b).slice(1, -1)
-    for (const line of inner) {
+    const inner = [...lines].sort((a, b) => a - b).slice(1, -1)
+    for (const line of provider.proves.some(proof => proof !== 'balance') ? lines : inner) {
       const cells = whole[line - 1]
       await rejected(`line ${line} missing`, whole.filter((_, i) => i !== line - 1))
       await rejected(`line ${line} twice`, whole.flatMap((row, i) => i === line - 1 ? [row, row] : [row]))
-      if (provider.proves.every(proof => proof === 'count')) continue
+      // Only totals prove the amount of the oldest row, because no balance stands before it.
+      if (!provider.proves.includes('totals') && !(provider.proves.includes('balance') && inner.includes(line))) continue
       for (const name of sample.amounts) {
         const column = header.indexOf(name)
         if (!cells[column]) continue

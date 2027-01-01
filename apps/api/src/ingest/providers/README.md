@@ -58,7 +58,7 @@ Limits apply before you see anything: 8 MB, 32 MB unpacked, 20,000 rows, 15 seco
 - `footer(cell, cells)` returns true for a line that ends the table, or its totals. After it, only empty lines and further footer lines may follow.
 - `printed(top)` returns `period`, `exportedAt`, `count` and `holder`, as far as the file prints them above the table.
 
-For a layout with several tables, or for pages, write `kind`, `detect` and `parse` yourself and return `Parsed`. For a table or a mail, `rows`, `excluded` and `frame` together have to name **every line exactly once**. For a PDF, number the rows from 1, and throw for every piece of text in the area of the table that you cannot place.
+For a layout with several tables, or for pages, write `kind`, `detect` and `parse` yourself and return `Parsed`. For a table or a mail, `rows`, `excluded` and `frame` together have to name **every line exactly once**. For a PDF, number the rows from 1 in the order in which they are printed, also the excluded ones, and throw for every piece of text in the area of the table that you cannot place.
 
 `values.ts` has `money`, `inOut` (two columns), `day` and `moment` (name the order if it is not year, month, day), `clock`, `currency`, `lastFour`, `maskNumbers`, `addDays`. All of them throw when they are not sure. Do not write your own.
 
@@ -77,7 +77,7 @@ For a layout with several tables, or for pages, write `kind`, `detect` and `pars
 
 | Proof | Check |
 |---|---|
-| `balance` | Each balance follows from the one before, for each account. Oldest or newest first, both are found |
+| `balance` | Each balance follows from the one before, for each account. Oldest or newest first, both are found. The amount of the oldest row has no balance before it, and a missing row at either end leaves no gap |
 | `totals` | `in` and `out` are the sums of the rows, for each currency |
 | `count` | `count` is the number of rows, with the excluded ones |
 
@@ -110,7 +110,7 @@ Two formats often share too little. Then their rows have different identities, a
 
 ## The sample
 
-`cells(from, to)` builds the file for the payments of these days. Balances continue and totals fit, as if somebody had downloaded two periods. Include two equal payments on one day, money back, every sign, a foreign payment, and each role that the format can have. Use the order, the empty lines, the dashes and the padding of the real format. `amounts` are the columns that the proofs protect. `rejects` are broken files that only your format can have.
+`cells(from, to)` builds the file for the payments of these days. Balances continue and totals fit, as if somebody had downloaded two periods. Include two equal payments on one day, money back, every sign, a foreign payment, and each role that the format can have. Use the order, the empty lines, the dashes and the padding of the real format. `amounts` are the columns that the proofs protect. `write` draws the cells for a PDF or a mail: [`pdf()`](../parsers/cmb-debit.test-helper.ts) makes one from text and places. There, the rows have to follow the column names directly. `rejects` are broken files that only your format can have.
 
 The common test then checks by itself: exactly one provider knows the file, `expected.json`, a further title line, a column renamed, missing or added, every row removed, repeated, cut, unreadable or changed by one digit, that you import only the three files, no long numbers, the books to the cent, and overlapping files in both orders.
 

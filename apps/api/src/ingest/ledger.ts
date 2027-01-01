@@ -252,6 +252,7 @@ function debitEvent(source: DebitSource, row: BillRow, conflict: string | null):
   }
 }
 
+/** Two formats of one bank print the same payment in different words, so that is no conflict here. */
 function providerEvent(source: Source, row: BillRow): Event {
   const account = accountOf(source, row)
   const into = row.direction === '收入'
@@ -506,8 +507,7 @@ async function selectObservations(db: Store, source: Source, login?: Login) {
       const { latest } = group
       const comparable = new Set([...group.tied, ...group.missing])
       const row = JSON.parse(latest.payload) as BillRow
-      // Two formats of one bank print the same payment in different words.
-      const conflict = row.origin ? null : [...comparable].some(payload => (JSON.parse(payload) as BillRow).status !== latest.status)
+      const conflict = [...comparable].some(payload => (JSON.parse(payload) as BillRow).status !== latest.status)
         ? 'conflicting_export_status'
         : comparable.size > 1 ? 'conflicting_export_details'
         : !record.providerId && group.multipleFiles ? 'ambiguous_no_id_repeat' : null
