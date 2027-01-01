@@ -59,7 +59,7 @@ export function LoanForm({ close }: { close: () => void }) {
       <p>「{checked.input.name}」从 {longDate(checked.preview.start)}开始记成欠款。还款整笔仍然算支出，页面会另外写出其中多少是还本金。</p>
       <p className={styles.note}>净资产会变少，因为这笔欠款以前没有算。房子的价值不会自动算进来。想算进来，可以新增一个手动账户，名字写「房子」，余额填它值多少钱。</p>
       <Changes preview={checked.preview} />
-      <div className={styles.actions}>
+      <div className={`${styles.actions} ${styles.sectionGap}`}>
         <SaveForm label="开始记这笔贷款" save={() => api.addLoan(checked.input)} done={close} />
         <Button secondary onClick={() => setChecked(undefined)}>返回修改</Button>
       </div>
@@ -109,7 +109,7 @@ export function Changes({ preview: { changes } }: { preview: LoanPreview }) {
     const show = (value: number | null) => value === null ? '不比较' : money(value)
     return <details key={month} open={index === 0} className={styles.sectionGap}>
       <summary>{month === null ? '今天' : `${month.slice(0, 4)}年${Number(month.slice(5))}月`} · {own.length} 个数字</summary>
-      <Table labels={['数字', '现在', '以后']} className={styles.changeTable}>{own.map(({ name, before, after }) => <tr key={name}><td>{name}</td><td>{show(before)}</td><td>{show(after)}</td></tr>)}</Table>
+      <Table labels={['数字', '现在', '以后']} className={`${styles.answerTable} ${styles.changeTable}`}>{own.map(({ name, before, after }) => <tr key={name}><td>{name}</td><td>{show(before)}</td><td>{show(after)}</td></tr>)}</Table>
     </details>
   })}</>
 }
@@ -201,7 +201,7 @@ function RemoveLoan({ view, close }: { view: LoanView; close: () => void }) {
   }
   return <Dialog title="不再记这笔贷款" close={close} drawer>
     <p>{view.converted ? '这个账户会变回原来的样子，填过的余额都留着。利率、还款的选择和补记的还款会删除。' : '剩余本金、利率、还款的选择和补记的还款都会删除。流水不受影响。'}</p>
-    <ReadState query={preview}>{preview.data && <><Changes preview={preview.data} /><Button disabled={busy} onClick={() => void remove()}>{busy ? '正在删除…' : '不再记'}</Button></>}</ReadState>
+    <ReadState query={preview}>{preview.data && <><Changes preview={preview.data} /><div className={`${styles.actions} ${styles.sectionGap}`}><Button disabled={busy} onClick={() => void remove()}>{busy ? '正在删除…' : '不再记'}</Button></div></>}</ReadState>
     {error && <p role="alert" className={styles.error}>{error}</p>}
   </Dialog>
 }
