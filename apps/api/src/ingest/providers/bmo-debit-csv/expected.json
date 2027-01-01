@@ -1,0 +1,194 @@
+{
+  "source": "bmo_debit",
+  "exportedAt": "2026-01-27",
+  "rows": [
+    {
+      "providerId": "f3ce8801b48af0369d6be0bb08afae400cb25baf5a3ecf509ed16319f16f3e4d",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "[DN]EXAMPLE MSP/DIV",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "",
+      "description": "[DN]EXAMPLE MSP/DIV",
+      "direction": "收入",
+      "cents": 1,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-02"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-debit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "2b9b419177355750b6cf9d316ec971e21e22e15fb2e4b87fbabe4c18c6cf29a1",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "[CW]EXAMPLE MOBILE",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "",
+      "description": "[CW]EXAMPLE MOBILE",
+      "direction": "支出",
+      "cents": 6832,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-05"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-debit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "4f1fc0ce2558dfc806b97ffd2db703734039f6767c57224f6a44f6fbed87e702",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "[CW]EXAMPLE MOBILE",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "",
+      "description": "[CW]EXAMPLE MOBILE",
+      "direction": "支出",
+      "cents": 6832,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-05"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-debit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "bd82a1cf84dc953dd659238216e1c798832e1da53d5895a6422093bf1c284425",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08",
+      "type": "[CW]EXAMPLE HYDRO",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "",
+      "description": "[CW]EXAMPLE HYDRO",
+      "direction": "支出",
+      "cents": 5000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-08"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-debit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "05725a576d69998ed80ebb78a777817b9023e04c3d76440d4aa58413b42c9a6f",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15",
+      "type": "[DN]EXAMPLE COMPANY PAY/PAY",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "",
+      "description": "[DN]EXAMPLE COMPANY PAY/PAY",
+      "direction": "收入",
+      "cents": 250000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-15"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-debit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "96a230216f317d615f28ceb02af18304fb7a3f89225293bbc7f01ac4a7502461",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-20",
+      "type": "[IB] 9000 #3 EXAMPLE ROAD",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "",
+      "description": "[IB] 9000 #3 EXAMPLE ROAD",
+      "direction": "支出",
+      "cents": 4000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-20"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-debit-csv",
+        "line": 13
+      }
+    },
+    {
+      "providerId": "9de98d453ba9660df2772fe9452a59edf443ddd7e07c87ad10e095737c5ed7f5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-27",
+      "type": "[CW]INTERAC ETRNSFR SENT TEST PERSON ****1234",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "",
+      "description": "[CW]INTERAC ETRNSFR SENT TEST PERSON ****1234",
+      "direction": "支出",
+      "cents": 12345,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-27"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-debit-csv",
+        "line": 14
+      }
+    }
+  ],
+  "parsed": 7,
+  "skipped": 1,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "bmo-debit-csv",
+    "source": "bmo_debit",
+    "spans": [
+      {
+        "account": "4321",
+        "currency": "CAD",
+        "by": "paid",
+        "from": "2026-01-02",
+        "to": "2026-01-27",
+        "wholeFrom": "2026-01-03",
+        "wholeTo": "2026-01-26"
+      }
+    ]
+  }
+}
