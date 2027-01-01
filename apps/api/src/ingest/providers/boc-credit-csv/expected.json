@@ -1,0 +1,347 @@
+{
+  "source": "boc_credit",
+  "exportedAt": "2026-01-23",
+  "rows": [
+    {
+      "providerId": "dd7acf54dd4525e2886af8ca47b859c937b3c88a73376e50d7669c6c2b2925f6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-04",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "财付通-示例咖啡店CHN",
+      "description": "财付通-示例咖啡店CHN",
+      "direction": "支出",
+      "cents": 2800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "39a3243719234fc4efd0e42244f1abfd57e4da1a3d898433264f018d8eb87de6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-04",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "财付通-示例咖啡店CHN",
+      "description": "财付通-示例咖啡店CHN",
+      "direction": "支出",
+      "cents": 2800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "f3fa71d32f672534fa59951fdb237a9872f133668c75f3b365f8af5354f2ad15",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-06",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "支付宝-示例网络技术服务有限公司CHN",
+      "description": "支付宝-示例网络技术服务有限公司CHN",
+      "direction": "支出",
+      "cents": 123456,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-07"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "c868684637e9791403cda1bb8e651b5554f33d62715428cc3c8c9aedf0732b96",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "支付宝-示例网络技术服务有限公司CHN",
+      "description": "支付宝-示例网络技术服务有限公司CHN",
+      "direction": "收入",
+      "cents": 23456,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-09"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "7db5a1e647e2888390eaaedcb183391ee8a7ae30701628f039fe788c452d2a16",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-10",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "存款利息",
+      "description": "存款利息",
+      "direction": "收入",
+      "cents": 1,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-10"
+      },
+      "role": "interest",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "63076721364c7126a04a3739ec2c5e52f8fed78320e266e889f11e1f0f67dd5e",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12",
+      "type": "还款",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "",
+      "description": "还款",
+      "direction": "收入",
+      "cents": 50000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-12"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "ae9af62e593caf8595f14c97c05cff71d2ee91a2c3ed77bd0e205312279f7295",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-14",
+      "type": "还款",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "",
+      "description": "还款",
+      "direction": "收入",
+      "cents": 30000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-14"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "daf143d29eb97028d9a7f43461ce2544275baa192488530064db45f2175699a6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-17",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "示例加油站CHN",
+      "description": "示例加油站CHN",
+      "direction": "支出",
+      "cents": 30000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-18"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "ff172afd151711a109307e7fa60b5a5e1753e62e11e1b9bffe08bed3b17145c1",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-20",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "笔笔返现金奖励",
+      "description": "笔笔返现金奖励",
+      "direction": "收入",
+      "cents": 188,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-20"
+      },
+      "role": "reward",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "8101d7f3e2ca91ed40fb35b738b88bbdbcf390ec91446decd797ac021b270de5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-23",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "分期手续费",
+      "description": "分期手续费",
+      "direction": "支出",
+      "cents": 1200,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-23"
+      },
+      "role": "fee",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "f3cd38d3eac7e1f064b1b0c6e9255722ed32718d5da0f0d4c8d50e8fb21d674f",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-09",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "EXAMPLE*GAMESJPN",
+      "description": "EXAMPLE*GAMESJPN",
+      "direction": "支出",
+      "cents": 664,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-11"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 13
+      }
+    },
+    {
+      "providerId": "3ffb2a1f553a55fabe283cf5834aa9949d3994cc3b99f470c9f7995473c11bc3",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-16",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "EXAMPLE*GAMESJPN",
+      "description": "EXAMPLE*GAMESJPN",
+      "direction": "收入",
+      "cents": 664,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-17"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 14
+      }
+    },
+    {
+      "providerId": "b202fd46a5a64d5cc3f56ed8d9f3d5dab62b274297b5eb8aca566a320d61572c",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21",
+      "type": "",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "EXAMPLE SHOPUSA",
+      "description": "EXAMPLE SHOPUSA",
+      "direction": "支出",
+      "cents": 1999,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-23"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "boc-credit-csv",
+        "line": 15
+      }
+    }
+  ],
+  "parsed": 13,
+  "skipped": 0,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "boc-credit-csv",
+    "source": "boc_credit",
+    "spans": [
+      {
+        "account": "9876",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-05",
+        "to": "2026-01-23",
+        "wholeFrom": "2026-01-06",
+        "wholeTo": "2026-01-22"
+      },
+      {
+        "account": "9876",
+        "currency": "USD",
+        "by": "posted",
+        "from": "2026-01-11",
+        "to": "2026-01-23",
+        "wholeFrom": "2026-01-12",
+        "wholeTo": "2026-01-22"
+      }
+    ]
+  }
+}
