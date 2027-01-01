@@ -4,6 +4,7 @@ import type { Prisma, PrismaClient } from '../../generated/client'
 import { factsOf, readAround } from '../advice/facts'
 import { judge } from '../advice/findings'
 import { investmentsOf, clearingOf, linkedOf, readHoldings } from '../investments/source'
+import { hideLoans, readLoans } from '../loans/books'
 import { figuresOf, holdingView } from '../investments/valuation'
 import { groupOf, isTransit, LedgerMetrics, monthRange, readRows, shanghaiToday } from '../metrics/ledger'
 import { JournalHoldings, JournalLedger, named } from './figures'
@@ -14,7 +15,7 @@ export async function readBooks(db: PrismaClient | Prisma.TransactionClient) {
   const load = async (tx: Prisma.TransactionClient) => {
     const [rows, legs, accounts, snapshots] = await readRows(tx)
     const today = shanghaiToday()
-    return { rows, legs, accounts, snapshots, today, ...await readHoldings(tx), around: await readAround(tx, today) }
+    return { rows, legs, accounts, snapshots, today, ...await readHoldings(tx), loans: await readLoans(tx), around: await readAround(tx, today) }
   }
   return '$transaction' in db ? db.$transaction(load, { timeout: 30_000 }) : load(db)
 }
@@ -42,8 +43,11 @@ export interface Comparison {
  * 1. The "unexplained" of a month gets a name when it is one of `named`: a payment whose two dates lie in two months (timing),
  *    a payment whose own account is unknown, rows that are no transfer on an account kept by hand,
  *    and a transfer of a later day of this month, which left its account but is not on its way yet. To the cent.
+ * Loans are left out on both sides, because the old sums know none. An account that became a loan is compared as what it was before.
  */
-export async function compare(books: Moment, entries: Entry[] = journal(books)): Promise<Comparison> {
+export async function compare(given: Moment, entries?: Entry[]): Promise<Comparison> {
+  const books = hideLoans(given)
+  entries ??= journal(books)
   const result: Comparison = { figures: 0, differences: {}, expected: 0, examples: [] }
   const check = (kind: FigureKind, where: string, before: unknown, after: unknown) => {
     if (before !== null && after !== null && typeof before === 'object' && typeof after === 'object') {

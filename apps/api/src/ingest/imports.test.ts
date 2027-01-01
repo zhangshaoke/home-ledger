@@ -1102,7 +1102,7 @@ it('validates, replaces and deletes a volume key through guarded HTTPS-backed ro
 it('upgrades the previous migration history with imports, owner categories and legacy AI rows', async () => {
   await db.$disconnect()
   const previous = join(data, 'previous-migrations')
-  await cp(resolve('prisma/migrations'), previous, { recursive: true, filter: path => !/20261223(0[5-9]|[1-9])|20261224/.test(path) })
+  await cp(resolve('prisma/migrations'), previous, { recursive: true, filter: path => !/20261223(0[5-9]|[1-9])|20261224|2027/.test(path) })
   const config = join(data, 'previous-prisma.mjs')
   url = 'file:' + join(data, 'upgrade.db')
   await writeFile(config, 'export default ' + JSON.stringify({

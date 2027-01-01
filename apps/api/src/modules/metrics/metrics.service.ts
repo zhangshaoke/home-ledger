@@ -1,10 +1,11 @@
 import { NotFoundException } from '@nestjs/common'
-import type { AccountsOverview, FigureSource, Kpi, Overview, Period, PersonId } from '@ledger/shared'
+import type { AccountsOverview, Amount, FigureSource, Kpi, Overview, Period, PersonId } from '@ledger/shared'
 import type { BalanceSnapshot, Prisma, PrismaClient } from '../../generated/client'
 import { accountLabel, peopleField, shownPeople } from '../../ingest/people'
 import type { InvestmentSource, UpcomingSource } from '../../ports'
 import { readHoldings, type Holdings } from '../investments/source'
 import { JournalLedger } from '../journal/figures'
+import { hideLoans, readLoans } from '../loans/books'
 import { figureSource } from '../journal/source'
 import { cents, transactionViews } from '../categories/transaction-view'
 import { nodes } from '../categories/taxonomy'
@@ -25,10 +26,15 @@ function rangeFor(period: Period, month: string) {
 export interface MetricsPorts {
   investments?: InvestmentSource
   upcoming?: UpcomingSource
-  inboxCount?: () => Promise<number>
+  /** Gets the figures that are being read already. */
+  inboxCount?: (ledger: Promise<LedgerMetrics>) => Promise<number>
   unmatchedMonths?: () => Promise<string[]>
   source?: () => Promise<FigureSource>
 }
+
+/** The change between two days. On the day a loan appears in the books nobody lost its debt, so there is no change to show across it. */
+const changeBetween = (ledger: LedgerMetrics, from: string, to: string, closing: Amount, opening: Amount, person?: PersonId) =>
+  ledger instanceof JournalLedger && ledger.loanStarts(from, to, person) ? amount(null, 'loan_not_counted') : difference(closing, opening)
 
 export class MetricsService {
   constructor(private readonly db: Prisma.TransactionClient | PrismaClient, private readonly ports: MetricsPorts = {}) {}
@@ -41,7 +47,7 @@ export class MetricsService {
   private async journal() {
     const load = async (tx: Prisma.TransactionClient) => {
       const [rows, legs, accounts, snapshots] = await readRows(tx)
-      return { rows, legs, accounts, snapshots, today: shanghaiToday(), ...this.ports.investments ? await readHoldings(tx) : { positions: [], links: new Map() as Holdings['links'], funds: [] } }
+      return { rows, legs, accounts, snapshots, loans: await readLoans(tx), today: shanghaiToday(), ...this.ports.investments ? await readHoldings(tx) : { positions: [], links: new Map() as Holdings['links'], funds: [] } }
     }
     const [books, unmatchedMonths] = await Promise.all([
       '$transaction' in this.db ? this.db.$transaction(load, { timeout: 30_000 }) : load(this.db), this.ports.unmatchedMonths?.() ?? [],
@@ -51,13 +57,17 @@ export class MetricsService {
 
   private async sums() {
     const { investments } = this.ports
-    const [[rows, postings, accounts, snapshots], linked, clearing, unmatchedMonths] = await Promise.all([
-      '$transaction' in this.db ? this.db.$transaction(readRows) : readRows(this.db),
+    const load = async (tx: Prisma.TransactionClient) => {
+      const [rows, legs, accounts, snapshots] = await readRows(tx)
+      return hideLoans({ rows, legs, accounts, snapshots, loans: await readLoans(tx) })
+    }
+    const [{ rows, legs, accounts, snapshots }, linked, clearing, unmatchedMonths] = await Promise.all([
+      '$transaction' in this.db ? this.db.$transaction(load) : load(this.db),
       investments?.linkedTransactionIds() ?? [],
       investments?.clearing() ?? [],
       this.ports.unmatchedMonths?.() ?? [],
     ])
-    return new LedgerMetrics(rows, postings, accounts, snapshots, new Set(linked), clearing, investments, unmatchedMonths)
+    return new LedgerMetrics(rows, legs, accounts, snapshots, new Set(linked), clearing, investments, unmatchedMonths)
   }
 
   async snapshotCheck(account: Account, snapshot: BalanceSnapshot) {
@@ -74,11 +84,12 @@ export class MetricsService {
   }
 
   async overview(period: Period, month: string): Promise<Overview> {
+    const reading = this.read()
     const [ledger, lastImport, settings, inboxCount] = await Promise.all([
-      this.read(),
+      reading,
       this.db.importBatch.findFirst({ where: { status: 'completed' }, orderBy: { completedAt: 'desc' }, select: { completedAt: true } }),
       this.db.dashboardSettings.findUnique({ where: { id: 1 } }),
-      this.ports.inboxCount?.() ?? 0,
+      this.ports.inboxCount?.(reading) ?? 0,
     ])
     const range = rangeFor(period, month)
     const prior = rangeFor(period, monthOffset(range.from.slice(0, 7), -range.width))
@@ -105,8 +116,9 @@ export class MetricsService {
       this.ports.upcoming?.next(shanghaiToday(), 14) ?? [],
       transactionViews(this.db, shown.slice(0, 10).map(row => row.id)),
     ])
-    const change = difference(closing.total, opening.total)
-    const named = ledger instanceof JournalLedger ? ledger.parts(range) : []
+    const books = ledger instanceof JournalLedger ? ledger : undefined
+    const change = changeBetween(ledger, before(range.from), range.to, closing.total, opening.total)
+    const named = books?.parts(range) ?? []
     const explained = [opening.total, totals.income, amount(-totals.expense.cents!, ...totals.expense.reasons), returns, adjustments, unrecorded, ...named.map(({ value }) => value)]
     const unexplained = explained.some(value => value.cents === null) ? amount(null, ...change.reasons, ...explained.flatMap(value => value.reasons))
       : difference(closing.total, combined(explained))
@@ -131,11 +143,11 @@ export class MetricsService {
     return {
       period, month, from: range.from, to: range.to, lastImportAt: lastImport?.completedAt?.toISOString() ?? null, inboxCount,
       netWorth: {
-        assets, liabilities, cash, investments, total, change, changeRate: closing.total.partial || opening.total.partial ? null : changeRate(closing.total.cents, opening.total.cents), yearChange: difference(closing.total, lastYear.total), series,
+        assets, liabilities, cash, investments, total, change, changeRate: closing.total.partial || opening.total.partial ? null : changeRate(closing.total.cents, opening.total.cents), yearChange: changeBetween(ledger, before(ytd.from), range.to, closing.total, lastYear.total), series, loan: books?.loanNote(range.to) ?? null,
         bridge: { opening: opening.total, closing: closing.total, income: totals.income, expense: totals.expense, investmentReturn: returns, adjustments, unrecorded, named, unexplained },
       },
       income: { ...kpi('income'), reimbursementCents: totals.reimbursement },
-      expense: { ...kpi('expense'), count: totals.count, dailyAverageCents: ledger.average(totals.expense, range) },
+      expense: { ...kpi('expense'), count: totals.count, dailyAverageCents: ledger.average(totals.expense, range), repaid: books?.repaidPart(range) ?? null },
       surplus: { ...kpi('surplus'), yearToDate: ledger.totals(ytd).surplus },
       investmentReturn: { value: returns, changeRate: changeRate(returns.cents, priorReturns.cents), series: investmentSeries, marketValue: closing.investments },
       allocation,
@@ -169,14 +181,17 @@ export class MetricsService {
       ledger.groups(date, person), this.ports.investments?.heldAt(date), ledger.netWorth(date, person), ledger.netWorth(previous, person),
       Promise.all(ledger.months(month, 5).map(async month => ({ month, ...await ledger.netWorth(monthEnd(month), person) }))),
     ])
+    const books = ledger instanceof JournalLedger ? ledger : undefined
+    const starts = Boolean(books?.loanStarts(previous, date, person))
+    const loan = books?.loanNote(date, { person }) ?? null
     const groups = held ? all.map(group => ({ ...group, accounts: group.accounts.map(account =>
       isAlipayFunds(account.id) ? { ...account, fundCount: held.get(account.id) ?? 0 } : account) })) : all
     const names = groups.flatMap(({ accounts }) => accounts.filter(account => account.toVerify).map(accountLabel))
     const kpi = (key: 'assets' | 'liabilities' | 'total') => ({
-      value: current[key], changeRate: current[key].partial || prior[key].partial ? null : changeRate(current[key].cents, prior[key].cents),
+      value: current[key], changeRate: current[key].partial || prior[key].partial || key !== 'assets' && starts ? null : changeRate(current[key].cents, prior[key].cents),
       series: history.map(item => ({ month: item.month, value: item[key] })),
     })
-    return { ...peopleField(people), assets: kpi('assets'), liabilities: kpi('liabilities'), netWorth: { ...kpi('total'), change: difference(current.total, prior.total),
+    return { ...peopleField(people), loan, assets: kpi('assets'), liabilities: kpi('liabilities'), netWorth: { ...kpi('total'), change: changeBetween(ledger, previous, date, current.total, prior.total, person),
       accountsCents: current.total.cents === null ? null : safe(current.total.cents - current.onTheWay - current.unfilled),
       onTheWayCents: current.onTheWay, unfilledCents: current.unfilled },
       toVerify: { count: names.length, names, dueDate: date }, groups }

@@ -1,4 +1,4 @@
-import type { AccountsOverview, CategoryDetail, CategoryNode, HoldingView, Investments, Overview, TransactionsPage, Utilities, VisibleInvestments } from '@ledger/shared'
+import type { AccountsOverview, CategoryDetail, CategoryNode, HoldingView, Investments, LoanPreview, LoanView, Overview, TransactionsPage, Utilities, VisibleInvestments } from '@ledger/shared'
 import Database from 'better-sqlite3'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { createHash, scryptSync } from 'node:crypto'
@@ -153,6 +153,7 @@ it('answers the listed routes and hides every other registered one', async () =>
 it('gives the family the same figures without the open work of the owner', async () => {
   const { cookie, relative } = await both()
   await household((path, body, method) => api(cookie, path, body, method))
+  const { id: loan } = await api<{ id: string }>(cookie, '/loans', { name: '合成房贷', principalCents: 80_000_000, date: shiftDay(`${thisMonth}-01`, -40), rate: 3.6, payments: [] })
   const { groups } = await api<AccountsOverview>(cookie, '/accounts')
   const { funds } = await api<Investments>(cookie, '/investments')
   const texts: string[] = []
@@ -163,6 +164,21 @@ it('gives the family the same figures without the open work of the owner', async
     texts.push(JSON.stringify(seen))
   }
   expect(texts.join()).not.toMatch(/inboxCount|lastImportAt|toVerify|"rules"|"reasons":\["|reminder/)
+  // The debt is there like every other balance, and no page of it.
+  const accounts = await api<AccountsOverview>(relative, '/accounts')
+  expect(accounts.loan).toMatchObject({ cents: 80_000_000, home: false })
+  expect(accounts.groups.find(({ group }) => group === 'loan')).toMatchObject({ total: { cents: -80_000_000 }, accounts: [{ id: loan, loan: { cents: 80_000_000 } }] })
+  const [{ id: typed }] = (await api<LoanView>(cookie, `/loans/${loan}`)).principals
+  const principal = `/loans/${loan}/principals/${typed}`
+  for (const [method, path] of [['PUT', principal], ['DELETE', principal], ['POST', principal + '/preview'], ['GET', principal + '/removal'], ['GET', `/loans/${loan}`], ['DELETE', `/loans/${loan}`], ['GET', '/loans/new'], ['POST', '/loans'], ['POST', `/loans/${loan}/payments`], ['POST', `/accounts/${loan}/snapshots`], ['PATCH', `/accounts/${loan}`]]) {
+    expect([path, (await send('/api' + path, { cookie: relative, method, body: method === 'GET' ? undefined : { date: today, balanceCents: -5 } })).status]).toEqual([path, 404])
+  }
+  expect((await api<AccountsOverview>(cookie, '/accounts')).loan).toMatchObject({ cents: 80_000_000 })
+  // The owner can: the routes are there, and the only figure stays.
+  const before = (await api<LoanView>(cookie, `/loans/${loan}`)).principals[0]
+  expect(await api<LoanPreview>(cookie, principal + '/preview', { date: before.date, cents: 79_000_000 })).toMatchObject({ changes: expect.arrayContaining([{ month: null, name: '贷款', before: -80_000_000, after: -79_000_000 }]) })
+  expect((await send('/api' + principal, { cookie, method: 'DELETE' })).status).toBe(409)
+  expect((await api<LoanView>(cookie, principal, { date: before.date, cents: 79_000_000 }, 'PUT')).cents).toBe(79_000_000)
   const [full, seen] = await Promise.all([api<Overview>(cookie, '/overview'), api<Overview>(relative, '/overview')])
   expect(full.inboxCount).toBeGreaterThan(0)
   expect(full.lastImportAt).toBeTruthy()

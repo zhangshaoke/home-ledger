@@ -1,4 +1,4 @@
-import type { BridgePart, CategoryKind, PartialReason } from '@ledger/shared'
+import type { BridgePart, CategoryKind, LoanNote, PartialReason, PersonId, RepaidPart } from '@ledger/shared'
 import type { BalanceSnapshot } from '../../generated/client'
 import type { InvestmentSource } from '../../ports'
 import { shiftDay } from '../investments/dates'
@@ -6,7 +6,8 @@ import { marketCents } from '../investments/numbers'
 import { clearingOf, linkedOf, type Holdings } from '../investments/source'
 import { priceAmount, priceAt, type HoldingFigures } from '../investments/valuation'
 import { cents } from '../categories/transaction-view'
-import { amount, LedgerMetrics, within, type Account, type Counted, type Entry as Row, type Leg, type Range } from '../metrics/ledger'
+import { amount, groupOf, LedgerMetrics, within, type Account, type Counted, type Entry as Row, type Leg, type Range } from '../metrics/ledger'
+import { followLoans, noLoans, type LoanState } from '../loans/books'
 import { journal, type Books, type Entry, type Equity, type Line } from './journal'
 
 /** Sums of lines up to a moment. */
@@ -67,7 +68,7 @@ export class JournalHoldings implements InvestmentSource {
   /** Of holdings alone. Where the money came from does not matter for them. */
   static of(positions: Holdings['positions']) {
     const books = { positions, links: new Map() as Holdings['links'], funds: [] }
-    return new JournalHoldings(journal({ rows: [], legs: [], accounts: [], snapshots: [], today: '', ...books }), books)
+    return new JournalHoldings(journal({ rows: [], legs: [], accounts: [], snapshots: [], loans: noLoans, today: '', ...books }), books)
   }
 
   private opened(date: string, accountId?: string) {
@@ -151,7 +152,12 @@ type Name = Equity | 'not_yet'
 export const named = ['timing', 'unknown_account', 'by_hand', 'not_yet'] as const satisfies BridgePart[]
 
 /** Transfers to and from accounts that are not in the books, or that do not show them. */
+/** What moved a debt. The old sums know no loan, so these are no part of the comparison. */
+const ofLoans = ['loan_repaid', 'loan_start', 'loan_open'] as const satisfies BridgePart[]
 const outOfBooks: Equity[] = ['left', 'loan_principal', 'by_hand_transfer']
+
+/** An account that holds the value of a home. Without one the page says that it is not in the sum. */
+const holdsHome = (account: Account) => !['loan', 'credit'].includes(groupOf(account)) && /房产|房子|房屋|住房|住宅|公寓|别墅|商铺/.test(account.name) && !/贷|租|公积金|押金/.test(account.name)
 
 interface OpenEntry { origin: Entry['origin']; day: string; lacks: { currency: string; cents: bigint }[]; lines: Line[] }
 
@@ -166,12 +172,20 @@ export class JournalLedger extends LedgerMetrics {
 
   /** 未平: where an entry lacks something. Only a fault of the program puts something here. */
   readonly open: OpenEntry[] = []
+  readonly loans: LoanState[]
+  /** The loan of each payment. */
+  readonly ofLoans: Map<string, string>
+  /** Payments that could belong to a loan. */
+  readonly unclear: Row[]
 
-  constructor(books: Books, { unmatchedMonths = [], investments = true, entries = journal(books), mark = true }:
-    { unmatchedMonths?: string[]; investments?: boolean; entries?: Entry[]; mark?: boolean } = {}) {
+  constructor(books: Books, { unmatchedMonths = [], investments = true, loans = followLoans(books), entries = journal(books, loans), mark = true }:
+    { unmatchedMonths?: string[]; investments?: boolean; loans?: ReturnType<typeof followLoans>; entries?: Entry[]; mark?: boolean } = {}) {
     super(books.rows, books.legs, books.accounts, books.snapshots, new Set(linkedOf(books.links)), clearingOf(books),
       investments ? new JournalHoldings(entries, books) : undefined, unmatchedMonths)
     this.entries = entries
+    this.loans = loans.states
+    this.ofLoans = loans.belongs
+    this.unclear = loans.unclear
     const rows = new Map<string, Row>(books.rows.map(row => [row.id, row]))
     const transit: Line[] = []
     for (const entry of entries) {
@@ -186,7 +200,7 @@ export class JournalLedger extends LedgerMetrics {
           else push(this.lines, 'equity not_yet CNY', line)
         // Nor has a transfer out of the books.
         } else push(this.lines, line.book === 'equity' && outOfBooks.includes(line.id) && entry.day > books.today ? `equity not_yet ${line.currency}` : keyOf(line), line)
-        if (line.book === 'account' && entry.origin.type === 'transaction') push(this.moves, line.id, { accountId: line.id, transactionId: entry.origin.id, date: line.at, cents: line.cents, currency: line.currency })
+        if (line.book === 'account' && (entry.origin.type === 'transaction' || entry.kind === 'loan_payment')) push(this.moves, line.id, { accountId: line.id, transactionId: entry.origin.id, date: line.at, cents: line.cents, currency: line.currency })
         if (line.book === 'account' && entry.kind === 'difference') this.gaps.set(entry.origin.id, line.cents)
       }
     }
@@ -222,7 +236,58 @@ export class JournalLedger extends LedgerMetrics {
 
   /** The parts of a bridge that the old sums call unexplained. */
   parts(range: Range) {
-    return [...named, 'open' as const].map(key => ({ key, value: amount(cents(this.other(range, [key]))) })).filter(({ value }) => value.cents !== 0)
+    return [...named, ...ofLoans, 'open' as const].map(key => ({ key, value: amount(cents(this.other(range, [key]))) })).filter(({ value }) => value.cents !== 0)
+  }
+
+  /** Whether the books begin to know a debt after the one day, up to the other. What is compared across such a day is no change. */
+  loanStarts(after: string, until: string, person?: PersonId) {
+    return this.loans.some(({ loan, course }) => course && course.start.day > after && course.start.day <= until && this.isOf(loan.id, person))
+  }
+
+  private isOf(id: string, person?: PersonId) { return !person || this.accounts.some(account => account.id === id && account.personId === person) }
+
+  /** All loans at the end of a day, or one of them. */
+  loanNote(date: string, { id, person }: { id?: string; person?: PersonId } = {}): LoanNote | null {
+    const known = this.loans.flatMap(({ loan, course }) => course && course.start.day <= date && (!id || loan.id === id) && this.isOf(loan.id, person) ? [{ loan, course }] : [])
+    if (!known.length) return null
+    const notes = known.map(({ loan, course: { start, paid, stretches } }) => {
+      const past = stretches.filter(({ to }) => to.day <= date)
+      const day = past.at(-1)?.to.day ?? start.day
+      return { left: -this.until(`account ${loan.id} CNY`, endOf(date)), day, estimated: paid.some(({ payment }) => payment.day > day && payment.day <= date),
+        waiting: past.some(({ clear }) => !clear) && past.reduce((sum, { open }) => sum + open, 0n) !== 0n }
+    })
+    return { cents: cents(notes.reduce((sum, { left }) => sum + left, 0n)), date: notes.map(({ day }) => day).sort()[0], estimated: notes.some(({ estimated }) => estimated),
+      waiting: notes.some(({ waiting }) => waiting), home: this.accounts.some(holdsHome) }
+  }
+
+  /** How much of the spending of a period went into the debt. null: nothing was paid. */
+  repaidPart(range: Range): RepaidPart | null {
+    let sum = 0n
+    let estimated = false
+    let unknown = false
+    let any = false
+    for (const { loan, course } of this.loans) {
+      const own = course?.paid.filter(({ payment }) => payment.spending && within(payment.day, range)) ?? []
+      const spent = own.reduce((total, { payment }) => total + payment.cents, 0n)
+      if (!course || spent <= 0n) continue
+      any = true
+      const fell = -(this.lines.get('equity loan_repaid CNY') ?? []).reduce((total, line) => 'of' in line && line.of === loan.id && within(line.at, range) ? total + line.cents : total, 0n)
+      for (const { payment } of own) {
+        const stretch = course.stretches.find(({ from, to }) => payment.day > from.day && payment.day <= to.day)
+        const whole = stretch && within(stretch.to.day, range) && course.paid.every(({ payment: { day } }) => day <= stretch.from.day || day > stretch.to.day || within(day, range))
+        if (stretch && !stretch.clear || !whole && !loan.rates.length) unknown = true
+        else if (!whole) estimated = true
+      }
+      // What was paid from elsewhere is no spending.
+      sum += fell < 0n ? 0n : fell < spent ? fell : spent
+    }
+    return any ? { cents: unknown ? null : cents(sum), estimated } : null
+  }
+
+  override async accountSummary(account: Account, date: string) {
+    const summary = await super.accountSummary(account, date)
+    const loan = groupOf(account) === 'loan' && this.loanNote(date, { id: account.id })
+    return loan ? { ...summary, loan } : summary
   }
 
   override counted(range: Range, kind: CategoryKind) {

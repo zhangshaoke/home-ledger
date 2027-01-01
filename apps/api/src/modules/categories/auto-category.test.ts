@@ -392,7 +392,7 @@ it('decides doubtful merchants of the previous version once without a new upload
   expect(agreed.map(item => item.label)).toEqual(['合成修改店', '合成确定商户', '支付宝-合成江城文化发展有限公'])
   previous.pragma('journal_mode = WAL')
   previous.close()
-  expect(migrate(file)).toEqual(['20261223090000_auto_category', '20261223100000_net_worth', '20261223110000_one_alipay', '20261223120000_money_advice', '20261223130000_private_names', '20261223140000_chat', '20261223150000_delete_transactions', '20261223160000_family_login', '20261223170000_hide_transactions', '20261223180000_daily_card_mail', '20261223190000_card_payments', '20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source'])
+  expect(migrate(file)).toEqual(['20261223090000_auto_category', '20261223100000_net_worth', '20261223110000_one_alipay', '20261223120000_money_advice', '20261223130000_private_names', '20261223140000_chat', '20261223150000_delete_transactions', '20261223160000_family_login', '20261223170000_hide_transactions', '20261223180000_daily_card_mail', '20261223190000_card_payments', '20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans'])
   const it = await ledger([], file)
   await checkSchema(it.db)
   const rules = await it.db.categoryRule.findMany()

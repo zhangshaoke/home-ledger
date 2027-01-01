@@ -16,7 +16,7 @@ import { dailyPrefix } from '../../ingest/providers/index'
 /** person: the name of whose it is, once there are two people. */
 export type Account = StoredAccount & { person?: string }
 
-export const groupNames: Record<AccountGroupKey, string> = { bank: '银行账户', platform: '支付平台', credit: '信用账户', invest: '投资账户' }
+export const groupNames: Record<AccountGroupKey, string> = { bank: '银行账户', platform: '支付平台', credit: '信用账户', loan: '贷款', invest: '投资账户' }
 export const groupOf = (account: Account) => (account.dashboardGroup ?? ({
   liability: 'credit', wallet: 'platform', fund: 'platform', invest: 'invest',
 }[account.kind] ?? 'bank')) as AccountGroupKey
@@ -435,7 +435,7 @@ export class LedgerMetrics {
     const reasons: PartialReason[] = this.doubts.some(item => item.accountId === account.id && item.date > since && item.date <= until) ? ['open_entry'] : []
     if (first) return amount(cents(this.held(account, date)), ...(this.uncertain(account, first) ? ['unverified_account' as const] : []), ...reasons)
     const observed = (currency: string) => this.movements(account).some(leg => leg.currency === currency && leg.date > since && leg.date <= cutoff)
-    if (!snapshot || this.uncertain(account, snapshot)) reasons.push('unverified_account')
+    if (!snapshot || this.uncertain(account, snapshot)) reasons.push(groupOf(account) === 'loan' ? 'loan_not_counted' : 'unverified_account')
     if (inCny && account.currency !== 'CNY') {
       const delta = this.postingDelta(account, since, cutoff, 'CNY')
       return !snapshot || snapshot.cnyCents === null || this.postingDelta(account, since, cutoff, account.currency) !== 0n
@@ -533,8 +533,10 @@ export class LedgerMetrics {
       const filled = this.isFilled(account, date)
       if (!filled) unfilled += BigInt(balance.cents ?? 0)
       balances.push({ account, cents: balance.cents, filled })
-      const destination = group === 'credit' && (balance.cents === null || balance.cents < 0) ? liabilities : assets
-      destination.push(balance)
+      // Before the first figure of a loan nobody knows the debt, and the other debts are still a number.
+      const shown = group === 'loan' && balance.cents === null ? amount(0, ...balance.reasons) : balance
+      const destination = group === 'loan' || group === 'credit' && (balance.cents === null || balance.cents < 0) ? liabilities : assets
+      destination.push(shown)
     }
     const investments = person ? combined(await Promise.all(this.accounts.filter(account => account.personId === person && groupOf(account) === 'invest')
       .map(account => this.investmentValue(date, account.id)))) : await this.investmentValue(date)
@@ -593,7 +595,8 @@ export class LedgerMetrics {
   async groups(date: string, person?: PersonId) {
     const accounts = this.shownAccounts().filter(account => !person || account.personId === person)
     const summaries = await Promise.all(accounts.map(account => this.accountSummary(account, date)))
-    return Promise.all((Object.keys(groupNames) as AccountGroupKey[]).map(async group => ({
+    const groups = (Object.keys(groupNames) as AccountGroupKey[]).filter(group => group !== 'loan' || accounts.some(account => groupOf(account) === group))
+    return Promise.all(groups.map(async group => ({
       group, name: groupNames[group], accounts: summaries.filter(account => account.group === group),
       total: group === 'invest' ? (summaries.some(account => account.group === group)
         ? combined(summaries.filter(account => account.group === group).map(account => account.balance)) : person ? amount(0) : await this.investmentValue(date))

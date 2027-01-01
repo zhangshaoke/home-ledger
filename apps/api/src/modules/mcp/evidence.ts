@@ -90,6 +90,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
       if (groupOf(account) === 'invest') throw badRequest('The value of an investment account comes from its holdings. Use get_investments.')
       const { anchor, backwards, legs, balance } = ledger.explain(account, date)
       const credit = groupOf(account) === 'credit'
+      const loan = groupOf(account) === 'loan'
       const net = new Map<string, bigint>()
       for (const leg of legs) net.set(leg.transactionId, (net.get(leg.transactionId) ?? 0n) + leg.cents)
       const lines = new Map<Line, { rows: Set<string>; cents: bigint }>()
@@ -110,12 +111,13 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
         // A move between two pockets of the account is neither in nor out.
         if (net.get(leg.transactionId) === 0n) continue
         const kind = ledger.row(leg.transactionId)?.kind
-        add(lines, kind === 'expense' ? 'purchases' : kind === 'fee' ? 'fees' : kind === 'refund' ? 'refunds' : kind === 'income' ? 'income'
+        add(lines, loan ? 'repayments' : kind === 'expense' ? 'purchases' : kind === 'fee' ? 'fees' : kind === 'refund' ? 'refunds' : kind === 'income' ? 'income'
           : leg.cents < 0n ? 'transfers_out' : credit ? 'repayments' : 'transfers_in', leg.transactionId, leg.cents)
       }
       const typeOf = (id: string) => id.startsWith('opening:') ? 'worked_out' : id.startsWith(statementSnapshot) ? 'printed_on_statement' : 'typed_in'
       const known = ledger.snapshots.get(account.id) ?? []
-      if (account.mode === 'manual') gaps.add('manual_account', 'This account shows only the balances that were typed in. Its rows do not change it.', 'balance')
+      if (loan) gaps.add('loan', 'The balances of a loan were typed in from the bank. The repayments after them are an estimate of the principal in each payment.', 'balance')
+      else if (account.mode === 'manual') gaps.add('manual_account', 'This account shows only the balances that were typed in. Its rows do not change it.', 'balance')
       if (account.mode !== 'manual') periodGaps(gaps, await statementCoverage(db), { from: legs.map(leg => leg.date.slice(0, 10)).sort()[0] ?? date, to: date }, 'movements')
       return {
         ...head({ from: anchor && anchor.effectiveAt.slice(0, 10) < date ? anchor.effectiveAt.slice(0, 10) : date, to: date }, 'Money the owner has is positive, debt is negative. Movements into the account are positive.'),
@@ -237,7 +239,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
             covered: source.covered, not_covered: uncovered(source, { from: source.covered[0].from, to: today }),
           }
         }),
-        accounts_without_any_file: ledger.accounts.filter(account => account.kind !== 'clearing' && groupOf(account) !== 'invest' && !reached.has(account.id)).map(account => ({ name: plain(accountLabel(account)), mode: account.mode })),
+        accounts_without_any_file: ledger.accounts.filter(account => account.kind !== 'clearing' && !['invest', 'loan'].includes(groupOf(account)) && !reached.has(account.id)).map(account => ({ name: plain(accountLabel(account)), mode: account.mode })),
       }
     })
 

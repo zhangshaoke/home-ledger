@@ -32,7 +32,8 @@ export async function saveCorrection(tx: Prisma.TransactionClient, id: string, i
     value = state
   } else if (input.action === 'funding_account' && input.value) {
     const account = await tx.account.findUnique({ where: { id: input.value } })
-    if (!account || account.id === transitId) throw new BadRequestException('Invalid funding account')
+    // What is left of a loan follows from its payments. A payment cannot be booked into it.
+    if (!account || account.id === transitId || account.dashboardGroup === 'loan') throw new BadRequestException('Invalid funding account')
     if (entry.kind === 'transfer') {
       if (!await inTransit() || !isPocket(entry.sourceRecord, account.id) && await tx.posting.findFirst({ where: { transactionId: id, accountId: account.id } })) throw new BadRequestException('Invalid transfer counterpart')
     }

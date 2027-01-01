@@ -27,6 +27,7 @@ import { MatchingModule } from './modules/matching/module'
 import { RecurringModule } from './modules/recurring/module'
 import { AdviceModule } from './modules/advice/advice.module'
 import { AccountsModule } from './modules/accounts/accounts.module'
+import { LoansModule } from './modules/loans/module'
 import { CategoriesModule } from './modules/categories/categories.module'
 import { ChatModule } from './modules/chat/chat.module'
 import { ChatService } from './modules/chat/service'
@@ -56,7 +57,7 @@ async function main() {
   const { imports, matching, categories, pipeline } = intake
   await prepareLedger(db, intake)
   const services = createServices(db, intake)
-  const { accounts, metrics, investments, recurring, utilities, advice, settings, inbox } = services
+  const { accounts, loans, metrics, investments, recurring, utilities, advice, settings, inbox } = services
   const mcpTokens = new McpTokens()
   const chat = new ChatService(services, aiConfig())
   const exclusive = imports.exclusive.bind(imports)
@@ -138,12 +139,12 @@ async function main() {
   @Module({
     controllers: [Api],
     imports: [
-      AccountsModule.register(accounts, metrics),
+      AccountsModule.register(accounts, metrics), LoansModule.register(loans),
       CategoriesModule.register(categories, metrics),
       HiddenModule.register(categories),
       OverviewModule.register(metrics),
       MatchingModule.create(db, matching, pipeline, categories, exclusive),
-      InboxModule.create(inbox, exclusive),
+      InboxModule.create(inbox, exclusive, metrics),
       InvestmentsModule.register(investments),
       RecurringModule.register(recurring),
       UtilitiesModule.register(utilities),

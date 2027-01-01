@@ -117,24 +117,24 @@ export const useCategoryOptions = () => useQuery({ queryKey: ['categories'], que
 export const useAccountOptions = () => useQuery({ queryKey: ['accounts'], queryFn: () => api.accounts(),
   select: data => data.groups.flatMap(group => group.accounts).map(account => ({ ...account, name: accountLabel(account) })) })
 
-export const accountGroups = { bank: '银行卡', platform: '支付平台', credit: '信用卡', invest: '投资' }
+export const accountGroups = { bank: '银行卡', platform: '支付平台', credit: '信用卡', loan: '贷款', invest: '投资' }
 export const accountModes = { auto: '自动', semi: '半自动', manual: '手动' }
 export function AccountForm({ account, person = '1', close }: { account?: AccountSummary; person?: string; close: () => void }) {
   const settings = useQuery({ queryKey: ['settings'], queryFn: api.settings })
+  const loan = account?.group === 'loan'
   return <Dialog title={account ? '编辑账户' : '新增账户'} close={close}><SaveForm done={close} save={form =>
-    api.saveAccount({ name: field(form, 'name'), group: field(form, 'group') as AccountGroupKey,
-      mode: field(form, 'mode') as AccountMode, institution: field(form, 'institution') || null,
-      last4: field(form, 'last4') || null, currency: field(form, 'currency').toUpperCase(),
+    api.saveAccount({ name: field(form, 'name'), institution: field(form, 'institution') || null, last4: field(form, 'last4') || null,
+      group: loan ? 'loan' : field(form, 'group') as AccountGroupKey, mode: loan ? 'manual' : field(form, 'mode') as AccountMode, currency: loan ? 'CNY' : field(form, 'currency').toUpperCase(),
       repaymentDay: Number(field(form, 'repaymentDay')) || null, ...(form.has('person') && { personId: Number(field(form, 'person')) as PersonId }) }, account?.id)}>
     <label>名称<Input name="name" required defaultValue={account?.name} maxLength={100} /></label>
     {settings.data && <Select label="谁的账户" name="person" options={settings.data.people.map(({ id, name }) => ({ id: String(id), name }))} value={String(account?.personId ?? person)} />}
-    <Select label="账户分组" name="group" options={options(accountGroups)} value={account?.group ?? 'bank'} />
+    {!loan && <><Select label="账户分组" name="group" options={options(accountGroups).filter(({ id }) => id !== 'loan')} value={account?.group ?? 'bank'} />
     <Select label="更新方式" name="mode" options={options(accountModes)} value={account?.mode ?? 'manual'} />
-    {!account && <small>没有账单、自己填余额的账户选「手动」。会导入账单的选「自动」，余额按流水计算。</small>}
+    {!account && <small>没有账单、自己填余额的账户选「手动」。会导入账单的选「自动」，余额按流水计算。贷款请用「记贷款」。</small>}</>}
     <label>机构<Input name="institution" defaultValue={account?.institution ?? ''} /></label>
     <label>尾号<Input name="last4" inputMode="numeric" pattern="[0-9]{4}" defaultValue={account?.last4 ?? ''} /></label>
-    <label>币种<Input name="currency" required pattern="[A-Za-z]{3}" defaultValue={account?.currency ?? 'CNY'} /></label>
-    <label>每月还款日（信用卡）<Input type="number" name="repaymentDay" min="1" max="31" defaultValue={account?.repaymentDay ?? ''} /></label>
+    {!loan && <><label>币种<Input name="currency" required pattern="[A-Za-z]{3}" defaultValue={account?.currency ?? 'CNY'} /></label>
+    <label>每月还款日（信用卡）<Input type="number" name="repaymentDay" min="1" max="31" defaultValue={account?.repaymentDay ?? ''} /></label></>}
   </SaveForm></Dialog>
 }
 

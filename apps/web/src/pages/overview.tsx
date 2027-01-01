@@ -9,6 +9,7 @@ import { LineItem, Metric } from '../dashboard'
 import { MissingBalancesLine } from '../balance'
 import { AmountNotice, dateRange, MissingBalances, Money, money, monthLabel, MonthInput, percent, ReadState, shortDate, useMonth, wholeYuan } from '../display'
 import { accountGroups, Dialog, RecurringForm } from '../forms'
+import { Change, LoanNotice } from '../loans'
 import { useIsOwner } from '../role'
 import { Link, useSearch } from '../router'
 import { EntryAmount, entryAccounts } from '../transaction-row'
@@ -53,13 +54,14 @@ export function OverviewPage() {
               <Money value={data.netWorth.change} signed whole notice={false} />
               {data.netWorth.changeRate != null && <> · {percent(data.netWorth.changeRate, true)}</>}
             </Pill></p>}
-            <small className={styles.amountHint}><span>年初至今</span><Money value={data.netWorth.yearChange} signed whole notice={false} /></small>
+            <small className={styles.amountHint}><span>年初至今</span><Change value={data.netWorth.yearChange} /></small>
             <AmountNotice values={[data.netWorth.total, data.netWorth.change, data.netWorth.yearChange, data.netWorth.assets, data.netWorth.liabilities, ...bridgeLines(data.netWorth.bridge).map(line => line.value)]} />
             <div className={styles.heroStats}>
               <div><small>资产</small><strong><Money value={data.netWorth.assets} whole notice={false} /></strong></div>
               <div><small>负债</small><strong><Money value={data.netWorth.liabilities} whole notice={false} /></strong></div>
             </div>
             <Composition data={data.netWorth} />
+            <LoanNotice loan={data.netWorth.loan} />
           </div>
           <AreaChart label="净资产趋势" lastCallout points={asPoints(range === 'all' ? data.netWorth.series : data.netWorth.series.slice(-Number(range)))} />
         </div>
@@ -69,7 +71,7 @@ export function OverviewPage() {
       </Card>
       <div className={styles.metrics}>
         <Metric label="收入" kpi={data.income} hint={`含报销 ${wholeYuan(data.income.reimbursementCents)}`} />
-        <Metric label="支出" kpi={data.expense} tone="orange" hint={`${data.expense.count} 笔 · 日均 ${wholeYuan(data.expense.dailyAverageCents)}`} />
+        <Metric label="支出" kpi={data.expense} tone="orange" hint={`${data.expense.count} 笔 · 日均 ${wholeYuan(data.expense.dailyAverageCents)}${repaidText(data.expense.repaid)}`} />
         <Metric label="结余" kpi={data.surplus} tone="ink" hintValue={data.surplus.yearToDate} hint={<span className={styles.amountHint}><span>年初至今</span><Money value={data.surplus.yearToDate} rounded notice={false} /></span>} />
         <Metric label="投资收益" kpi={data.investmentReturn} signed hintValue={data.investmentReturn.marketValue} hint={<span className={styles.amountHint}><span>持仓市值</span><Money value={data.investmentReturn.marketValue} rounded notice={false} /></span>} />
       </div>
@@ -107,7 +109,7 @@ export function OverviewPage() {
               ? '未填余额' : <Money value={group.total} whole notice={false} />} />
             {!data.netWorth.total.partial && !group.total.partial && group.share != null && <div className={styles.progress} role="img" aria-label={`${accountGroups[group.group]}占净资产 ${percent(group.share)}`}>
               <div style={{ width: Math.min(100, Math.abs(group.share * 100)) + '%',
-                background: group.group === 'credit' ? 'var(--orange)' : group.group === 'invest' ? 'var(--blue)' : 'var(--ink)' }} />
+                background: group.group === 'credit' || group.group === 'loan' ? 'var(--orange)' : group.group === 'invest' ? 'var(--blue)' : 'var(--ink)' }} />
             </div>}
           </div>)}
           <AmountNotice values={visibleGroups.map(group => group.total)} />
@@ -123,8 +125,11 @@ export function OverviewPage() {
   </main></MissingBalances.Provider>
 }
 
+/** The whole instalment is spending. This says how much of it paid back a loan. */
+export const repaidText = (repaid: Overview['expense']['repaid']) => !repaid ? '' : repaid.cents === null ? ' · 其中还本金还不知道' : ` · 其中还本金${repaid.estimated ? '约 ' : ' '}${wholeYuan(repaid.cents)}`
+
 const partNames: Record<BridgePart, string> = {
-  timing: '跨期入账', unknown_account: '付款账户不明', by_hand: '手动账户的流水', not_yet: '还没到日子的转账', open: '未平',
+  timing: '跨期入账', unknown_account: '付款账户不明', by_hand: '手动账户的流水', not_yet: '还没到日子的转账', loan_repaid: '还本金', loan_start: '开始记房贷', loan_open: '贷款等账单', open: '未平',
 }
 export function bridgeLines({ opening, income, expense, investmentReturn, adjustments, unrecorded, named, unexplained, closing }: Overview['netWorth']['bridge']) {
   return [

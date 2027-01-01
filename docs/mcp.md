@@ -10,7 +10,7 @@ Tools like Claude Code and Codex can query, check and correct the ledger through
 - Transactions added this way are marked 「AI 补记」 (Added by AI). If a statement brings the same transaction later, the statement applies, it counts only once, and the note and category are kept. It is the same if you import the statement first and add the transaction afterwards.
 - 「AI 改过的内容」 (Changed by AI) in 「设置」 (Settings) lists the time, token, reason and the content before and after each change. You can undo one change, or all changes of the same round. What you or a statement changed again afterwards stays as it is, and the page says so.
 - Before a change, the tool can try out which spending, balances and net worth it would affect, including which past month ends would change. The same request sent twice is written only once. There are at most 60 changes per hour. The database is backed up automatically before the first change of each day.
-- These cannot be handled through MCP: passwords, tokens, keys, mailbox, family login, uploading files, deleting for good, and hidden transactions.
+- These cannot be handled through MCP: passwords, tokens, keys, mailbox, family login, uploading files, deleting for good, and hidden transactions. Loans can be looked up, but only you can set up, change or remove one, on the page.
 - A token opens only `/mcp`. It is shown only once, and the server saves only its hash. It stops working as soon as it is revoked.
 - `/skill.md` needs no login. It contains only instructions and the address of the ledger, and no ledger data.
 - Names of people are masked, and at most the last four digits of a card number are given. Original statements, passwords, keys and the mailbox settings are never provided.

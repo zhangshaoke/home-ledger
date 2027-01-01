@@ -1,4 +1,5 @@
 import { bridge, replay, scenario } from '../metrics/reference.test-helper'
+import { noLoans } from '../loans/books'
 import { compare, readBooks, sumsOf } from './compare'
 import { JournalLedger } from './figures'
 import { journal, lackOf, type Books, type Entry, type Line } from './journal'
@@ -19,7 +20,7 @@ const trade = (id: string, type: string, day: string, shares: number, cents: num
 const holding = (trades: ReturnType<typeof trade>[], priced: string[]) => ({ id: 'fund', accountId: 'invest', trades,
   account: account('invest', 'invest'), security: { id: 's', code: '000001', name: 'Fund', type: 'fund', market: 'CN', prices: priced.map(date => ({ date, price: 10_000n })) } }) as unknown as Books['positions'][number]
 const books = (change: Partial<Moment> = {}): Moment => ({ rows: [], legs: [], accounts: [account('bank'), account('card', 'liability'), account('cash', 'cash', 'manual'), account('in-transit', 'clearing'), account('invest', 'invest')],
-  snapshots: [], positions: [], links: new Map(), funds: [], today: '2026-03-31', around, ...change })
+  snapshots: [], positions: [], links: new Map(), funds: [], loans: noLoans, today: '2026-03-31', around, ...change })
 /** One line as text: place, amount and day. */
 const text = ({ book, id, cents, currency, at, ...line }: Line) => `${book}${id ? ':' + id : ''}${'of' in line && line.of ? '(' + line.of + ')' : ''} ${cents}${currency === 'CNY' ? '' : ' ' + currency} ${at.slice(0, 10)}`
 /** As text: jest cannot hand a bigint to its other processes. */
