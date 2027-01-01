@@ -35,6 +35,8 @@ afterEach(async () => {
 })
 afterAll(async () => { await rm(root, { recursive: true, force: true }) })
 
+const now = () => new Date('2026-04-10T04:00:00Z')
+
 type Row = Partial<Omit<Prisma.TransactionCreateManyInput, 'amountCents'>> & { legs?: [string, number, string?][] }
 /** A payment of 合成 money. Its legs are on its day, unless they name another one. */
 async function pay(id: string, day: string, kind: string, cents: number, { legs = [['bank', ['income', 'refund'].includes(kind) ? cents : -cents]], ...data }: Row = {}, to: Prisma.TransactionClient = db) {
@@ -56,7 +58,7 @@ async function holding(trades: [string, string, number, number, number?, string?
 describe.each<FigureSource>(['sums', 'journal'])('what the page does beside its sums, from the %s', source => {
   const named = source === 'journal'
   const service = (ports: MetricsPorts = {}, on: ConstructorParameters<typeof MetricsService>[0] = db) =>
-    new MetricsService(on, { source: async () => source, investments: new InvestmentsService(db, () => new Date('2026-04-10T04:00:00Z')), ...ports })
+    new MetricsService(on, { source: async () => source, investments: new InvestmentsService(db, now, async () => source), ...ports })
   const march = (ports?: MetricsPorts) => service(ports).overview('month', '2026-03')
   const worthAt = async (day: string, person?: 1 | 2) => (await service().read()).netWorth(day, person)
   const balanceAt = async (id: string, day: string) => {
@@ -195,6 +197,12 @@ describe.each<FigureSource>(['sums', 'journal'])('what the page does beside its 
     // 600 shares at 1.10 are 660. Without the 100 before and the 515 paid in, 45 were earned.
     expect(view).toMatchObject({ income: { value: amount(0) }, expense: { value: amount(0), count: 0 }, investmentReturn: { value: amount(4500), marketValue: amount(66_000) } })
     expect(view.netWorth).toMatchObject({ total: { cents: 514_500 }, change: { cents: 4500 }, bridge: { adjustments: amount(0), unrecorded: amount(0), unexplained: { cents: 0 } } })
+    // The shares cost 1110 for 1100 pieces, so 605.45 for the 600 that are left.
+    expect(await new InvestmentsService(db, now, async () => source).overview('2026-03')).toMatchObject({
+      marketValue: { value: amount(66_000), fundCents: 66_000, stockCents: 0, changeRate: 5.6 }, monthReturn: { value: amount(4500), rate: .45 },
+      totalReturn: { value: amount(4500), investedCents: 61_500, holding: amount(5455), realized: amount(-955) },
+      funds: [{ shares: '600', marketValue: amount(66_000), monthReturn: amount(4500), cost: amount(60_545), holdingReturn: amount(5455), realizedReturn: amount(-955) }], stocks: [],
+    })
     for (const [day, cents] of [['2026-03-05', 101_200], ['2026-03-08', 101_000], ['2026-03-09', 0], ['2026-03-18', 49_500], ['2026-03-20', 0]] as const) expect([day, (await worthAt(day)).onTheWay]).toEqual([day, cents])
   })
 

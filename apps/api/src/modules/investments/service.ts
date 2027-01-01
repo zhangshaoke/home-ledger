@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
-import type { HoldingView, Investments, SecurityType, Trade, TradeType } from '@ledger/shared'
+import type { FigureSource, HoldingView, Investments, SecurityType, Trade, TradeType } from '@ledger/shared'
 import type { HoldingTrade, Prisma, PrismaClient } from '../../generated/client'
 import { retryWrite } from '../../database'
 import type { InvestmentSource } from '../../ports'
@@ -9,10 +9,12 @@ import { syncFunds, unassignedFunds } from './funds'
 import { isAutomatic } from './identity'
 import { evaluateLinks } from './links'
 import { cents, decimal, maxSafe, parseScaled, safeNumber } from './numbers'
+import { figureSource } from '../journal/source'
+import { JournalHoldings } from '../journal/figures'
 import { adjustmentsOf, clearingOf, heldOf, linkedOf, readPositions, returnOf, valueOf } from './source'
 import { nextPriceUpdate } from '../../market/schedule'
 import {
-  holdingDetails, holdingView, marked, netBought, periodResult, priceAmount, rate, returnSincePurchase, sharesAt, signedShares, sum, type Position,
+  figuresOf, holdingDetails, holdingView, priceAmount, rate, sharesAt, signedShares, sum, type Position,
 } from './valuation'
 
 const labels: Record<SecurityType, string> = {
@@ -49,7 +51,7 @@ function range(from: string, to: string) {
 }
 
 export class InvestmentsService implements InvestmentSource {
-  constructor(private readonly db: PrismaClient, private readonly now = () => new Date()) {}
+  constructor(private readonly db: PrismaClient, private readonly now = () => new Date(), private readonly source: () => Promise<FigureSource> = figureSource) {}
 
   async valueAt(date: string, accountId?: string) {
     day(date)
@@ -63,7 +65,9 @@ export class InvestmentsService implements InvestmentSource {
 
   async holdingsAt(date: string) {
     day(date)
-    return (await this.positions(date)).map(position => holdingView(position, date, date))
+    const positions = await this.positions(date)
+    const { figures } = await this.reader(positions)
+    return positions.map(position => holdingView(position, date, date, figures(date, date).get(position.id)))
   }
 
   async returnBetween(from: string, to: string) {
@@ -97,17 +101,17 @@ export class InvestmentsService implements InvestmentSource {
     const [positions, unassigned, hidden] = await Promise.all([this.positions(to), this.db.$transaction(unassignedFunds), hiddenIds(this.db)])
     const purchases = unassigned.purchases.filter(row => row.date <= to && !hidden.has(row.id))
     const unknown = purchases.filter(row => row.state === 'unknown')
-    const stats = positions.map(position => ({
-      position, ...periodResult(position, from, to), view: holdingView(position, from, to), since: returnSincePurchase(position, to),
-    }))
+    const { figures, valueAt } = await this.reader(positions)
+    const all = figures(from, to)
+    const stats = positions.map(position => ({ ...all.get(position.id)!, view: holdingView(position, from, to, all.get(position.id)) }))
     const funds = stats.filter(item => item.view.type !== 'stock')
     const stocks = stats.filter(item => item.view.type === 'stock')
-    const value = priceAmount(stats.map(item => item.closing))
-    const monthReturn = priceAmount(stats.map(item => item.result))
-    const invested = stats.reduce((total, { position }) => total + position.trades.reduce((a, trade) => a + netBought(trade), 0n), 0n)
-    const totalReturn = priceAmount(stats.map(item => item.since.total))
+    const value = priceAmount(stats.map(item => item.value))
+    const monthReturn = priceAmount(stats.map(item => item.earned))
+    const invested = stats.reduce((total, { paid }) => total + paid, 0n)
+    const totalReturn = priceAmount(stats.map(item => item.total))
     const allocation = (Object.keys(labels) as SecurityType[]).flatMap(type => {
-      const subtotal = sum(stats.filter(item => item.view.type === type).map(item => item.closing))
+      const subtotal = sum(stats.filter(item => item.view.type === type).map(item => item.value))
       return subtotal && value.cents ? [{ type, name: labels[type], cents: safeNumber(subtotal), share: Number(subtotal) / value.cents }] : []
     })
     const priceDates = stats.flatMap(({ view }) => view.priceDate && view.shares !== '0' ? [view.priceDate] : []).sort()
@@ -115,10 +119,9 @@ export class InvestmentsService implements InvestmentSource {
     const firstMonth = positions.map(position => position.trades[0].date.slice(0, 7)).sort()[0]
     for (let cursor = firstMonth; cursor && cursor <= month; cursor = shiftDay(monthEnd(cursor), 1).slice(0, 7)) {
       const cutoff = cursor === month ? to : monthEnd(cursor)
-      series.push({ month: cursor, value: priceAmount(positions.filter(position => position.trades[0].date <= cutoff)
-        .map(position => marked(position, cutoff))) })
+      series.push({ month: cursor, value: await valueAt(cutoff) })
     }
-    const previousValue = priceAmount(positions.map(position => marked(position, shiftDay(from, -1))))
+    const previousValue = await valueAt(shiftDay(from, -1))
     const opening = sum(stats.map(item => item.opening))
     const equity = new Set<SecurityType>(['broad_index', 'qdii', 'mixed', 'stock'])
     return {
@@ -128,19 +131,19 @@ export class InvestmentsService implements InvestmentSource {
       },
       month, priceDate: priceDates[0] ?? null, nextUpdate: nextPriceUpdate(now),
       marketValue: {
-        value, series, fundCents: priceAmount(funds.map(item => item.closing)).cents,
-        stockCents: priceAmount(stocks.map(item => item.closing)).cents,
+        value, series, fundCents: priceAmount(funds.map(item => item.value)).cents,
+        stockCents: priceAmount(stocks.map(item => item.value)).cents,
         changeRate: value.partial || previousValue.partial || !previousValue.cents ? null
           : (value.cents! - previousValue.cents) / previousValue.cents,
       },
       monthReturn: {
-        value: monthReturn, rate: monthReturn.partial ? null : rate(sum(stats.map(item => item.result)), opening),
-        fundCents: priceAmount(funds.map(item => item.result)).cents, stockCents: priceAmount(stocks.map(item => item.result)).cents,
+        value: monthReturn, rate: monthReturn.partial ? null : rate(sum(stats.map(item => item.earned)), opening),
+        fundCents: priceAmount(funds.map(item => item.earned)).cents, stockCents: priceAmount(stocks.map(item => item.earned)).cents,
       },
       totalReturn: {
         value: totalReturn, rate: totalReturn.partial || totalReturn.cents === null ? null : rate(BigInt(totalReturn.cents), invested),
         investedCents: safeNumber(invested),
-        holding: priceAmount(stats.map(item => item.since.holding)), realized: priceAmount(stats.map(item => item.since.realized)),
+        holding: priceAmount(stats.map(item => item.holding)), realized: priceAmount(stats.map(item => item.realized)),
       },
       allocation, equityShare: value.cents ? allocation.filter(item => equity.has(item.type)).reduce((total, item) => total + item.share, 0) : null,
       bondShare: value.cents ? allocation.find(item => item.type === 'bond')?.share ?? 0 : null,
@@ -285,6 +288,15 @@ export class InvestmentsService implements InvestmentSource {
     const holding = await tx.holding.findUnique({ where: { id }, include: { trades: { orderBy: [{ date: 'asc' }, { id: 'asc' }] } } })
     if (!holding) throw new NotFoundException('Holding not found')
     return holding.trades
+  }
+
+  /** The figures of holdings, from the journal unless the owner went back to the old sums. */
+  private async reader(positions: Position[]) {
+    if (await this.source() === 'sums') {
+      return { figures: (from: string, to: string) => new Map(positions.map(position => [position.id, figuresOf(position, from, to)])), valueAt: async (date: string) => valueOf(positions, date) }
+    }
+    const holdings = JournalHoldings.of(positions)
+    return { figures: (from: string, to: string) => holdings.each(from, to), valueAt: (date: string) => holdings.valueAt(date) }
   }
 
   private positions(to: string, accountId?: string) {

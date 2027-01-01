@@ -3,8 +3,8 @@ import type { BalanceSnapshot } from '../../generated/client'
 import type { InvestmentSource } from '../../ports'
 import { shiftDay } from '../investments/dates'
 import { marketCents } from '../investments/numbers'
-import { clearingOf, investmentsOf, linkedOf } from '../investments/source'
-import { priceAmount, priceAt } from '../investments/valuation'
+import { clearingOf, investmentsOf, linkedOf, type Holdings } from '../investments/source'
+import { priceAmount, priceAt, type HoldingFigures } from '../investments/valuation'
 import { cents } from '../categories/transaction-view'
 import { amount, LedgerMetrics, within, type Account, type Counted, type Entry as Row, type Leg, type Range } from '../metrics/ledger'
 import { journal, type Books, type Entry, type Equity, type Line } from './journal'
@@ -46,7 +46,7 @@ const keyOf = (line: Line) => `${line.book} ${line.id} ${line.currency}`
 export class JournalHoldings implements InvestmentSource {
   private readonly held
 
-  constructor(entries: Entry[], private readonly books: Books) {
+  constructor(entries: Entry[], private readonly books: Holdings) {
     const own = new Map<string, Entry[]>()
     for (const entry of entries) if (entry.kind === 'trade') push(own, entry.lines.find(line => line.book === 'holding')?.id ?? '', entry)
     const types = new Map(books.positions.flatMap(({ trades }) => trades.map(trade => [trade.id, trade.type])))
@@ -64,6 +64,12 @@ export class JournalHoldings implements InvestmentSource {
     })
   }
 
+  /** Of holdings alone. Where the money came from does not matter for them. */
+  static of(positions: Holdings['positions']) {
+    const books = { positions, links: new Map() as Holdings['links'], funds: [] }
+    return new JournalHoldings(journal({ rows: [], legs: [], accounts: [], snapshots: [], today: '', ...books }), books)
+  }
+
   private opened(date: string, accountId?: string) {
     return this.held.filter(item => (accountId === undefined || item.accountId === accountId) && item.entries.some(({ type, day }) => type === 'opening' && day <= date))
   }
@@ -78,27 +84,34 @@ export class JournalHoldings implements InvestmentSource {
     return this.value(item, date, item.entries.reduce((total, { day, shares }) => day <= date ? total + shares : total, 0n))
   }
 
+  /** What the holding was worth when a period began, or when it was opened in it. */
+  private before(item: JournalHoldings['held'][number], from: string, to: string) {
+    const opening = item.entries.find(({ type, day }) => type === 'opening' && day >= from && day <= to)
+    return opening ? this.value(item, opening.day, opening.shares) : this.valueOn(item, shiftDay(from, -1))
+  }
+
   /** What the holding earned in a period: what it is worth more, without what was put in. */
   private earned(item: JournalHoldings['held'][number], from: string, to: string) {
     const entries = item.entries.filter(({ day }) => day >= from && day <= to)
-    const opening = entries.find(({ type }) => type === 'opening')
-    const values = [this.valueOn(item, to), opening ? this.value(item, opening.day, opening.shares) : this.valueOn(item, shiftDay(from, -1)),
+    const values = [this.valueOn(item, to), this.before(item, from, to),
       ...entries.filter(({ type }) => type === 'adjustment').map(({ day, shares }) => this.value(item, day, shares))]
     if (values.includes(null)) return null
     const [closing, ...before] = values as bigint[]
     return closing - before.reduce((a, b) => a + b, 0n) - entries.reduce((sum, { type, paid }) => type === 'opening' ? sum : sum + paid, 0n)
   }
 
-  /** The figures of each holding at the end of a period. null: a price is missing. */
+  /** The figures of each holding at the end of a period. */
   each(from: string, to: string) {
-    return this.opened(to).map(item => {
+    return new Map(this.opened(to).map((item): [string, HoldingFigures] => {
       const entries = item.entries.filter(({ day }) => day <= to)
       const shares = entries.reduce((sum, entry) => sum + entry.shares, 0n)
       const value = this.valueOn(item, to)
       const cost = entries.at(-1)?.unpriced ? null : entries.reduce((sum, entry) => sum + entry.cost, 0n)
       const known = cost !== null && value !== null && entries.every(({ type, day, shares }) => type !== 'adjustment' || this.value(item, day, shares) !== null)
-      return { id: item.id, shares, value, cost, holding: known ? value - cost : null, realized: known ? entries.reduce((sum, { gain }) => sum + gain, 0n) : null, earned: this.earned(item, from, to) }
-    })
+      const realized = known ? entries.reduce((sum, { gain }) => sum + gain, 0n) : null
+      return [item.id, { shares, value, opening: this.before(item, from, to), earned: this.earned(item, from, to), cost, holding: known ? value - cost : null, realized,
+        total: known ? value - cost + realized! : null, paid: entries.reduce((sum, { paid }) => sum + paid, 0n) }]
+    }))
   }
 
   async valueAt(date: string, accountId?: string) { return priceAmount(this.opened(date, accountId).map(item => this.valueOn(item, date))) }
