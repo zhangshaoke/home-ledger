@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { retryWrite } from '../../database'
 import type { Prisma, PrismaClient } from '../../generated/client'
 import { accountLabel } from '../../ingest/people'
+import { loanContradicted, loanKept } from '../../ingest/providers/booking'
 import { isShopAccount } from '../../ingest/shops'
 import { depositPrefix } from '../matching/counterparts'
 import { typeBalance } from '../accounts/accounts.module'
@@ -17,6 +18,7 @@ import { statementCoverage, uncovered } from '../mcp/answers'
 import { saysLoan } from './books'
 import { falling, periodOf, type Course, type Stretch } from './loan'
 import { changesOf } from './preview'
+import type { EventPipeline } from '../../ports'
 
 const housing = nodes.get('housing-1')!.id
 /** An account that statements bring is no loan, whatever its name is. */
@@ -56,7 +58,7 @@ class Preview extends Error {
 /** Loans as debts: set up by the owner, estimated between the figures that the owner types, and taken away again. */
 export class LoansService {
   constructor(private readonly db: PrismaClient, private readonly metrics: MetricsService, private readonly ports: Pick<MetricsPorts, 'investments'> = {},
-    private readonly source: () => Promise<FigureSource> = figureSource) {}
+    private readonly source: () => Promise<FigureSource> = figureSource, private readonly pipeline?: EventPipeline) {}
 
   /** What the books know already, so that the owner types as little as possible. */
   async proposal(): Promise<LoanProposal> {
@@ -99,7 +101,7 @@ export class LoansService {
     return this.attempt(tx => this.drop(tx, id).then(() => id))
   }
   async remove(id: string) {
-    await retryWrite(() => this.db.$transaction(tx => this.drop(tx, id)))
+    await retryWrite(() => this.db.$transaction(tx => this.drop(tx, id), { timeout: 30_000 }))
     return { ok: true }
   }
 
@@ -321,6 +323,9 @@ export class LoansService {
     }
     // What belongs to no loan only matters while there is one.
     if (!await tx.loan.count()) await tx.loanChoice.deleteMany()
+    // What a shop lists about these payments was only held back because of the loan.
+    const held = await tx.transaction.findMany({ where: { reason: { in: [loanContradicted, loanKept] } }, select: { id: true } })
+    if (held.length) await this.pipeline?.run(tx, held.map(({ id }) => id))
   }
 }
 

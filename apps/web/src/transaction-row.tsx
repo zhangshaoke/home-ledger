@@ -28,6 +28,8 @@ const reasons: Record<string, string> = {
   possible_same_payment: '账本里有一笔很像的，可能是同一笔',
   answer_contradicted: '你回答过「是另一笔」，后来的账单看来是同一笔，先按你的回答记',
   exchange_contradicted: '和你说的换汇可能是同一笔钱，在「待处理」里等你确认',
+  loan_contradicted: '和你说的还贷款可能是同一笔钱，在「待处理」里等你确认',
+  loan_kept: '你说这笔钱是还贷款，所以不另外记',
   possible_exchange: '同一时间两种币种一出一进，可能是自己换汇',
   foreign_unbilled: '人民币金额以月账单为准',
   unlinked_refund: '退款原单待核对',

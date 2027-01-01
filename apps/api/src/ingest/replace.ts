@@ -5,7 +5,7 @@ import { digest, type ParsedFile } from './archive'
 import { deleteTransaction, observationId, rebuildRows, reconcile, recordsOf, storeRows } from './ledger'
 import type { StoredCoverage } from './logins'
 import type { BillRow } from './parser'
-import { otherField } from './providers/booking'
+import { loanField, otherField } from './providers/booking'
 import { type Earlier, type Exchange, exchangeFor, withholdCovered } from './providers/overlap'
 
 // The days that a file covers completely are booked from it, instead of from another format of the same account. A payment that
@@ -76,7 +76,7 @@ async function discard(tx: Tx, id: string) {
   for (const { winnerId, loserId } of await tx.matchDecision.findMany({ where: { OR: [{ winnerId: id }, { loserId: id }] } })) others.add(winnerId).add(loserId)
   for (const { id: child } of await tx.transaction.findMany({ where: { OR: [{ parentId: id }, { mergedIntoId: id }] }, select: { id: true } })) others.add(child)
   for (const { eventId } of await tx.ownerCorrection.findMany({ where: { field: 'parent', value: id } })) others.add(eventId)
-  await tx.ownerCorrection.deleteMany({ where: { OR: [{ eventId: id }, { OR: [{ field: 'parent' }, { field: { startsWith: otherField } }], value: id }] } })
+  await tx.ownerCorrection.deleteMany({ where: { OR: [{ eventId: id }, { OR: [{ field: 'parent' }, { field: { startsWith: otherField } }, { field: { startsWith: loanField } }], value: id }] } })
   await tx.transactionAnnotation.deleteMany({ where: { transactionId: id } })
   // A hidden payment stays hidden if it ever comes back.
   await deleteTransaction(tx, id)

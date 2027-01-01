@@ -36,7 +36,7 @@ export function createServices(db: PrismaClient, { imports, matching, categories
       return [...new Set(groups.flatMap(group => group.map(event => event.effectiveAt.slice(0, 7))))]
     }, { timeout: 30_000 }),
   })
-  const loans = new LoansService(db, metrics, { investments })
+  const loans = new LoansService(db, metrics, { investments }, undefined, pipeline)
   contributors.push(
     new MatchingContributor(db, matching, pipeline, categories),
     dashboardInbox(db, categories, metrics, async () => {

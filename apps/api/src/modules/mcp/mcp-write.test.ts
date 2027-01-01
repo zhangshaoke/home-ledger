@@ -118,7 +118,7 @@ const write = (client: Client, name: string, input: Input, run?: string) => call
 function books(options: { withoutSecurities?: boolean } = {}) {
   const db = new Database(join(data, 'ledger.db'), { readonly: true })
   try {
-    return Object.fromEntries(['accounts', 'balance_snapshots', 'transactions', 'postings', 'transaction_annotations', 'classifications', 'category_rules', 'match_decisions', 'owner_corrections', 'hidden_transactions', 'holdings', 'holding_trades', 'recurring_charges', 'utility_known',
+    return Object.fromEntries(['accounts', 'balance_snapshots', 'transactions', 'postings', 'transaction_annotations', 'classifications', 'category_rules', 'match_decisions', 'owner_corrections', 'loan_choices', 'hidden_transactions', 'holdings', 'holding_trades', 'recurring_charges', 'utility_known',
       ...options.withoutSecurities ? [] : ['securities']]
       .map(table => [table, (db.prepare(`SELECT * FROM "${table}"`).all() as Record<string, unknown>[])
         .map(item => JSON.stringify(Object.fromEntries(Object.entries(item).filter(([name, value]) => !['createdAt', 'updatedAt', 'decidedAt'].includes(name) &&
@@ -455,6 +455,27 @@ it.each([['exchange', '是两笔，以后不再问'], ['no_exchange', '是同一
   const { change_id: id } = await call(mcp, 'answer_open_question', input)
   expect((await questions()).map(item => item.detail)).toEqual(action === 'exchange' ? [] : [expect.not.stringContaining('你回答过')])
   expect(await spent('2026-01')).toBe(90_000)
+  expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
+  expect([await questions(), books(), await figures()]).toEqual([asked, before, shown])
+})
+
+it.each([['loan', '是还「合成住房贷款」，以后不再问', 300_000], ['shop_debt', '是还京东白条', 0]] as const)('a second answer about a loan can be taken back, and then it is asked again: %s', async (action, label, cents) => {
+  await upload(debit([{ date: '2026-02-15', cents: -500_000, summary: '贷款还款', party: '合成银行' }, { date: '2026-02-20', cents: -300_000, summary: '贷款还款', party: '京东支付-白条还款' }], 1_470_000, ['2026-02-01', '2026-02-28']))
+  const { payments } = await api<LoanProposal>('/loans/new')
+  const { id: loanId } = await api<{ id: string }>('/loans', { name: '合成住房贷款', principalCents: 80_000_000, date: '2026-01-31', rate: 3.6, payments: payments.filter(({ cents }) => cents === 500_000).map(({ payee, cents }) => ({ payee, cents })) })
+  const [asking] = (await api<InboxItem[]>('/inbox')).filter(item => item.type === 'loan_payment')
+  await api(`/inbox/${encodeURIComponent(asking.id)}`, { action: 'loan:' + loanId })
+  const mcp = await connected('测试助手', 'write')
+  const questions = async () => (await call(mcp, 'list_open_questions', { type: 'unresolved' })).questions as Answer[]
+  expect([await questions(), await spent('2026-02')]).toEqual([[], 800_000])
+  await upload(['京东.csv', csvBytes(jd.file([{ day: '2026-02-20', shop: '京东金融', goods: '白条还款', cents: 300_000, way: '不计收支', paid: '招商银行储蓄卡(5500)', order: '300000000001' }], '2026-02-01', '2026-02-28'))])
+  const [asked, before, shown] = [await questions(), books(), await figures()]
+  expect(asked).toMatchObject([{ payment_count: 2, detail: expect.stringContaining('「京东.csv」') }])
+  const input = { ...common(), question_id: asked[0].question_id, action }
+  expect(await call(mcp, 'answer_open_question', { ...input, dry_run: true })).toMatchObject({ status: 'dry_run', title: expect.stringContaining(label) })
+  expect(books()).toEqual(before)
+  const { change_id: id } = await call(mcp, 'answer_open_question', input)
+  expect([await questions(), await spent('2026-02'), books().loan_choices.length]).toEqual([[], 500_000 + cents, cents ? 1 : 0])
   expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
   expect([await questions(), books(), await figures()]).toEqual([asked, before, shown])
 })

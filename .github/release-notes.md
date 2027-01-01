@@ -8,7 +8,7 @@ If you update from an older version, you also get everything that [1.3.0](https:
 
 **There is a way back to the old figures.** Under 「设置 → 记账核对」 (Settings → Check of the books), click 「改回以前的算法」 (Back to the old way). You can change it at any time. Nothing in your books is lost. While the old way is on, loans are not shown.
 
-**Loans.** You can record a mortgage or another loan as a debt, so that your net worth also contains what you still owe. Click 「记贷款」 (Record a loan) on the page 「账户」 (Accounts) and type the remaining principal from the app of your bank. The ledger finds the instalments and estimates how much of each was principal, for equal instalments and for equal principal. Before you save, you see every figure that changes. Without a loan nothing changes. [More about loans](https://github.com/zhangshaoke/home-ledger/blob/main/docs/features.md#loans)
+**Loans.** You can record a mortgage or another loan as a debt, so that your net worth also contains what you still owe. Click 「记贷款」 (Record a loan) on the page 「账户」 (Accounts) and type the remaining principal from the app of your bank. The ledger finds the instalments and estimates how much of each was principal, for equal instalments and for equal principal. Before you save, you see every figure that changes. If a file of 京东 later shows a payment of the loan as a repayment of 白条, the ledger keeps your answer and asks you. Without a loan nothing changes. [More about loans](https://github.com/zhangshaoke/home-ledger/blob/main/docs/features.md#loans)
 
 **Export.** Under 「设置 → 导出账本」 (Settings → Export) you can save all entries as a text file that Beancount and Fava open. Names and amounts are not encrypted in it, so keep it safe. It is no backup and cannot be imported again.
 
@@ -46,7 +46,7 @@ Make a backup before you update. The data stays where it is. [What is in a backu
 
 **可以改回以前的算法。** 在「设置 → 记账核对」里点「改回以前的算法」，随时可以换，账本里的内容不会丢。用以前的算法时，不显示贷款。
 
-**贷款。** 可以把房贷或别的贷款记成欠款，净资产里就有还没还的钱。在「账户」页点「记贷款」，填银行 App 里的剩余本金。账本会找出每月的还款，估算其中多少是本金，等额本息和等额本金都可以。保存前会列出每个会变的数字。不记贷款，就什么都不变。[贷款说明](https://github.com/zhangshaoke/home-ledger/blob/main/docs/features.zh-CN.md#贷款)
+**贷款。** 可以把房贷或别的贷款记成欠款，净资产里就有还没还的钱。在「账户」页点「记贷款」，填银行 App 里的剩余本金。账本会找出每月的还款，估算其中多少是本金，等额本息和等额本金都可以。保存前会列出每个会变的数字。你说过是还贷款的一笔，后来京东的账单里写着是还白条时，先按你的回答记，再问你是哪一种。不记贷款，就什么都不变。[贷款说明](https://github.com/zhangshaoke/home-ledger/blob/main/docs/features.zh-CN.md#贷款)
 
 **导出账本。** 在「设置 → 导出账本」可以把全部账目存成一个文件，用 Beancount 和 Fava 打开。里面的名字和金额没有加密，请放在安全的地方。它不能代替备份，也不能再导回来。
 

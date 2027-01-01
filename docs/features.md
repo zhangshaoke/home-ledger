@@ -53,7 +53,7 @@ Common ones are:
 - It is not known which account paid
 - The category of a merchant cannot be judged at all
 - A balance does not fit the transactions
-- A payment may belong to a loan, or the remaining principal you typed does not fit the payments
+- A payment may belong to a loan, or the remaining principal you typed does not fit the payments. If you said that a payment repays the loan, and a later file of 京东 shows the same amount as a repayment of 白条, your answer still counts, and the ledger asks which of the two it is
 - The two sides of a transaction are not equal, called 「未平」. The figures it touches are marked as preliminary
 - The balance of electricity, gas or phone is about to run out
 

@@ -13,6 +13,12 @@ export const contradictedReason = 'answer_contradicted'
 export const exchangeContradicted = 'exchange_contradicted'
 /** Starts the field of a correction, followed by a number. Its value is a payment that was in the books when the owner said that the row is another one. */
 export const otherField = 'other_payment:'
+/** The owner said that a payment repays a loan, and the file of a shop shows it as the repayment of its own debt. What the shop lists does not count until they answer again. */
+export const loanContradicted = 'loan_contradicted'
+/** The owner said again that it repays the loan. What the shop lists is the same money, so it does not count. */
+export const loanKept = 'loan_kept'
+/** Starts the field of a correction of a shop's row, like otherField. Its value is a payment that stays with its loan. */
+export const loanField = 'loan_payment:'
 export const cardTransfer = '转账汇款'
 export const cardRepayment = '信用还款'
 export const deposit = '大额存单'

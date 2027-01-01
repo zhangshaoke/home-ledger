@@ -21,6 +21,7 @@ const tables: Table[] = [
   { name: 'category_rules', key: ['id'] },
   { name: 'match_decisions', key: ['id'], where: `status <> 'auto'`, columns: ['id', 'winnerId', 'loserId', 'status'] },
   { name: 'owner_corrections', key: ['eventId', 'field'] },
+  { name: 'loan_choices', key: ['transactionId'] },
   { name: 'securities', key: ['id'], columns: ['id', 'type'] },
   { name: 'holdings', key: ['id'], where: `id NOT LIKE 'fund:%'` },
   { name: 'holding_trades', key: ['id'], where: `id NOT LIKE 'fund:%'` },
@@ -151,6 +152,7 @@ export function touched(changes: RowChange[]) {
     if (table === 'transactions') ids.add(text(row.id))
     if (table === 'match_decisions') ids.add(text(row.winnerId)).add(text(row.loserId))
     if (table === 'owner_corrections') rebuilt.add(text(row.eventId))
+    if (table === 'loan_choices') ids.add(text(row.transactionId))
   }
   return { ids: [...ids], rebuilt: [...rebuilt] }
 }
