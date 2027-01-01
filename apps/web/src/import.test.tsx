@@ -60,6 +60,23 @@ it('offers a file in place of the other format, and names every payment and note
   expect(nothing).not.toMatch(/去掉|丢失/)
 })
 
+it('says what is wrong with the sums of a mail, which prints no number of rows', () => {
+  const note = (coverageNote: string) => {
+    const client = new QueryClient()
+    const [batch] = batches
+    client.setQueryData(['imports', 1], [{ ...batch, coverage: [{ ...batch.coverage[0], headerTotal: null, coverageNote }] }])
+    return renderToStaticMarkup(<QueryClientProvider client={client}><ImportsPage /></QueryClientProvider>).replace(/<[^>]*>/g, '')
+  }
+  // The words of cmb-credit-mail/stored.ts.
+  for (const [text, shown] of [['CNY details or balance disagree with printed account summary. 1 unreadable CMB detail rows', '和账单上的合计对不上'],
+    ['1 unreadable CMB detail rows', '有几笔明细读不出来'], ['CMB summary-only mail', '只有合计，没有明细'], ['CMB account summary not printed', '没有读到账单上的合计'],
+    ['Unreadable CMB account summary', '没有读到账单上的合计']]) {
+    expect(note(text)).toContain(shown)
+    expect(note(text)).not.toContain('账单标注')
+  }
+  expect(render(<ImportsPage />).replace(/<[^>]*>/g, '')).toContain('账单标注 58 条，实际读取 56 条。')
+})
+
 it('says whose file it is, and which account of two a row belongs to', () => {
   const html = render(<ImportsPage />)
   expect(html.replace(/<[^>]*>/g, '')).toContain('支付宝 小林 · 解析 21')

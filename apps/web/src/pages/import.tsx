@@ -17,6 +17,12 @@ const batchStatus = { pending: '待重试', waiting_password: '等待解压密�
 const status = (batch: ImportBatch) => <Pill tone={batch.status === 'completed' ? 'blue' : batch.status === 'pending' ? 'neutral' : 'orange'}>{batchStatus[batch.status]}</Pill>
 const lockedNote = '压缩包里有 PDF 需要单独的打开密码，请在该 PDF 的导入记录中填写。'
 
+/** The mail of a card prints sums and no number of rows. */
+const totalsNote = (note: string) => note.includes('disagree') ? '读到的明细和账单上的合计对不上，请核对笔数和金额。'
+  : note.includes('unreadable') ? '有几笔明细读不出来，没有记，请核对。'
+    : note.includes('summary-only') ? '这封邮件只有合计，没有明细，所以没有流水可记。'
+      : '没有读到账单上的合计，少了几笔也看不出来，请核对笔数和金额。'
+
 const isWaiting = ({ status }: ImportBatch) => status !== 'completed' && status !== 'rejected'
 
 /** A mail comes every day, so all of them are one entry that opens. */
@@ -85,7 +91,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           {hasLockedPdf(batch) && <p className={styles.note}>{lockedNote}</p>}
           {batch.coverage.filter(item => item.source !== 'locked_pdf').map(item => <div className={styles.coverage} key={item.hash}>
             <small>{item.name ?? item.source}<PersonTag person={item.person} />{item.person === null && '（还不知道是谁的）'} · 解析 {item.parsed} · 跳过 {item.skipped} · 拒绝 {item.rejected}</small>
-            {item.coverageNote && <p className={styles.error}>账单标注 {item.headerTotal} 条，实际读取 {item.parsed + item.skipped + item.rejected} 条。</p>}
+            {item.coverageNote && <p className={styles.error}>{item.headerTotal === null ? totalsNote(item.coverageNote) : `账单标注 ${item.headerTotal} 条，实际读取 ${item.parsed + item.skipped + item.rejected} 条。`}</p>}
             {item.unconfirmed && <p className={styles.note}>还没用真账单核对过。请看一下笔数和金额对不对。</p>}
             {item.unproven && <p className={styles.note}>这种账单不印余额和合计，少了几笔也看不出来。</p>}
             {item.overlap && item.overlap.rows > 0 && <p className={styles.note}>有 {item.overlap.rows} 笔所在的日子，另一种格式的账单已经记过，没有再记。</p>}
