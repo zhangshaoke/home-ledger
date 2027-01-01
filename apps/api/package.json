@@ -13,6 +13,7 @@
     "build": "tsc -p tsconfig.build.json",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "start": "node dist/main.js",
+    "check-books": "node dist/modules/journal/check-books.js",
     "password": "node scripts/password.cjs"
   },
   "dependencies": {

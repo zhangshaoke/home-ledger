@@ -1,0 +1,69 @@
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
+import { open } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { checkSchema } from '../../database'
+import { PrismaClient } from '../../generated/client'
+import { version } from '../../version'
+import { compare, readBooks } from './compare'
+import { journal, lackOf } from './journal'
+
+const counted = (names: string[]) => {
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => `${name} ${count}`).join(', ') || 'none'
+}
+
+const usage = 'Usage: check-books FILE'
+const refused = 'This is the file of a running ledger, or was copied from one. Take a daily backup'
+/** Whether the file is in the mode of a running ledger. SQLite would write beside it even for reading, and newer rows can be in another file. */
+async function running(path: string) {
+  const file = await open(path, 'r')
+  try {
+    const { buffer } = await file.read(Buffer.alloc(20), 0, 20, 0)
+    return buffer[18] === 2 || buffer[19] === 2
+  } finally {
+    await file.close()
+  }
+}
+
+/**
+ * Compares the journal with the figures of the page on a copy of real books. It prints counts and kinds only: no amount, name, number or day.
+ *
+ *   pnpm --filter @ledger/api check-books FILE
+ *
+ * FILE is one of the daily backups. It is opened for reading only. No job, mail or request starts.
+ */
+async function main([file]: string[]) {
+  if (!file) throw new Error(usage)
+  const path = resolve(file)
+  if (await running(path)) throw new Error(refused)
+  const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: 'file:' + path, readonly: true, fileMustExist: true }) })
+  try {
+    await checkSchema(db)
+    const books = await readBooks(db)
+    const start = performance.now()
+    const entries = journal(books)
+    const made = performance.now()
+    const { figures, differences, expected } = await compare(books, entries)
+    const different = Object.values(differences).reduce((sum, count) => sum + count, 0)
+    console.log(`Home Ledger ${version}`)
+    console.log(`Read: ${books.rows.length} payments, ${books.accounts.length} accounts, ${books.snapshots.length} balances, ${books.positions.length} holdings`)
+    console.log(`Entries: ${counted(entries.map(({ kind }) => kind))}`)
+    console.log(`Other sides: ${counted(entries.flatMap(({ lines }) => [...new Set(lines.flatMap(line => line.book === 'equity' ? [line.id] : []))]))}`)
+    console.log(`Not zero: ${counted(entries.filter(({ lines }) => lackOf(lines).length).map(({ kind }) => kind))}`)
+    console.log(`Time: entries ${Math.round(made - start)} ms, comparison ${Math.round(performance.now() - made)} ms`)
+    console.log(`Figures compared: ${figures}`)
+    console.log(`Expected differences: ${expected}`)
+    console.log(`Other differences: ${different}${different ? ` (${Object.entries(differences).map(([kind, count]) => `${kind} ${count}`).join(', ')})` : ''}`)
+    if (different) process.exitCode = 1
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+main(process.argv.slice(2)).catch((error: Error & { code?: string }) => {
+  // The message of a database error can hold data of the books.
+  const own = [usage, refused, 'Unexpected ledger schema version'].includes(error.message)
+  console.error(own ? error.message : `The books cannot be compared (${error.code ?? error.name})`)
+  process.exitCode = 2
+})
