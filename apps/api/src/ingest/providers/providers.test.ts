@@ -178,6 +178,8 @@ describe.each(folders)('%s', id => {
       expect(rows.length).toBe(statement.rows.length)
       const accounts = await db.account.findMany({ where: { kind: { not: 'clearing' }, id: { startsWith: `bank:${provider.bank}:` } }, include: { postings: true } })
       expect(new Set(accounts.map(account => account.kind))).toEqual(new Set([provider.product === 'credit' ? 'liability' : 'bank']))
+      const records = await db.sourceRecord.findMany()
+      expect(new Set(records.map(record => record.sourceAccount))).toEqual(new Set(statement.rows.map(row => `${sourceOf(provider)}:${row.method}`)))
       const moved = accounts.flatMap(account => account.postings).reduce((sum, leg) => sum + Number(leg.amountCents), 0)
       expect(moved).toBe(statement.rows.reduce((sum, row) => sum + (row.direction === '收入' ? row.cents : -row.cents), 0))
       for (const item of rows.filter(row => row.kind === 'transfer')) expect(item.postings.reduce((sum, [, cents]) => sum + Number(cents), 0)).toBe(0)

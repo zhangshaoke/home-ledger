@@ -17,7 +17,7 @@ jest.setTimeout(60_000)
 type Payment = { day: string; cents: number; party?: string; posted?: string; account?: string; role?: string; balance?: number }
 type File = { format: 'a' | 'b'; rows: Payment[]; period?: [string, string]; exported?: string }
 
-const format = (id: string, product: 'debit' | 'credit', { balance = false, posted = true, prefix = '' } = {}): Provider => tableProvider({
+const format = (id: string, product: 'debit' | 'credit', { balance = false, posted = true, prefix = '', shared = false } = {}): Provider => tableProvider({
   id, code: product === 'debit' ? 'icbc' : 'citic', bank: product === 'debit' ? '工商银行' : '中信银行', product, proves: balance ? ['balance'] : [],
   columns: ['日期', '入账', '金额', '户名', '卡号', '用途', '余额'],
   printed({ text }) {
@@ -29,11 +29,12 @@ const format = (id: string, product: 'debit' | 'credit', { balance = false, post
     ...(balance && { balance: money(cell('余额')) }), text: { type: '', party: cell('户名') && prefix + cell('户名'), note: '' },
   }),
   // Two formats that print too little in common: each has identities of its own.
-  identity: ({ text, balance }) => [id, text.party, balance],
+  identity: ({ text, balance }) => shared ? [balance] : [id, text.party, balance],
   role: ({ cents, text }) => /转账/.test(text.party) ? 'own-transfer' : /基金/.test(text.party) ? 'investment' : cents > 0 ? 'unknown' : 'purchase',
 })
 const debit = { a: format('icbc-debit-a', 'debit'), b: format('icbc-debit-b', 'debit', { prefix: '网上-' }) }
 const printed = { a: format('icbc-debit-a', 'debit', { balance: true }), b: format('icbc-debit-b', 'debit', { balance: true }) }
+const shared = { a: format('icbc-debit-a', 'debit', { balance: true, shared: true }), b: format('icbc-debit-b', 'debit', { balance: true, shared: true, prefix: '网上-' }) }
 const credit = { a: format('citic-credit-a', 'credit'), b: format('citic-credit-b', 'credit') }
 const unposted = { a: credit.a, b: format('citic-credit-b', 'credit', { posted: false }) }
 
@@ -179,6 +180,32 @@ describe.each([['a', 'b'], ['b', 'a']] as const)('first %s, then %s', (one, two)
     expect(await upload(late(two, pay(20, 400, '丙店', { balance: 600 }), pay(20, 400, '乙店', { balance: 200 })))).toEqual([{ rows: 1, unmatched: 0, unclear: 0 }])
     expect(await booked()).toEqual(['19 100', '20 400', '20 400'])
     expect(await questions()).toEqual([])
+  })
+
+  test('an equal name does not help when the balances differ', async () => {
+    const { upload, booked } = await books(printed)
+    await upload({ ...early(one, pay(20, 400, '乙店', { balance: 600 })), exported: on(20) })
+    expect(await upload(late(two, pay(20, 400, '乙店', { balance: 200 })))).toEqual([undefined])
+    expect(await booked()).toEqual(['20 400', '20 400'])
+  })
+
+  test('rows of the own format are never taken for the other one', async () => {
+    const { upload, booked } = await books()
+    await upload({ ...early(one, pay(2, 100)), exported: on(20) })
+    await upload(late(two, pay(20, 400, '示例饭店')))
+    await upload(late(two, pay(20, 400, '示例饭店'), pay(20, 400, '示例饭店')))
+    expect(await booked()).toEqual(['02 100', '20 400', '20 400'])
+    await upload(late(two, pay(20, 400, '示例饭店分店')))
+    expect(await booked()).toEqual(['02 100', '20 400', '20 400', '20 400'])
+  })
+
+  test('two formats with one identity are one row, whatever words they use', async () => {
+    const { upload, db } = await books(shared)
+    const rows = [pay(5, 100, '甲店', { balance: 1000 }), pay(6, 400, '乙店', { balance: 600 })]
+    await upload(early(one, ...rows))
+    expect(await upload(early(two, ...rows))).toEqual([undefined])
+    expect(await db.observation.count()).toBe(4)
+    expect(await db.transaction.findMany({ select: { state: true, reason: true } })).toEqual([{ state: 'posted', reason: null }, { state: 'posted', reason: null }])
   })
 
   test('another card is not covered', async () => {

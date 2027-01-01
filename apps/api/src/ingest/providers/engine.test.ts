@@ -86,6 +86,11 @@ describe('checks', () => {
     for (const wrong of [[{ currency: 'CNY', in: 501, out: 500 }], [{ currency: 'CNY', in: 500, out: 499 }], [{ currency: 'USD', in: 500, out: 500 }], [...totals, ...totals],
       [...totals, { currency: 'USD', in: 1, out: 0 }]]) expect(result({ rows, totals: wrong })).toMatch('合计')
   })
+  test('a currency without a total rejects the file', () => {
+    const more = [...rows, entry(4, '2026-01-02', -5, { currency: 'USD' })].map(row => ({ ...row, balance: undefined }))
+    expect(result({ rows: more, totals: [{ currency: 'CNY', in: 500, out: 500 }] }, { product: 'credit' })).toMatch('币种对不上')
+    expect(result({ rows: more, totals: [{ currency: 'CNY', in: 500, out: 500 }, { currency: 'USD', in: 0, out: 5 }] }, { product: 'credit' })).toMatchObject({ parsed: 4 })
+  })
   test('the printed number of rows counts the excluded ones', () => {
     expect(result({ rows, excluded: [{ line: 4, reason: '示例' }], count: 4 }, { proves: ['count'] })).toMatchObject({ parsed: 3, skipped: 1 })
     expect(result({ rows, count: 4 })).toMatch('笔数')
