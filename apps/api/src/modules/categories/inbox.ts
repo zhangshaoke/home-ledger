@@ -90,8 +90,8 @@ export function dashboardInbox(db: PrismaClient, categories: CategoriesService, 
 
   return {
     types,
-    async list() {
-      const [items, ledger] = await Promise.all([aiState().then(waits => merchantItems(db, waits)), metrics.read()])
+    async list(reading) {
+      const [items, ledger] = await Promise.all([aiState().then(waits => merchantItems(db, waits)), reading ?? metrics.read()])
       for (const account of ledger.accounts) {
         const snapshots = ledger.snapshots.get(account.id) ?? []
         for (const snapshot of snapshots) {

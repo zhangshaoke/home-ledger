@@ -133,7 +133,7 @@ async function main() {
       HiddenModule.register(categories),
       OverviewModule.register(metrics),
       MatchingModule.create(db, matching, pipeline, categories, exclusive),
-      InboxModule.create(inbox, exclusive),
+      InboxModule.create(inbox, exclusive, metrics),
       InvestmentsModule.register(investments),
       RecurringModule.register(recurring),
       UtilitiesModule.register(utilities),

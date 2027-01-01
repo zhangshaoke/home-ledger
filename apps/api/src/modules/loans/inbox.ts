@@ -6,7 +6,7 @@ import type { InboxContributor } from '../../ports'
 import { merchantKey } from '../categories/merchants'
 import { transactionViews } from '../categories/transaction-view'
 import { JournalLedger } from '../journal/figures'
-import type { MetricsService } from '../metrics/metrics.service'
+import type { LedgerMetrics, MetricsService } from '../metrics/metrics.service'
 import type { LoansService } from './service'
 
 const yuan = (cents: bigint) => new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' }).format(Number(cents < 0n ? -cents : cents) / 100)
@@ -16,9 +16,10 @@ const action = (id: string, label: string): InboxAction => ({ id, label, input: 
 export function loansInbox(db: PrismaClient, metrics: MetricsService, loans: LoansService): InboxContributor {
   const types: InboxContributor['types'] = ['loan_payment', 'loan_check']
 
-  async function list() {
-    const ledger = await metrics.read()
-    if (!(ledger instanceof JournalLedger) || !ledger.loans.length) return []
+  async function list(reading?: Promise<LedgerMetrics>) {
+    if (!await db.loan.count()) return []
+    const ledger = await (reading ?? metrics.read())
+    if (!(ledger instanceof JournalLedger)) return []
     const nameOf = (id: string) => ledger.accounts.find(account => account.id === id)!.name
     const late = new Map(ledger.loans.flatMap(({ loan, course }) => (course?.late ?? []).map(payment => [payment.id, loan.id])))
     const items: InboxItem[] = []

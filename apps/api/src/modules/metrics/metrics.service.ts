@@ -26,7 +26,8 @@ function rangeFor(period: Period, month: string) {
 export interface MetricsPorts {
   investments?: InvestmentSource
   upcoming?: UpcomingSource
-  inboxCount?: () => Promise<number>
+  /** Gets the figures that are being read already. */
+  inboxCount?: (ledger: Promise<LedgerMetrics>) => Promise<number>
   unmatchedMonths?: () => Promise<string[]>
   source?: () => Promise<FigureSource>
 }
@@ -83,11 +84,12 @@ export class MetricsService {
   }
 
   async overview(period: Period, month: string): Promise<Overview> {
+    const reading = this.read()
     const [ledger, lastImport, settings, inboxCount] = await Promise.all([
-      this.read(),
+      reading,
       this.db.importBatch.findFirst({ where: { status: 'completed' }, orderBy: { completedAt: 'desc' }, select: { completedAt: true } }),
       this.db.dashboardSettings.findUnique({ where: { id: 1 } }),
-      this.ports.inboxCount?.() ?? 0,
+      this.ports.inboxCount?.(reading) ?? 0,
     ])
     const range = rangeFor(period, month)
     const prior = rangeFor(period, monthOffset(range.from.slice(0, 7), -range.width))

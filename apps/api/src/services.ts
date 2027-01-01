@@ -28,7 +28,7 @@ export function createServices(db: PrismaClient, { matching, categories, pipelin
   const metrics = new MetricsService(db, {
     investments,
     upcoming: recurring,
-    inboxCount: async () => (await Promise.all(contributors.map(contributor => contributor.list())))
+    inboxCount: async ledger => (await Promise.all(contributors.map(contributor => contributor.list(ledger))))
       .reduce((total, items) => total + items.length, 0),
     unmatchedMonths: () => db.$transaction(async tx => {
       const groups = await matching.groups(tx)

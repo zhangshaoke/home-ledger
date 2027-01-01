@@ -232,6 +232,17 @@ describe('the other readers', () => {
 })
 
 describe('questions', () => {
+  it('reads the books once for the overview, and never for itself without a loan', async () => {
+    const it = await create()
+    const read = jest.spyOn(it.metrics, 'read')
+    await it.inbox.find(inbox => inbox.types.includes('loan_check'))!.list()
+    expect(read).not.toHaveBeenCalled()
+    await it.loan()
+    await it.pay('odd', '2026-02-20', 777_00)
+    expect((await it.metrics.overview('month', '2026-02')).inboxCount).toBe(1)
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
   it('asks which loan a prepayment to a bank with two loans belongs to', async () => {
     const it = await create()
     const first = await it.loan({ principalCents: 600_000_00 })
