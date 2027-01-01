@@ -208,6 +208,24 @@ describe('a payment that falls every month', () => {
     for (const cents of [510_000n, 516_000n, 517_000n]) expect(line([all[0], { day: all[1].day, cents }])(all[1].day, cents)).toBe(false)
   })
 
+  it('stays known for 20 years when the fall is small and learned from two rounded payments', () => {
+    const small = fallingPayments(240, { debt: 119_664, principal: 498.6, rate: 2.85 })
+    for (let i = 0; i < 20; i++) {
+      const line = falling(small[i], small.slice(i, i + 2), 20)
+      expect(small.every(({ day, cents }) => line(day, cents))).toBe(true)
+    }
+  })
+
+  it('learns from the nearest payment when nothing else decides, and from none that is far away', () => {
+    const two = { day: all[2].day, cents: 510_000n }
+    for (const known of [[all[0], all[1], two], [two, all[1], all[0]]]) expect([all[1], two].map(({ day, cents }) => falling(all[0], known, 20)(day, cents))).toEqual([true, false])
+    // Two months away, with a smaller fall.
+    const further = { day: all[2].day, cents: 515_400n }
+    expect(falling(all[0], [further, all[1], all[0]], 20)(all[1].day, all[1].cents)).toBe(true)
+    const far = { day: all[8].day, cents: 490_000n }
+    expect(falling(all[0], [all[0], far], 20)(far.day, far.cents)).toBe(false)
+  })
+
   it('is the same for every order, and one odd payment does not lead the others astray', () => {
     const known = [...all.slice(0, 6), { day: '2026-04-21', cents: 514_900n }]
     for (const list of [known, [...known].reverse()]) expect(all.slice(0, 6).every(({ day, cents }) => falling(all[1], list, 20)(day, cents))).toBe(true)

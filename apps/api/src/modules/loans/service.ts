@@ -336,7 +336,7 @@ function seriesOf(paid: Paid[]) {
     const own = rest.filter(({ day, cents }) => line(day, cents))
     // An amount that comes back in another month does not fall. It is an instalment whose rate changed.
     const repeats = own.some(one => rest.some(({ day, cents }) => cents === one.cents && periodOf(day, dueDay) !== periodOf(one.day, dueDay)))
-    if (line.step === null || own.length < 2 || repeats) continue
+    if (line.step === null || repeats) continue
     result.push({ own, step: line.step })
     rest = rest.filter(item => !own.includes(item))
   }

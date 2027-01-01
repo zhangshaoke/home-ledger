@@ -68,7 +68,7 @@ export function followLoans({ rows, legs, snapshots, loans: { list, choices } }:
   }
   const lines = new Map<Rule, ReturnType<typeof falling>>()
   for (const { id, dueDay, rules } of list) for (const rule of rules) if (rule.fallsFrom) {
-    const known = rows.filter(row => row.state === 'posted' && row.currency === 'CNY' && row.kind === 'expense' && !row.principal && keyOf(row.counterparty) === rule.payee && (!choices.has(row.id) || choices.get(row.id) === id))
+    const known = rows.filter(row => row.state === 'posted' && row.currency === 'CNY' && row.kind === 'expense' && keyOf(row.counterparty) === rule.payee && (!choices.has(row.id) || choices.get(row.id) === id))
     lines.set(rule, falling({ day: rule.fallsFrom, cents: rule.cents }, known.map(paidBy), dueDay ?? Number(rule.fallsFrom.slice(8))))
   }
   const fits = (rule: Rule, day: string, cents: bigint) => lines.get(rule)?.(day, cents) ?? rule.cents === cents

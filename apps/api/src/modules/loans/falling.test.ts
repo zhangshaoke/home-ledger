@@ -117,6 +117,20 @@ describe('the same principal every month', () => {
     await expect(it.loan({ ...home, name: '再来一次', principalCents: 100_00, payments: [{ payee: lender, cents: falls(6), falling: true }] })).rejects.toThrow('已经属于「合成房贷」')
   })
 
+  it.each([
+    ['to somebody else', { counterparty: '合成房东' }], ['that the owner said belong to no loan', {}], ['of principal only', { principal: true }],
+  ])('learns nothing from other payments %s', async (name, more) => {
+    const it = await create()
+    await pay(it, [3])
+    await it.loan(home)
+    for (const month of [4, 5, 6, 7, 8]) {
+      await it.pay('other' + month, day(month, 21), falls(3) - (month - 3) * 30_00, more)
+      if (name.includes('no loan')) await it.db.loanChoice.create({ data: { transactionId: 'other' + month, loanId: null } })
+    }
+    await pay(it, [4, 5])
+    expect(await asked(it)).toEqual([])
+  })
+
   it('asks when a payment fits two loans', async () => {
     const it = await create()
     await pay(it, [2, 3, 4])
@@ -128,15 +142,16 @@ describe('the same principal every month', () => {
 
   it('says 等账单 without a rate only while something is missing', async () => {
     const it = await create()
-    await pay(it, [2, 3, 4])
-    const id = await it.loan({ ...home, rate: null })
-    await it.type(id, '2026-02-28', 717_000_00)
-    await it.type(id, '2026-04-30', 711_000_00)
-    expect((await it.loans.view(id))).toMatchObject({ openCents: 0, repaidCents: 9_000_00, interestCents: falls(2) + falls(3) + falls(4) - 9_000_00 })
+    // 1,000.00 of principal, so that the interest of June is more than the principal of May. The last payment is the smallest one.
+    const slow = (month: number) => 3_160_00 - (month - 2) * 3_00
+    await pay(it, [2, 3, 4, 6, 7], slow)
+    const id = await it.loan({ ...home, rate: null, payments: [{ payee: lender, cents: slow(7), falling: true }] })
+    await it.type(id, '2026-02-28', 719_000_00)
+    await it.type(id, '2026-04-30', 717_000_00)
+    expect((await it.loans.view(id))).toMatchObject({ openCents: 0, repaidCents: 3_000_00, interestCents: 2_160_00 + 2_157_00 + 2_154_00 })
     // May is missing. June is ordinary and does not explain it.
-    await it.type(id, '2026-05-31', 708_000_00)
-    await pay(it, [6])
-    await it.type(id, '2026-06-30', 705_000_00)
+    await it.type(id, '2026-05-31', 716_000_00)
+    await it.type(id, '2026-06-30', 715_000_00)
     expect((await it.loans.view(id)).principals.map(({ state }) => state)).toEqual(['clear', 'waiting', 'clear', 'clear', 'first'])
   })
 
@@ -150,6 +165,21 @@ describe('the same principal every month', () => {
     expect(await asked(it)).toEqual([])
     await it.statement('2026-04-01', '2026-04-30')
     expect((await it.questions()).map(({ type }) => type)).toEqual(['loan_check'])
+  })
+
+  it('waits for the statements of its own account, whatever is known about another loan', async () => {
+    const it = await create()
+    const from = 'bank:合成银行:0022'
+    await it.db.account.create({ data: { id: from, name: '合成银行 0022', kind: 'bank' } })
+    for (const month of [2, 3]) await it.pay('m' + month, day(month), falls(month), { from })
+    const id = await it.loan({ ...home, date: '2026-03-31', principalCents: 714_000_00 })
+    await it.loan({ name: '合成车贷', principalCents: 90_000_00, payments: [{ payee: '合成银行', cents: 2_000_00 }] })
+    await it.pay('car', day(2), 2_000_00, { counterparty: '合成银行' })
+    await it.db.sourceRecord.create({ data: { id: 'car', source: 'cmb-debit', sourceAccount: bankKey, providerId: 'car', contentHash: 'car', occurrence: 1 } })
+    await it.db.transaction.update({ where: { id: 'car' }, data: { sourceRecordId: 'car' } })
+    await it.statement('2026-04-01', '2026-04-30')
+    await it.type(id, '2026-04-30', 711_000_00)
+    expect((await it.loans.view(id)).principals[0].state).toBe('waiting')
   })
 
   it('refuses a series that starts with no payment of the books', async () => {

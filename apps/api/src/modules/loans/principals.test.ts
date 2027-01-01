@@ -94,6 +94,9 @@ describe('a typed principal', () => {
     await it.db.balanceSnapshot.updateMany({ where: { accountId: id }, data: { acknowledged: true } })
     await it.loans.setPrincipal(id, await principal('2026-02-28'), { date: '2026-02-28', cents: 797_000_00 })
     expect((await rows(it)).filter(row => row.accountId === id).map(({ acknowledged }) => acknowledged)).toEqual([true, false, false, true])
+    // At its new place it stands before another one.
+    await it.loans.setPrincipal(id, await principal('2026-02-28'), { date: '2026-04-10', cents: 789_000_00 })
+    expect((await rows(it)).filter(row => row.accountId === id).map(({ acknowledged }) => acknowledged)).toEqual([true, false, false, false])
   })
 
   it('refuses what is no figure, and never touches another balance', async () => {
