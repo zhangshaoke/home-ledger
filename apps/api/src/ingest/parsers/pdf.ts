@@ -9,10 +9,13 @@ export type Item = { text: string; x: number; y: number; width: number }
 // Embedded fonts can report common characters as radicals or compatibility ideographs, such as ⾏ for 行.
 const ideographs = (text: string) => text.replace(/[\u2e80-\u2fdf\uf900-\ufaff]/g, c => c.normalize('NFKC'))
 
+/** A sorted copy: lines from top to bottom, and each line from left to right. */
+export const inOrder = (items: Item[]) => [...items].sort((a, b) => Math.abs(a.y - b.y) > 1 ? b.y - a.y : a.x - b.x)
+
 // A renderer can cut one word into several pieces that touch. Columns are always further apart.
 export function joinTouching(items: Item[]) {
   const runs: Item[] = []
-  for (const item of items.sort((a, b) => Math.abs(a.y - b.y) > 1 ? b.y - a.y : a.x - b.x)) {
+  for (const item of inOrder(items)) {
     const last = runs[runs.length - 1]
     const gap = last && item.x - (last.x + last.width)
     if (last && Math.abs(last.y - item.y) <= 1 && gap > -1 && gap < 0.8) {

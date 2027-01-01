@@ -1,6 +1,6 @@
 import { IntakeError, type Statement } from '../parser'
 import { debitStatement, isAmount, realDate, signedCents, type DebitLine } from './debit'
-import { cell, compact, joinTouching, lineAt, type Item, type Segment } from './pdf'
+import { cell, compact, inOrder, joinTouching, lineAt, type Item, type Segment } from './pdf'
 
 const labels = ['交易时间', '币种', '交易金额', '账户余额', '对方姓名', '对方账号', '商户名称', '摘要', '附言']
 const again = '整个文件未导入。请从广发银行重新导出流水。'
@@ -104,7 +104,8 @@ function pageRows(raw: Item[], segments: Segment[], first: boolean) {
 export function parseCgbDebit(pages: Item[][], segments: Segment[][]): Statement {
   const printed: string[][] = []
   let head: string | undefined
-  for (const [index, raw] of pages.entries()) {
+  for (const [index, page] of pages.entries()) {
+    const raw = inOrder(page)
     const items = joinTouching(raw)
     const line = items.map(item => heading.exec(lineAt(items, item.y))).find(Boolean)
     if (!line || head !== undefined && line[0] !== head) throw new IntakeError(unreadable)
