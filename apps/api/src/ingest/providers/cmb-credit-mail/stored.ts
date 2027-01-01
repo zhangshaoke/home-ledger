@@ -1,3 +1,4 @@
+// Written for version 1.0 of this ledger.
 import { cents, IntakeError, type BillRow, type Statement } from '../../parser'
 import { clean } from '../../parsers/cmb-mail'
 import type { StoredProvider } from '../stored'
