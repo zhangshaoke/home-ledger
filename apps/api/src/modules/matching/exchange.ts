@@ -16,8 +16,8 @@ const details = {
   sourceRecord: { select: { source: true } }, postings: { include: { account: true } },
 } satisfies Prisma.TransactionInclude
 type Row = Prisma.TransactionGetPayload<{ include: typeof details }>
-/** The leg of the account that the statement is about. */
-const ownLeg = (row: Row) => row.postings.find(leg => leg.accountId !== transitId && leg.currency === row.currency)
+/** The leg of the account that the statement is about. After a yes the other account has a leg in this currency too, but is kept in another one. */
+const ownLeg = (row: Row) => row.postings.find(leg => leg.accountId !== transitId && leg.currency === row.currency && leg.account.currency === row.currency)
 
 /** Pairs in two currencies, opposite directions and at most three days apart, if neither row has a second partner. Money out comes first. */
 export async function exchanges(tx: Prisma.TransactionClient, hidden: Set<string>) {

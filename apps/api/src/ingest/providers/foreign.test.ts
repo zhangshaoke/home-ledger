@@ -259,6 +259,21 @@ describe('an exchange that the bank does not name', () => {
     expect(await asked()).toEqual([])
   })
 
+  test.each([['in', ['2026-01-10', -500_000, '示例摘要', '示例公司'], ['2026-01-11', 540_000, '结汇', '示例银行']], ['out', ['2026-01-11', 500_000, '示例摘要', '示例公司'], ['2026-01-10', -540_000, '购汇', '示例银行']]] as [string, Payment, Payment][])(
+    'is between the two accounts when only the money that went %s is named, whatever was imported first', async (_, yuan, hkd) => {
+      for (const files of [[[yuanWords, yuan], [hkdWords, hkd]], [[hkdWords, hkd], [yuanWords, yuan]]] as [string, Payment][][]) {
+        for (const [words, payment] of files) await books.upload(cib, account(words, [payment]))
+        await books.pairs.act((await asked())[0].id, { action: 'exchange' })
+        const check = async () => expect((await books.transfers()).sort()).toEqual([
+          ['CNY', null, `bank:兴业银行:1357 CNY ${yuan[1]}`, `bank:兴业银行:1357:HKD CNY ${-yuan[1]}`], ['HKD', null, `bank:兴业银行:1357 HKD ${-hkd[1]}`, `bank:兴业银行:1357:HKD HKD ${hkd[1]}`],
+        ].map(([currency, reason, ...legs]) => [currency, reason, ...legs.sort()]))
+        await check()
+        await books.again()
+        await check()
+        for (const table of ['ownerCorrection', 'matchDecision', 'observation', 'posting', 'transaction', 'sourceRecord', 'balanceSnapshot', 'importBatch'] as const) await (db[table] as { deleteMany(): Promise<unknown> }).deleteMany()
+      }
+    })
+
   test('three days apart is still asked, and a no makes room for the next partner', async () => {
     await books.upload(hsbc, hsbcRows([['2026-01-12', 'CNY', 180_000, 'ONLINE TRANSFER FROM 90-876543-2'], sold]))
     const [first] = await asked()
