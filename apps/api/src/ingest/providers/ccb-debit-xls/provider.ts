@@ -1,5 +1,6 @@
 // The names of the columns and the words of the bank come from double-entry-generator (Apache-2.0, third-party/double-entry-generator.txt),
 // pkg/provider/ccb at 97a4f65. The code is new.
+import type { Provider } from '../contract'
 import { tableProvider } from '../table'
 import { clock, currency, day, inOut, lastFour, money } from '../values'
 
@@ -8,7 +9,7 @@ const throughWallet = /^(支付宝|财付通|微信支付)-(?:(?:支付宝外部
 const accountLine = /^账\s*号\s*[:：]\s*/
 const zero = /^0(?:\.0+)?$/
 
-export default tableProvider({
+const table = tableProvider({
   id: 'ccb-debit-xls', code: 'ccb', bank: '建设银行', product: 'debit', proves: ['balance'],
   title: /China Construction Bank/,
   columns: ['记账日', '交易日期', '支出', '收入', '账户余额', '币种', '摘要', '对方账号', '对方户名', '交易地点'],
@@ -47,3 +48,7 @@ export default tableProvider({
     return /消费|无卡自助/.test(type) && cents < 0 ? 'purchase' : 'unknown'
   },
 })
+
+// A workbook leaves out the empty cells at the end of a row.
+const full = (row: string[]) => row.concat(Array<string>(Math.max(0, 11 - row.length)).fill(''))
+export default { ...table, parse: doc => table.parse(doc.kind === 'table' ? { ...doc, rows: doc.rows.map(full) } : doc) } satisfies Provider

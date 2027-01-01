@@ -19,6 +19,11 @@ test('reads the same rows from a CSV', async () => {
   expect(await read('交易明细.csv', csvBytes(whole))).toEqual(await read(sample.file, sample.write(whole)))
 })
 
+test('a row without the empty cells at its end is the same', async () => {
+  const short = whole.map(row => !row.some(Boolean) ? [] : row.slice(0, row.length - [...row].reverse().findIndex(Boolean)))
+  expect(await read(sample.file, sample.write(short))).toEqual(await read(sample.file, sample.write(whole)))
+})
+
 test('a file without the column of the time has the same payments', async () => {
   const at = whole.find(row => row.includes('交易时间'))!.indexOf('交易时间')
   const without = await read('交易明细.csv', csvBytes(whole.map(row => row.length > at + 1 ? row.filter((_, i) => i !== at) : row)))
