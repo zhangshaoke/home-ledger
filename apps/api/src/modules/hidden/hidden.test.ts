@@ -15,6 +15,7 @@ import { cardRow, mail, section } from '../../ingest/parsers/cmb-credit.test-hel
 import { migrate } from '../../migrate'
 import { freePort } from '../../port.test-helper'
 import { calls as toolCalls, fakeDeepSeek, says } from '../chat/deepseek.test-helper'
+import { readBack } from '../export/beancount.test-helper'
 import { shiftDay } from '../investments/dates'
 import { monthOffset, shanghaiToday } from '../metrics/metrics.service'
 import { dropTwoLogins } from '../../ingest/two-logins.test-helper'
@@ -217,6 +218,21 @@ it('compares the journal with the page at the start and after each import', asyn
   expect(second.figures).toBeGreaterThan(first.figures)
 })
 
+it('gives the books as a file, which stays nowhere else', async () => {
+  await household()
+  const files = async () => (await readdir(data, { recursive: true })).filter(name => !name.startsWith('ledger.db')).sort()
+  const before = await files()
+  const response = await send('/export')
+  expect([response.status, response.headers.get('content-type'), response.headers.get('content-disposition'), response.headers.get('cache-control')])
+    .toEqual([200, 'text/plain; charset=utf-8', `attachment; filename="home-ledger-${shanghaiToday()}.beancount"`, 'no-store'])
+  const { faults, postings, names } = readBack(await response.text())
+  expect(faults).toEqual([])
+  expect(postings.length).toBeGreaterThan(20)
+  expect([...names.values()]).toContain('合成甲混合A')
+  expect(await files()).toEqual(before)
+  expect((await fetch(origin + '/api/export')).status).toBe(401)
+})
+
 it('walks every GET route of the application', async () => {
   await household()
   const visited = Object.keys(await pages()).map(path => '/api' + path.split('?')[0])
@@ -231,7 +247,7 @@ it('walks every GET route of the application', async () => {
   }
   expect(routes.length).toBeGreaterThan(18)
   const missing = routes.filter(route => !visited.some(path => new RegExp('^' + route.replace(/:\w+/g, '[^/]+') + '$').test(path)))
-  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/session', '/api/settings/password', '/api/setup'])
+  expect(missing.sort()).toEqual(['/api/export', '/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/session', '/api/settings/password', '/api/setup'])
 })
 
 it('hides each kind of row everywhere and changes no figure', async () => {
@@ -282,6 +298,7 @@ it('hides each kind of row everywhere and changes no figure', async () => {
     const words = Object.entries(kinds).flatMap(([kind, item]) => [item.find, `合成备注${kind}`, ids.get(kind)!])
     const now = await pages()
     free(now, words)
+    free({ export: await (await send('/export')).text() }, words)
     expect(figures(now)).toEqual(numbers)
     expect(figures(await ask())).toEqual(facts)
     await stop()
