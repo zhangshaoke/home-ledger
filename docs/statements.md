@@ -18,11 +18,21 @@ The menu names in these apps change. If you cannot find one, search the app for 
 
 **China Guangfa Bank debit card**: export the 「个人账户交易流水证明」 (Personal account transaction statement) as PDF and upload it, then enter the password for opening it.
 
-**ICBC debit card**: in the online bank of ICBC, open the list of transactions 「明细查询」 of the account, choose the period, and download it as CSV. Only the newer format with the columns 「交易详情」 and 「对方账户」 is read.
+**ICBC debit card**: in the online bank of ICBC, open the list of transactions 「明细查询」 of the account, choose the period, and download it as CSV. Both the older format and the newer one with the columns 「交易详情」 and 「对方账户」 are read.
+
+**ICBC credit card**: in the online bank of ICBC, open 「明细查询」 of the credit card and download the list as CSV.
+
+**China Construction Bank debit card**: in the online bank, open the transactions of the account and download them as XLS.
+
+**SPDB debit card**: in the online bank, open 「交易明细」 and download it. The file is an XLS. It does not print the currency, and every row is read as yuan, so do not import the file of an account in another currency.
+
+**CIB debit card**: in the online bank, open 「交易明细」, choose the period, and download it as XLSX or XLS.
 
 **China CITIC Bank credit card**: in the online bank for credit cards, open a statement, then download 「账单明细」 (Statement details). The file is an XLS.
 
-The last two and both CSV files of China Merchants Bank were written from public descriptions of the format and **not yet checked with a real statement**. The import record says so. Compare the number of rows and the amounts after the first import.
+**China Guangfa Bank credit card**: the bank gives only a PDF, which cannot be read here. The tool **bill-file-converter** makes a CSV from it, and that CSV is read. You do not find this CSV at the bank. Its rows are not checked against a balance or a total, so compare them with the PDF.
+
+All of them from ICBC on, and both CSV files of China Merchants Bank, were written from public descriptions of the format and **not yet checked with a real statement**. The import record says so. Compare the number of rows and the amounts after the first import.
 
 You can upload one statement at a time, 8 MB per file at most. Overlapping dates are no problem.
 

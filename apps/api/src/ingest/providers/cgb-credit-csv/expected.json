@@ -1,0 +1,292 @@
+{
+  "source": "cgb_credit",
+  "exportedAt": "2026-01-25",
+  "rows": [
+    {
+      "providerId": "90ef0b7261c4e44380029e1fba49290c7c4d5b040d2ac1d57f7180df6c43b6d5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "财付通-示例咖啡店",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 2600,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-04"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 13
+      }
+    },
+    {
+      "providerId": "4392d7b32b9ed8048859dad91cb1d66b23719c5f18da3e3d030e68140aac39e6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "财付通-示例咖啡店",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 2600,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-04"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "4c2eee10cf6fb5c0f89b0f9fed912df7c5cf6e47617fcc8733539c4db8c98c41",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-06",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "支付宝-示例外卖",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 4150,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-07"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "298a8ec84a680261c2e73ce3b0a4d386f53f26791bc3a829aa925e0b2d2c9ee6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08",
+      "type": "还款",
+      "status": "posted",
+      "method": "",
+      "counterparty": "云闪付 银联入账",
+      "description": "还款",
+      "direction": "收入",
+      "cents": 120000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "924f51febe9b138d2640579ddee4978dfe30bea2bd0941ea9c9b1d4d9cef2d0b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-11",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE SHOP",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 7310,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-13",
+        "originalCurrency": "JPY",
+        "originalCents": 150000
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "375ad95ebc4f7147c96e05ad4e0edc634634e0aa88c19435448b1ba972a3013a",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-14",
+      "type": "退款",
+      "status": "posted",
+      "method": "",
+      "counterparty": "支付宝-示例外卖",
+      "description": "退款",
+      "direction": "收入",
+      "cents": 4150,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-15"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "293e860dce8368b4d026d20e961903ff39a90d54e556f51c9796f61a48eb1385",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-17",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例加油站",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 28000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-18"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "8e3ffa4c7f834e245a3aa86d009a87fede68b04a05ce696d05edd3728c687366",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-19",
+      "type": "分期",
+      "status": "posted",
+      "method": "",
+      "counterparty": "银联分期****0000/10/12期",
+      "description": "分期",
+      "direction": "支出",
+      "cents": 38742,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-19"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "ea2ce288fcd525bba87d89c731d8f39e3abe78fe1313b578b6a79c6723c5086d",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21",
+      "type": "取现",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例自助银行",
+      "description": "取现",
+      "direction": "支出",
+      "cents": 50000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "a0652ed385b4c7ec3c4cb9b997c50d7164c76dd381fc3966654d4937c660e7c7",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21",
+      "type": "手续费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "取现手续费",
+      "description": "手续费",
+      "direction": "支出",
+      "cents": 1250,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21"
+      },
+      "role": "fee",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "93afc98aeeb5d8585486806a58f8ff816926a30f01951971e69127f9a1f3541b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-25",
+      "type": "入账",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例活动",
+      "description": "入账",
+      "direction": "收入",
+      "cents": 500,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-25"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "cgb-credit-csv",
+        "line": 2
+      }
+    }
+  ],
+  "parsed": 11,
+  "skipped": 1,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "cgb-credit-csv",
+    "source": "cgb_credit",
+    "spans": [
+      {
+        "account": "",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-04",
+        "to": "2026-01-25",
+        "wholeFrom": "2026-01-05",
+        "wholeTo": "2026-01-24"
+      }
+    ]
+  }
+}

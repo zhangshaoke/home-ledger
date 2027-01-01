@@ -52,7 +52,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
   const dailies = useDailyImports().data
   const showDailies = page === 1 && Boolean(filter === 'waiting' ? dailies?.batches.some(isWaiting) : dailies?.total)
   return <main className={styles.page}>
-    <PageHeader title="导入" description="上传微信、支付宝、招行信用卡账单和「每日信用管家」邮件，招行、广发、工商银行储蓄卡流水，或中信银行信用卡账单。" />
+    <PageHeader title="导入" description="上传微信、支付宝和银行的账单，或招行「每日信用管家」邮件。" />
     <MailboxLine />
     <div className={styles.importGrid}>
       <Card title="上传账单">
@@ -61,7 +61,9 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           if (file) upload.mutate(file, { onSuccess: () => setPage(1) })
         }}>
           <label>选择文件<Input type="file" accept=".csv,.xlsx,.xls,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
-          <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。PDF 支持招行储蓄卡和广发储蓄卡流水，工商银行储蓄卡用 CSV，中信银行信用卡用 XLS，招行的两种卡也可以用 CSV。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
+          <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
+          <details><summary>支持哪些银行，用哪种文件</summary>
+            <p className={styles.note}>储蓄卡：招商银行 PDF 或 CSV；广发银行 PDF；工商银行 CSV；建设银行、浦发银行 XLS；兴业银行 XLSX 或 XLS。<br />信用卡：招商银行邮件或 CSV；工商银行 CSV；中信银行 XLS。<br />广发银行信用卡：银行只给 PDF，这里读不了。先用工具 bill-file-converter 转成 CSV，再上传。</p></details>
           <Button type="submit" disabled={!file || busy}>{upload.isPending ? '导入中…' : '开始导入'}</Button>
         </form>
         {upload.error && <p role="alert" className={styles.error}>{message(upload.error)}</p>}

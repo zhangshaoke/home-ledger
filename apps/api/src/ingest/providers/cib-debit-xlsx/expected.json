@@ -1,0 +1,557 @@
+{
+  "source": "cib_debit",
+  "exportedAt": "2026-01-31",
+  "rows": [
+    {
+      "providerId": "e63a1e227ca613f70942aef61a78c638ce1be8be738ea750a44530a7c8e13076",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02 09:00:00",
+      "type": "代发工资",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "示例科技有限公司",
+      "description": "代发工资 示例银行",
+      "direction": "收入",
+      "cents": 760000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "balance": 1260000,
+      "role": "salary",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "df72e51e8d18ee12b149a1f595c178b728af181cd8873e1c7b16d811703b39a8",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03 08:06:51",
+      "type": "快捷支付",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "财付通-示例早餐店",
+      "description": "快捷支付",
+      "direction": "支出",
+      "cents": 1250,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "balance": 1258750,
+      "role": "wallet",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 13
+      }
+    },
+    {
+      "providerId": "9dc9c791b5ced9f562ce5500985430a15d41c93de3621fbdcc8cd6521b712506",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03 08:07:10",
+      "type": "快捷支付",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "财付通-示例早餐店",
+      "description": "快捷支付",
+      "direction": "支出",
+      "cents": 1250,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "balance": 1257500,
+      "role": "wallet",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 14
+      }
+    },
+    {
+      "providerId": "cce9a20d7c02fde94e05b820e057111f1e01946cfef4a7200e663599fa2d5d14",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-06",
+      "type": "快捷支付",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "支付宝-示例书店",
+      "description": "快捷支付 交易日期 2026年1月5日 23:22:32",
+      "direction": "支出",
+      "cents": 3600,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-06"
+      },
+      "balance": 1253900,
+      "role": "wallet",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 15
+      }
+    },
+    {
+      "providerId": "fbcd24a787297a7acdfe68ce56e7c93e377992c0faf0b3c3dda71b56689cd2da",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08 10:00:00",
+      "type": "退款",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "支付宝-示例书店",
+      "description": "退款",
+      "direction": "收入",
+      "cents": 3600,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "balance": 1257500,
+      "role": "refund",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 16
+      }
+    },
+    {
+      "providerId": "708d3433c8cdd7e8a4e95f366a03542f30ef3db47cffdf9fdb7f9256c409055f",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-09 18:30:00",
+      "type": "跨行消费",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "示例清算机构",
+      "description": "跨行消费 示例消费",
+      "direction": "支出",
+      "cents": 45070,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-09"
+      },
+      "balance": 1212430,
+      "role": "purchase",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 17
+      }
+    },
+    {
+      "providerId": "149d88be1038274353105bab3df6264fb555840a124d0624b43be0a466104f4d",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-10 11:00:00",
+      "type": "转账转出",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "测试乙",
+      "description": "转账转出 示例银行 示例用途",
+      "direction": "支出",
+      "cents": 30000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-10"
+      },
+      "balance": 1182430,
+      "role": "person",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 18
+      }
+    },
+    {
+      "providerId": "d2b26d90409692e4aa852cad221c12fcb416cc565354da050c411f2a4b59ae04",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-11 02:00:00",
+      "type": "隔日冲账",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "示例银行",
+      "description": "隔日冲账 冲正",
+      "direction": "收入",
+      "cents": 30000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-11"
+      },
+      "balance": 1212430,
+      "role": "refund",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 19
+      }
+    },
+    {
+      "providerId": "dfccba66b692707faaa256918739a0a5472ec19df8296737b531dd92d98e561d",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12 20:10:00",
+      "type": "转账转出",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "本人",
+      "description": "转账转出 示例银行",
+      "direction": "支出",
+      "cents": 60000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-12"
+      },
+      "peer": "3333",
+      "balance": 1152430,
+      "role": "own-transfer",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 20
+      }
+    },
+    {
+      "providerId": "863f646fb2abc99e925e0c82306d910300bb09840c9905d6c6e42f15d42b62a5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-13 07:22:32",
+      "type": "汇款汇入",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "测试乙",
+      "description": "汇款汇入 示例银行 示例备注 本人",
+      "direction": "收入",
+      "cents": 20000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-13"
+      },
+      "balance": 1172430,
+      "role": "person",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 21
+      }
+    },
+    {
+      "providerId": "792db604537df75ad8f8f29a23eb3d9d8a142cf6cefd89a372bc3867c7c58ed0",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-14 10:22:32",
+      "type": "购汇",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "本人",
+      "description": "购汇 兴业银行",
+      "direction": "支出",
+      "cents": 50000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-14"
+      },
+      "balance": 1122430,
+      "role": "own-transfer",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 22
+      }
+    },
+    {
+      "providerId": "33c95da43f356964df8ff3ab53111240e922c9e7ee1160b78c5eabc96903bb49",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15 06:00:00",
+      "type": "信用卡还款",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "示例银行信用卡中心",
+      "description": "信用卡还款",
+      "direction": "支出",
+      "cents": 170000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-15"
+      },
+      "balance": 952430,
+      "role": "other-repayment",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 23
+      }
+    },
+    {
+      "providerId": "7f0097dc819326cdb34bcedb4b4e4438fa92e868980041ad08794ecf79c839fc",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-16 06:00:00",
+      "type": "信用卡还款",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "兴业银行信用卡中心",
+      "description": "信用卡还款",
+      "direction": "支出",
+      "cents": 80000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-16"
+      },
+      "balance": 872430,
+      "role": "card-repayment",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 24
+      }
+    },
+    {
+      "providerId": "62a2515ad92e48bdbb5dee634972b9f6d47153b8d813aad6d08029dfaa7b466e",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-18 05:00:00",
+      "type": "贷款还款",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "",
+      "description": "贷款还款",
+      "direction": "支出",
+      "cents": 240000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-18"
+      },
+      "balance": 632430,
+      "role": "loan",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 25
+      }
+    },
+    {
+      "providerId": "6866163cbec968fa9d4c6abca5b4343741ffa7f40dc9b64db90d980b15c5f9d4",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21",
+      "type": "存款利息",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "",
+      "description": "存款利息",
+      "direction": "收入",
+      "cents": 176,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21"
+      },
+      "balance": 632606,
+      "role": "interest",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 26
+      }
+    },
+    {
+      "providerId": "5397f4affcda5e9665ae265c47f7d2214886926f77ffcfda70cdcb00e13942b4",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-22 09:30:00",
+      "type": "理财申购",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "",
+      "description": "理财申购",
+      "direction": "支出",
+      "cents": 35000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-22"
+      },
+      "balance": 597606,
+      "role": "investment",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 27
+      }
+    },
+    {
+      "providerId": "37f1a706766867e1cc8040909a3e52e332181c42e741721b1ec4ce1fc1baa070",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-26 03:00:00",
+      "type": "短信手续费",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "",
+      "description": "短信手续费",
+      "direction": "支出",
+      "cents": 250,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-26"
+      },
+      "balance": 597356,
+      "role": "fee",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 29
+      }
+    },
+    {
+      "providerId": "4fcbe97f59b2056582ab30ad3e87e017864d5439ef265ca8d6848880d54d476b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-28 15:45:00",
+      "type": "取款",
+      "status": "posted",
+      "method": "1357",
+      "counterparty": "",
+      "description": "取款",
+      "direction": "支出",
+      "cents": 15000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-28"
+      },
+      "balance": 582356,
+      "role": "unknown",
+      "origin": {
+        "provider": "cib-debit-xlsx",
+        "line": 30
+      }
+    }
+  ],
+  "parsed": 18,
+  "skipped": 1,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "cib-debit-xlsx",
+    "source": "cib_debit",
+    "spans": [
+      {
+        "account": "1357",
+        "currency": "CNY",
+        "by": "paid",
+        "from": "2026-01-01",
+        "to": "2026-01-31",
+        "wholeFrom": "2026-01-01",
+        "wholeTo": "2026-01-31"
+      }
+    ]
+  },
+  "balances": {
+    "last4": "1357",
+    "from": "2026-01-01",
+    "to": "2026-02-01",
+    "opening": 500000,
+    "closing": [
+      {
+        "date": "2026-01-02",
+        "cents": 1260000
+      },
+      {
+        "date": "2026-01-03",
+        "cents": 1258750
+      },
+      {
+        "date": "2026-01-03",
+        "cents": 1257500
+      },
+      {
+        "date": "2026-01-06",
+        "cents": 1253900
+      },
+      {
+        "date": "2026-01-08",
+        "cents": 1257500
+      },
+      {
+        "date": "2026-01-09",
+        "cents": 1212430
+      },
+      {
+        "date": "2026-01-10",
+        "cents": 1182430
+      },
+      {
+        "date": "2026-01-11",
+        "cents": 1212430
+      },
+      {
+        "date": "2026-01-12",
+        "cents": 1152430
+      },
+      {
+        "date": "2026-01-13",
+        "cents": 1172430
+      },
+      {
+        "date": "2026-01-14",
+        "cents": 1122430
+      },
+      {
+        "date": "2026-01-15",
+        "cents": 952430
+      },
+      {
+        "date": "2026-01-16",
+        "cents": 872430
+      },
+      {
+        "date": "2026-01-18",
+        "cents": 632430
+      },
+      {
+        "date": "2026-01-21",
+        "cents": 632606
+      },
+      {
+        "date": "2026-01-22",
+        "cents": 597606
+      },
+      {
+        "date": "2026-01-26",
+        "cents": 597356
+      },
+      {
+        "date": "2026-01-28",
+        "cents": 582356
+      }
+    ]
+  }
+}
