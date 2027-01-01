@@ -7,6 +7,7 @@ import { once } from 'node:events'
 import { cp, copyFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { clockAt } from '../../clock.test-helper'
 import { connect } from '../../database'
 import { forFamily } from '../../family'
 import { csv, row } from '../../ingest/fixtures.test-helper'
@@ -358,10 +359,10 @@ it('answers the family as if a hidden row did not exist', async () => {
   expect(await hiddenRows()).toEqual(kept)
 })
 
-it('names no hidden charge in recurring lists, what is due, findings and rules', async () => {
-  const today = shanghaiToday()
+// The reminder on the first day of a month is among what is due only on some of these days.
+it.each(['2026-12-01', '2026-12-15', '2026-12-20', '2026-12-31', '2027-01-01', '2027-12-15'])('names no hidden charge in recurring lists, what is due, findings and rules on %s', async today => {
   const past = [7, 6, 5, 4, 3, 2, 1].map(back => monthOffset(today.slice(0, 7), -back))
-  await start()
+  await start(clockAt(today))
   await upload('wechat.csv', csv(past.flatMap((month, i) => [
     row({ id: 'a' + i, label: '合成影音', detail: '会员', amount: i < 5 ? '100.00' : '130.00', method: '零钱', date: `${month}-01 09:00:00` }),
     row({ id: 'b' + i, label: '合成云盘', detail: '空间', amount: i < 5 ? '40.00' : '50.00', method: '零钱', date: `${month}-02 09:00:00` }),
@@ -381,6 +382,7 @@ it('names no hidden charge in recurring lists, what is due, findings and rules',
     const charges = (answers: Record<string, unknown>) => answers['list_recurring{}'] as { monthly_total: { charges: number; amount: string }; seen_in_statements: { merchant: string }[]; recorded: unknown[] }
     expect(charges(told).monthly_total).toEqual({ amount: charges(said).monthly_total.amount, charges: charges(said).monthly_total.charges - 1 })
     expect(charges(told)).toMatchObject({ recorded: [], seen_in_statements: [{ merchant: '合成云盘' }] })
+    for (const answers of [said, told]) expect(answers['list_recurring{}']).toMatchObject({ as_of: today, period: { from: today, to: shiftDay(today, 13), finished: false } })
     expect(figures(told)).toEqual(figures(said))
     const points = (advice: Advice) => advice.points.map(({ ids, figures }) => ({ ids, figures }))
     expect(points(now.advice)).toEqual(points(before.advice))
