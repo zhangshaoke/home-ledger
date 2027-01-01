@@ -68,6 +68,20 @@ export const signedCents = (text: string) => (text.startsWith('-') ? -1 : 1) * c
 export const realDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && Number.isFinite(Date.parse(text)) &&
   new Date(text).toISOString().slice(0, 10) === text
 
+/**
+ * What tells a row of the older importers from every other one. It contains the balance, which the row itself does not have.
+ * CGB columns move between files, so a Latin name can wrap at another place. CMB ids were stored with the name as printed.
+ */
+const idOf = (source: DebitSource, { date, amount, balance, type, counterparty }: { date: string; amount: number; balance: number; type: string; counterparty: string }) => {
+  const identity = JSON.stringify([date, amount, balance, type, source === 'cmb_debit' ? counterparty : compact(counterparty)])
+  return { identity, id: (occurrence: number) => createHash('sha256').update(`${identity}${occurrence}`).digest('hex') }
+}
+/** Whether the statement printed this balance behind a stored row. */
+export function hadBalance(source: DebitSource, { date, type, counterparty, direction, cents, providerId }: BillRow, balance: number) {
+  const { id } = idOf(source, { date, amount: direction === '支出' ? -cents : cents, balance, type, counterparty })
+  return Array.from({ length: 9 }, (_, i) => id(i + 1)).includes(providerId)
+}
+
 export type DebitLine = { date: string; amount: number; balance: number; summary: string; party: string; account?: string }
 
 /** Turns the lines of a statement, oldest first, into rows. broken makes the message for a line that does not continue the balance. */
@@ -89,15 +103,14 @@ export function debitStatement({ source, last4, holder, from, to, lines, broken 
     const type = scrub(summary)
     const counterparty = isHolder(party) ? '本人' : scrub(party)
     const direction = amount < 0 ? '支出' : '收入'
-    // CGB columns move between files, so a Latin name can wrap at another place. CMB ids were stored with the name as printed.
-    const identity = JSON.stringify([date, amount, balance, type, source === 'cmb_debit' ? counterparty : compact(counterparty)])
+    const { identity, id } = idOf(source, { date, amount, balance, type, counterparty })
     const occurrence = (occurrences.get(identity) ?? 0) + 1
     occurrences.set(identity, occurrence)
     const kind = debitKind({ type, direction, counterparty })
     const plainType = type.normalize('NFKC').replace(/\s/g, '')
     const peer = kind === 'self' ? /[\d*]{3,}\d{4}$/.exec(compact((account ?? party).normalize('NFKC')))?.[0].slice(-4) : undefined
     rows.push({
-      providerId: createHash('sha256').update(`${identity}${occurrence}`).digest('hex'), originalId: '', merchantRef: '',
+      providerId: id(occurrence), originalId: '', merchantRef: '',
       date, type, status: 'posted', method: last4, counterparty, description: type, direction, cents: Math.abs(amount), fee: 0,
       // Rows that may name a person stay on this device. The mark is part of the stored row, so it must not change for
       // CMB: a statement uploaded again would then conflict with its own earlier rows.

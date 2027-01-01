@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto'
 import { IntakeError, type BillRow, type Statement } from '../parser'
 import { compact } from '../parsers/pdf'
 import { Reject, type Doc, type Parsed, type Provider, type Role, type Row } from './contract'
-import { providers, sourceOf, stored } from './index'
+import { type BankSource, providers, sourceOf, stored } from './index'
 import type { Span } from './overlap'
-import type { StoredFile } from './stored'
+import type { StoredFile, StoredProvider } from './stored'
 import { addDays, isDay, maskNumbers } from './values'
 
 /** The one provider that knows a file, or undefined. Two of them are a mistake in the code, and nothing is imported. */
@@ -16,6 +16,30 @@ export function find(doc: Doc, list = providers) {
 
 /** The same for the older formats, which are asked last, because the bill of a card is known by little more than the name of its bank. */
 export const findStored = (file: StoredFile) => stored.find(item => item.kind === file.kind && item.detect(file))
+
+/** The statement of an older format, with the days that it covers. A mail of one day covers none: its rows wait for the bill. */
+export async function readStored(known: StoredProvider, file: StoredFile): Promise<Statement> {
+  const statement = await known.read(file)
+  if (known.product === 'wallet' || known.daily) return statement
+  const source = known.source as BankSource
+  return { ...statement, provider: { id: known.id, source, spans: storedSpans(source, statement.rows, statement.exportedAt) } }
+}
+
+/**
+ * The days that a file of an older format covers, by its rows and the day until which it goes. So it is also known for files that
+ * were stored before there were folders.
+ */
+export function storedSpans(source: BankSource, rows: BillRow[], exportedAt: string | null): Span[] {
+  const credit = source.endsWith('_credit')
+  const dayOf = (row: BillRow) => credit ? row.card!.postedAt : row.date.slice(0, 10)
+  const days = rows.map(dayOf).sort()
+  return [...grouped(rows, row => JSON.stringify([row.method, row.card?.currency ?? 'CNY'])).values()].map(([{ method, card }]) => {
+    const from = days[0]
+    // A bill is complete between its first and last day of booking. Its closing day can be a guess. A debit statement goes until the day it was made.
+    const to = credit || !exportedAt ? days[days.length - 1] : exportedAt.slice(0, 10)
+    return { account: method, currency: card?.currency ?? 'CNY', by: credit ? 'posted' : 'paid', from, to, wholeFrom: from, wholeTo: credit ? to : addDays(to, -1) }
+  })
+}
 
 /** Whether a file prints no card number for some of its rows and nobody has said which card it is. */
 export const needsCard = ({ rows }: Statement) => rows.some(row => row.origin && !row.method)

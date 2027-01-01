@@ -47,7 +47,7 @@ export interface Statement {
   day?: string
   /** what a card bill prints as owed on its closing day, by currency */
   owed?: { currency: string; cents: number }[]
-  /** the folder in providers that read it, and the days it covers */
+  /** the folder in providers that read it, and the days it covers. Not for a wallet or a daily mail. */
   provider?: { id: string; source: BankSource; spans: Span[] }
   /** printed balances of one card, in signed cents. from and to are the statement period. */
   balances?: { last4: string; from: string; to: string; opening: number; closing: { date: string; cents: number }[] }

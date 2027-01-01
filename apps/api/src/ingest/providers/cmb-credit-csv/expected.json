@@ -1,0 +1,275 @@
+{
+  "source": "cmb_credit",
+  "exportedAt": "2026-01-14",
+  "rows": [
+    {
+      "providerId": "0300750de94696137d64caebca4d3974c020746ad86a023f16b11ce459f62f34",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2025-12-29",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "掌上生活还款",
+      "description": "掌上生活还款",
+      "direction": "收入",
+      "cents": 230000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2025-12-29"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "0c89e7516c342486a322a28e35c01ca73ad3d8d606d109f07084af5aaf58b229",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2025-12-30",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "财付通-示例面包店",
+      "description": "财付通-示例面包店",
+      "direction": "支出",
+      "cents": 2350,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2025-12-31"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "ecc4e8ef56486a095207b038a1f21368260cc946f1eb09e345d8e1aa8b32699f",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2025-12-30",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "财付通-示例面包店",
+      "description": "财付通-示例面包店",
+      "direction": "支出",
+      "cents": 2350,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2025-12-31"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "ac07a0a0a33813bec7be4ed084a82fb1d3527024f67bf4371ca0d45a962ea44b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2025-12-31",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "示例家电",
+      "description": "示例家电",
+      "direction": "支出",
+      "cents": 800000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "8cc1f1efc43628dfafaebeecd9760f6b39452237487d6471fc46cbca76d23856",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "示例饭票",
+      "description": "示例饭票",
+      "direction": "收入",
+      "cents": 390,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-04"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "68743abc231f6de31ec90ee40bf1472e9827dd421b277648bc525918868fd62e",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "支付宝-示例超市",
+      "description": "支付宝-示例超市",
+      "direction": "支出",
+      "cents": 12800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-06"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "853886d9dd671d27951c2b9f7826d62d4bf36acd98866417178e068bc40dadef",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-06",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "EXAMPLE STORE",
+      "description": "交易地金额 10.00(US)",
+      "direction": "支出",
+      "cents": 7210,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "66a221df24fcfbb97623e830cc3beca4270d8b0afaf992c2ef707a5abbc6a8a9",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-09",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "示例年费",
+      "description": "示例年费",
+      "direction": "支出",
+      "cents": 30000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-09"
+      },
+      "role": "fee",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "f2d888359cbc193019f86a0cdd349bd7cef8b52afe5f843b0a390eb6ff29a8c6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-11",
+      "type": "",
+      "status": "posted",
+      "method": "9999",
+      "counterparty": "示例餐厅",
+      "description": "示例餐厅",
+      "direction": "支出",
+      "cents": 4350,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-12"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "2bf290f368d436dac0c5c1bd649ab8864cdcb88592d50fc4808918490390bd74",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-14",
+      "type": "",
+      "status": "posted",
+      "method": "8848",
+      "counterparty": "示例活动返现",
+      "description": "示例活动返现",
+      "direction": "收入",
+      "cents": 500,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-14"
+      },
+      "role": "reward",
+      "origin": {
+        "provider": "cmb-credit-csv",
+        "line": 12
+      }
+    }
+  ],
+  "parsed": 10,
+  "skipped": 0,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "cmb-credit-csv",
+    "source": "cmb_credit",
+    "spans": [
+      {
+        "account": "8848",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2025-12-29",
+        "to": "2026-01-14",
+        "wholeFrom": "2025-12-30",
+        "wholeTo": "2026-01-13"
+      },
+      {
+        "account": "9999",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-12",
+        "to": "2026-01-12",
+        "wholeFrom": "2026-01-13",
+        "wholeTo": "2026-01-11"
+      }
+    ]
+  }
+}
