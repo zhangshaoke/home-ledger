@@ -1,36 +1,29 @@
 <!-- Write here what changed in this version before publishing it, first in English, then in Chinese. 发布前在这里写这个版本改了什么，先英文，后中文。 -->
 
-## What changed since 1.2.0
+## What changed since 1.3.0
 
-If you update from 1.0.0, you also get everything that [1.2.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.2.0) brought.
+If you update from an older version, you also get everything that [1.3.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.3.0) and [1.2.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.2.0) brought.
 
-**JD and Meituan.** You can upload the bills of 京东 and 美团 as CSV. They say what you bought. If the payment is in the books already, from WeChat, Alipay or a card, it gets the goods and the order, and nothing is counted twice. It does not matter which file comes first. What nobody else has is booked by itself, and 京东白条 and 美团月付 are shown as debts. If it cannot be told whether two rows are the same payment, 「待处理」 (To do) asks, and until then the row does not count.
+**The figures now come from double entry.** For every payment the ledger writes down where the money came from and where it went. Income, spending, balances and net worth on the pages are read from that. The old way of calculating is still there: at the start, after each import and every night both are worked out and compared. Your figures stay the same. What is new is that the change of your net worth names more of its parts, and the list of payments shows from where to where the money went.
 
-**Accounts in other currencies.** Each currency of a card is now an account of its own, shown in its own currency. Nothing is converted, so these accounts are left out of the sums in yuan, and the page says that. If you want one in your net worth, enter its value in yuan. This works for CIB (yuan, Hong Kong dollars, US dollars), the PDF and the credit card bill of Bank of China, and these new ones:
+**There is a way back to the old figures.** Under 「设置 → 记账核对」 (Settings → Check of the books), click 「改回以前的算法」 (Back to the old way). You can change it at any time. Nothing in your books is lost. While the old way is on, loans are not shown.
 
-- HSBC Hong Kong, debit and credit card (CSV)
-- BMO, debit and credit card, and TD, debit card (CSV). These files print no currency and are read as Canadian dollars, so do not upload the file of an account in US dollars
+**Loans.** You can record a mortgage or another loan as a debt, so that your net worth also contains what you still owe. Click 「记贷款」 (Record a loan) on the page 「账户」 (Accounts) and type the remaining principal from the app of your bank. The ledger finds the instalments and estimates how much of each was principal, for equal instalments and for equal principal. Before you save, you see every figure that changes. Without a loan nothing changes. [More about loans](https://github.com/zhangshaoke/home-ledger/blob/main/docs/features.md#loans)
 
-**Exchange between your own accounts.** If money leaves one account and comes into another in a different currency within three days, and it may be an exchange, 「待处理」 asks. After a yes it is neither income nor spending.
+**Export.** Under 「设置 → 导出账本」 (Settings → Export) you can save all entries as a text file that Beancount and Fava open. Names and amounts are not encrypted in it, so keep it safe. It is no backup and cannot be imported again.
 
-[How to get each file](https://github.com/zhangshaoke/home-ledger/blob/main/docs/statements.md#how-to-export)
-
-**These new statements were not yet checked with real ones.** They were written from public descriptions of the files, and the import record says so. Compare the number of transactions and the amounts after the first import. A file with something unknown in it is refused as a whole and never read in part.
-
-**Safer parts.** The software that this app is built from was updated, among it the parts with known security flaws.
-
-What you imported before stays as it is, and you can upload the same files again without counting anything twice.
+If you connected an AI tool, let it install the ledger skill again. The ledger tells it when its skill is too old.
 
 ## If you want to go back
 
-Make a backup before you update, and go back with that backup. The ledger is then exactly as it was before the update. What you imported or changed since the update is not in it, so you have to do that again.
+**This version changes the structure of the database: it adds tables for loans. An older version cannot open the ledger afterwards.** It does not start, and it leaves your data alone. You need a backup from before the update:
 
-The structure of the database did not change, so 1.2.0 and 1.0.0 also open the ledger without the backup, with the same amounts. But then:
+- **Desktop app:** it makes this backup by itself when you start the new version for the first time. [How to go back](https://github.com/zhangshaoke/home-ledger/blob/main/docs/desktop.md#update)
+- **NAS or Docker:** nothing makes it for you. Run the first command under [Update](https://github.com/zhangshaoke/home-ledger/blob/main/docs/docker.md#update) before you update
 
-- They cannot read the new kinds of files, and do not show the names of the new banks and shops. Their transactions look as if they were entered by hand. What you bought is not shown
-- The question about an exchange is missing in 「待处理」
-- **A purchase that only JD or Meituan had is counted twice** if the older version then gets the file of the wallet or the bank. After you update again, the next import puts that right
-- 1.0.0 also does not know anything that 1.2.0 brought. **Days of China Merchants Bank that were booked from a CSV are counted twice** if 1.0.0 then gets the mail or PDF of the same days, also when it collects the mail automatically. They stay double after the next update
+The ledger is then exactly as it was before the update. What you imported or changed since then is not in it, so you have to do that again. Backups are deleted after 30 days. Copy this one to another place if you may want it later.
+
+If only the figures bother you, you do not need an older version. Use the switch above.
 
 ## Which one to download
 
@@ -45,37 +38,30 @@ The installers are not signed, so the system warns you at the first start. For w
 
 Make a backup before you update. The data stays where it is. [What is in a backup](https://github.com/zhangshaoke/home-ledger/blob/main/docs/backup.md)
 
-## 1.2.0 之后改了什么
+## 1.3.0 之后改了什么
 
-从 1.0.0 直接更新时，[1.2.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.2.0) 的内容也都包含在内。
+从更早的版本直接更新时，[1.3.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.3.0) 和 [1.2.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.2.0) 的内容也都包含在内。
 
-**京东和美团。** 现在可以上传京东和美团的账单 CSV，里面写着买了什么。这笔钱如果已经从微信、支付宝或银行卡记过，就只补上商品和订单，不会多记一笔，先导入哪个都一样。别处都没有的才单独记账，京东白条和美团月付显示为欠款。看不准是不是同一笔时，「待处理」里会问你，回答之前不计入。
+**页面上的数字改为来自复式记账。** 每笔钱都记下从哪里来、到哪里去，收入、支出、余额和净资产都从这里读。以前的算法还在：启动时、每次导入后和每天夜里，两种算法各算一遍再比较。你的数字不变。新的地方是：净资产的变动会写明更多原因，流水里能看到钱从哪里到哪里。
 
-**外币账户。** 一张卡的每种币种现在单独一个账户，按自己的币种显示。不做折算，所以不计入人民币合计，页面上会注明。想算进净资产，可以填一个人民币金额。兴业银行（人民币、港币、美元）、中国银行的 PDF 和信用卡账单都可以，还有这些新的：
+**可以改回以前的算法。** 在「设置 → 记账核对」里点「改回以前的算法」，随时可以换，账本里的内容不会丢。用以前的算法时，不显示贷款。
 
-- 香港汇丰银行储蓄卡、信用卡（CSV）
-- 蒙特利尔银行（BMO）储蓄卡、信用卡，道明银行（TD）储蓄卡（CSV）。文件里不印币种，都按加元读，所以不要上传美元账户的文件
+**贷款。** 可以把房贷或别的贷款记成欠款，净资产里就有还没还的钱。在「账户」页点「记贷款」，填银行 App 里的剩余本金。账本会找出每月的还款，估算其中多少是本金，等额本息和等额本金都可以。保存前会列出每个会变的数字。不记贷款，就什么都不变。[贷款说明](https://github.com/zhangshaoke/home-ledger/blob/main/docs/features.zh-CN.md#贷款)
 
-**自己换汇。** 三天内一个账户转出、另一个不同币种的账户转入，又可能是换汇时，「待处理」里会问你。回答「是」之后，两笔都不算收入和支出。
+**导出账本。** 在「设置 → 导出账本」可以把全部账目存成一个文件，用 Beancount 和 Fava 打开。里面的名字和金额没有加密，请放在安全的地方。它不能代替备份，也不能再导回来。
 
-[每一种怎么拿到](https://github.com/zhangshaoke/home-ledger/blob/main/docs/statements.zh-CN.md#怎样导出)
-
-**这些新账单还没用真账单核对过。** 它们是按公开的格式说明写的，导入记录里也会标明。第一次导入后，请核对笔数和金额。文件里有不认识的内容时，整份都不导入，不会只读一部分。
-
-**更安全的组件。** 更新了这个软件用到的组件，包括有已知安全问题的那些。
-
-以前导入的内容不变，同样的文件再上传一次也不会重复。
+连接了 AI 工具的话，请让它重新装一次账本技能。技能太旧时，账本也会告诉它。
 
 ## 想退回旧版本
 
-更新前先备份，退回时用这份备份恢复，账本就和更新前完全一样。更新之后导入和修改的内容不在里面，要重新做一遍。
+**这个版本改了数据库的结构，加了放贷款的表。更新之后，旧版本打不开这个账本。** 它不会启动，也不会动你的数据。要退回，需要更新之前的备份：
 
-数据库的结构没有变，所以不用备份，1.2.0 和 1.0.0 也能直接打开现在的账本，金额都一样。但是：
+- **桌面版**：第一次打开新版本时会自动备份。[怎样退回](https://github.com/zhangshaoke/home-ledger/blob/main/docs/desktop.zh-CN.md#更新)
+- **NAS 或 Docker**：不会自动备份。更新前请先运行 [更新](https://github.com/zhangshaoke/home-ledger/blob/main/docs/docker.zh-CN.md#更新) 里的第一条命令
 
-- 它们不能读新的账单，也不显示新的银行和商家的名字，那些交易看起来像手工记的，也看不到买了什么
-- 「待处理」里不再问是不是自己换汇
-- **只有京东或美团账单里有的交易会重复。** 旧版本再收到微信、支付宝或银行的账单，会再记一次。重新更新后，下一次导入会自动改正
-- 1.0.0 还不认识 1.2.0 带来的内容。**招商银行用 CSV 记过的日子会重复。** 1.0.0 再收到同样日子的邮件或 PDF，会再记一次，自动收取的也一样，以后更新了也还是重复的
+恢复后，账本和更新前完全一样。更新之后导入和修改的内容不在里面，要重新做一遍。备份只保留 30 天，以后可能要用的话，请复制一份到别处。
+
+如果只是觉得数字不对，不用退回旧版本，用上面的开关就行。
 
 ## 下载哪一个
 
