@@ -1,0 +1,21 @@
+/** What the import page says about each statement: the file, where it is, and whether a real one was read. The same list is in docs/statements.md. */
+export const statementFiles: { name: string; file: string; from: string; unconfirmed?: true }[] = [
+  { name: '微信', file: 'CSV、XLSX 或 ZIP', from: '我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账。' },
+  { name: '支付宝', file: 'CSV 或 ZIP', from: '我的 → 账单 → 右上角「…」→ 开具交易流水证明 → 用于个人对账。' },
+  { name: '招商银行信用卡', file: 'EML', from: '每月的账单邮件或「每日信用管家」邮件，在邮箱里另存为 EML，或设置自动收取。' },
+  { name: '招商银行信用卡', file: 'CSV', from: '一个月的账单，标题是「招商银行信用卡对账单」。', unconfirmed: true },
+  { name: '招商银行储蓄卡', file: 'PDF 或 ZIP', from: 'App 里搜索「流水打印」，发送到邮箱。' },
+  { name: '招商银行储蓄卡', file: 'CSV', from: '网上银行的「交易查询」。', unconfirmed: true },
+  { name: '广发银行储蓄卡', file: 'PDF', from: '「个人账户交易流水证明」。' },
+  { name: '广发银行信用卡', file: 'CSV', from: '银行只给 PDF，这里读不了。先用工具 bill-file-converter 转成 CSV。', unconfirmed: true },
+  { name: '工商银行储蓄卡、信用卡', file: 'CSV', from: '网上银行的「明细查询」。', unconfirmed: true },
+  { name: '农业银行储蓄卡', file: 'PDF', from: 'App 里的「账户活期交易明细清单」。', unconfirmed: true },
+  { name: '中国银行储蓄卡', file: 'PDF', from: 'App 里的「交易流水明细清单」，收入和支出都要包含。', unconfirmed: true },
+  { name: '中国银行信用卡', file: 'PDF', from: '每月账单邮件里的 PDF，或在 App 里补打的账单。', unconfirmed: true },
+  { name: '建设银行储蓄卡', file: 'XLS', from: '网上银行的交易明细。', unconfirmed: true },
+  { name: '交通银行储蓄卡', file: 'PDF', from: 'App 里的「个人客户交易清单」。', unconfirmed: true },
+  { name: '交通银行信用卡', file: 'EML', from: '每月的邮件「交通银行信用卡电子账单」，在邮箱里另存为 EML。', unconfirmed: true },
+  { name: '中信银行信用卡', file: 'XLS', from: '信用卡网上银行里一期账单的「账单明细」。', unconfirmed: true },
+  { name: '浦发银行储蓄卡', file: 'XLS', from: '网上银行的「交易明细」。只用于人民币账户。', unconfirmed: true },
+  { name: '兴业银行储蓄卡', file: 'XLSX 或 XLS', from: '网上银行的「交易明细」。', unconfirmed: true },
+]

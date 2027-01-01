@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { findings } from './check-public.mjs'
 import { fits, notices, taken } from './notices.mjs'
+import { statementFiles } from '../apps/web/src/statement-files.ts'
 
 const folder = t => {
   const path = mkdtempSync(join(tmpdir(), 'ledger-scripts-'))
@@ -33,6 +34,32 @@ test('names every project that something was taken from', () => {
   }
   assert.match(text, /^double-entry-generator$/m)
   assert.match(text, /Apache License\s+Version 2\.0/)
+})
+
+test('names the file of every bank on the import page and in the guides', () => {
+  const root = join(import.meta.dirname, '..')
+  const providers = join(root, 'apps/api/src/ingest/providers')
+  const read = path => readFileSync(join(root, path), 'utf8')
+  const banks = readdirSync(providers, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== 'generated').flatMap(({ name }) => {
+    const older = existsSync(join(providers, name, 'stored.ts'))
+    const code = readFileSync(join(providers, name, older ? 'stored.ts' : 'provider.ts'), 'utf8')
+    const [, bank] = /\bbank: '([^']+)'/.exec(code)
+    const [, product] = /\bproduct: '([^']+)'/.exec(code)
+    return product === 'wallet' ? [] : [{ name, older, bank, product }]
+  })
+  assert.ok(banks.length > 20)
+  const [pageZh, pageEn, listZh, listEn] = ['docs/statements.zh-CN.md', 'docs/statements.md', 'README.zh-CN.md', 'README.md'].map(read)
+  for (const { name, older, bank, product } of banks) {
+    const card = { debit: '储蓄卡', credit: '信用卡' }[product]
+    const shown = statementFiles.filter(item => item.name.startsWith(bank) && item.name.includes(card))
+    assert.ok(shown.some(item => older || item.unconfirmed), `${name}: import page`)
+    assert.ok(pageZh.includes(`**${bank}${card}**`), `${name}: Chinese guide`)
+    assert.ok(pageEn.includes(`(${bank}) ${product} card**`), `${name}: English guide`)
+    assert.match(listZh, new RegExp(`^\\| ${bank}.*${card}.* \\|`, 'm'), `${name}: Chinese README`)
+    assert.ok(listEn.includes(`(${bank})`), `${name}: English README`)
+  }
+  // Only what version 1.0 read was compared with real files.
+  for (const item of statementFiles) assert.ok(item.unconfirmed || ['微信', '支付宝'].includes(item.name) || banks.some(({ older, bank }) => older && item.name.startsWith(bank)), item.name)
 })
 
 test('locks the content of every package that does not come from the registry', () => {

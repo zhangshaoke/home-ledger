@@ -22,7 +22,7 @@ describe('credit card: the mail and the CSV', () => {
     expect(await it.db.account.findMany({ where: { id: { startsWith: 'bank:' } }, select: { id: true, name: true, kind: true } })).toEqual([{ id: 'bank:招商银行:8848', name: '招商银行信用卡 8848', kind: 'liability' }])
   })
 
-  test('the mail of version 1.1 covers the same days', async () => {
+  test('the mail as this version reads it covers the same days', async () => {
     const it = await books()
     await it.upload(bill())
     expect(await it.upload(csv([before, ...same, after]))).toMatchObject({ overlap: { rows: 6, unmatched: 0, unclear: 0 } })

@@ -22,7 +22,7 @@ Bank statements also differ in this:
 |---|---|
 | China Merchants Bank debit card | The balance is recorded in the account automatically. If you entered a balance by hand for the same day, yours applies |
 | China Guangfa Bank debit card | The same |
-| ICBC debit card | The same, except for the first and the last day of the file, which may be incomplete |
+| Every other debit card | The same, except for the first and the last day of the file, which may be incomplete |
 | China Merchants Bank credit card, monthly statement | Its amounts and dates apply |
 | China Merchants Bank 「每日信用管家」 (daily credit card mail) | The transactions of the day before count in statistics and balances at once, without waiting for the monthly statement |
 

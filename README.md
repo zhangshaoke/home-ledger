@@ -178,14 +178,21 @@ Names are recognised by rules, which can miss some. If nothing may leave your de
 |---|---|
 | WeChat Pay | CSV, XLSX or ZIP with a password |
 | Alipay | CSV or ZIP with a password |
-| China Merchants Bank credit card | Monthly statement or 「每日信用管家」 (daily mail), as EML or from your mailbox. Or CSV, *not yet checked with a real statement* |
-| China Merchants Bank debit card | PDF or ZIP with a password. Or CSV, *not yet checked with a real statement* |
-| China Guangfa Bank debit card | PDF, with or without a password |
-| ICBC debit and credit card | CSV, *not yet checked with a real statement* |
-| China Construction Bank and SPDB debit card | XLS, *not yet checked with a real statement* |
-| China Industrial Bank (CIB) debit card | XLSX, XLS, *not yet checked with a real statement* |
-| China CITIC Bank credit card | XLS, *not yet checked with a real statement* |
-| China Guangfa Bank credit card | CSV that the tool bill-file-converter makes from the PDF of the bank, *not yet checked with a real statement* |
+| China Merchants Bank (招商银行) credit card | Monthly statement or 「每日信用管家」 (daily mail), as EML or from your mailbox. Or CSV \* |
+| China Merchants Bank debit card | PDF or ZIP with a password. Or CSV \* |
+| China Guangfa Bank (广发银行) debit card | PDF, with or without a password |
+| China Guangfa Bank credit card \* | CSV that the tool bill-file-converter makes from the PDF of the bank |
+| ICBC (工商银行) debit and credit card \* | CSV |
+| Agricultural Bank of China (农业银行) debit card \* | PDF |
+| Bank of China (中国银行) debit and credit card \* | PDF, with or without a password |
+| China Construction Bank (建设银行) debit card \* | XLS |
+| Bank of Communications (交通银行) debit card \* | PDF, with or without a password |
+| Bank of Communications credit card \* | Monthly statement by mail, saved as EML |
+| China CITIC Bank (中信银行) credit card \* | XLS |
+| SPDB (浦发银行) debit card \* | XLS |
+| CIB (兴业银行) debit card \* | XLSX or XLS |
+
+\* **Not yet checked with a real statement.** These were written from public descriptions of the files. Compare the number of transactions and the amounts after the first import.
 
 [How to export each of them](docs/statements.md#how-to-export). For any other account, enter the balance by hand.
 

@@ -8,6 +8,7 @@ import { MailboxLine } from '../mailbox'
 import { batchError, hasLockedPdf, passwordForm } from '../password'
 import { ReplaceFormat } from '../replace-format'
 import { Link } from '../router'
+import { statementFiles } from '../statement-files'
 import { Inbox } from './inbox'
 import styles from '../styles/ui.module.css'
 
@@ -62,15 +63,14 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
         }}>
           <label>选择文件<Input type="file" accept=".csv,.xlsx,.xls,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
           <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
-          <details><summary>支持哪些银行，用哪种文件</summary>
-            <p className={styles.note}>储蓄卡：招商银行 PDF 或 CSV；广发银行 PDF；工商银行 CSV；建设银行、浦发银行 XLS；兴业银行 XLSX 或 XLS。<br />信用卡：招商银行邮件或 CSV；工商银行 CSV；中信银行 XLS。<br />广发银行信用卡：银行只给 PDF，这里读不了。先用工具 bill-file-converter 转成 CSV，再上传。</p></details>
+          <details><summary>支持哪些账单，怎么拿到</summary>
+            <ul className={styles.fileList}>{statementFiles.map(({ name, file, from, unconfirmed }) => <li key={name + file}><strong>{name}{unconfirmed && '＊'}</strong> {file}<small className={styles.detail}>{from}</small></li>)}</ul>
+            <p className={styles.note}>＊ 还没用真账单核对过，导入后请看一下笔数和金额。<br />收到的 ZIP 不用解压，直接上传。微信和支付宝的解压密码在它们的消息里。菜单名称可能会变。</p></details>
           <Button type="submit" disabled={!file || busy}>{upload.isPending ? '导入中…' : '开始导入'}</Button>
         </form>
         {upload.error && <p role="alert" className={styles.error}>{message(upload.error)}</p>}
         {upload.data && <p role="status" className={styles.muted}>{hasLockedPdf(upload.data) ? lockedNote : batchStatus[upload.data.status]}</p>}
         <AiStatus />
-        {!loading && !error && page === 1 && !batches.length && <details className={styles.sectionGap}><summary>怎么拿到账单文件</summary>
-          <p className={styles.note}>微信：我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账。<br />支付宝：我的 → 账单 → 右上角「…」→ 开具交易流水证明 → 用于个人对账。<br />收到的 ZIP 不用解压，直接上传。解压密码在微信支付或支付宝的消息里。菜单名称可能会变。</p></details>}
       </Card>
       <Card title="导入记录" aside={<Segmented<ImportFilter> items={[
         { value: 'all', label: '全部' }, { value: 'waiting', label: '待处理' }, { value: 'completed', label: '已完成' },
