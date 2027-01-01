@@ -67,14 +67,22 @@ async function books(formats: { a: Provider; b: Provider } = debit) {
     return { files: (JSON.parse(bytes.toString()) as File[]).map((file, i) => ({ hash: `${name}${i}${bytes.toString()}`, statement: statement(file) })) }
   }, pipeline)
   let uploads = 0
+  let last: { id: string; hash: string }
   const upload = async (...files: File[]) => {
     const batch = await imports.upload(`${uploads++}.zip`, Buffer.from(JSON.stringify(files)))
     expect(batch).toMatchObject({ status: 'completed', error: null })
+    last = { id: batch.id, hash: batch.coverage[0].hash }
     return batch.coverage.map(item => item.overlap)
+  }
+  /** Books the days of the last file from it, and no longer from the other format. */
+  const replace = async () => {
+    const shown = await imports.replacement(last.id, last.hash)
+    await imports.replace(last.id, last.hash, shown.plan)
+    return shown
   }
   const inbox = new MatchingContributor(db, matching, pipeline, categories)
   return {
-    db, upload, inbox,
+    db, upload, replace, inbox,
     booked: async () => (await db.transaction.findMany({ where: { state: 'posted', mergedIntoId: null } })).map(item => `${item.effectiveAt.slice(8, 10)} ${item.amountCents}`).sort(),
     balance: async () => Number((await db.posting.aggregate({ where: { transaction: { state: 'posted' }, accountId: { startsWith: 'bank:' } }, _sum: { amountCents: true } }))._sum.amountCents ?? 0n),
     questions: async () => (await inbox.list()).filter(item => item.detail === 'possible_same_payment'),
@@ -278,6 +286,25 @@ describe.each([['the bill that prints the cards', 'the file without cards'], ['t
     for (const file of files) await it.upload({ ...file, rows: [...file.rows, pay(29, 50, '戊店', file.card ? { account: '' } : {}), pay(30, 60, '己店', file.card ? { account: '' } : {})] })
     expect(await it.questions()).toEqual([])
     expect(await it.balance()).toBe(balance - 110)
+  })
+
+  test.each([['not_charged', -1300], ['captured', -1600]] as const)('the question and the answer %s stay when the file takes the place of the other one', async (action, balance) => {
+    for (const when of ['before', 'after']) {
+      const it = await books(credit)
+      await import2(it, order(...both(rows)))
+      const answer = async () => {
+        const [question, ...more] = await it.questions()
+        expect(more).toEqual([])
+        await it.inbox.act(question.id, { action } as never)
+      }
+      if (when === 'before') await answer()
+      expect(await it.replace()).toMatchObject({ added: 0, removed: [], hidden: 0 })
+      if (when === 'after') {
+        expect(await it.balance()).toBe(-1300)
+        await answer()
+      }
+      expect([when, await it.balance(), await it.questions()]).toEqual([when, balance, []])
+    }
   })
 
   test('equal payments of both cards on one day', async () => {

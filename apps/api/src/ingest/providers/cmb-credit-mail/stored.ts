@@ -187,6 +187,10 @@ function read(filename: string, subject: string, html: string): Statement {
 
 export default {
   id: 'cmb-credit-mail', source: 'cmb_credit', bank: '招商银行', product: 'credit', name: '招行信用卡', kind: 'mail', oneBill: true,
+  mail: {
+    key: 'cmb', place: 3, env: 'CMB', label: '招行信用卡月账单', sender: 'ccsvc@message.cmbchina.com',
+    bill: { in: 'inline', prints: /到期还款日|本期应还|本期账单金额|最低还款额/ }, names: /招商银行[\s\S]{0,30}信用卡|招行信用卡/,
+  },
   detect: ({ subject, html }) => /招商银行/.test(bands(html).text + subject),
   read: ({ filename, subject, html }) => read(filename, subject, html),
 } satisfies StoredProvider<'mail'>

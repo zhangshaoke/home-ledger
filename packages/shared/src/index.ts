@@ -66,8 +66,22 @@ export interface ImportBatch {
   /** the day of a daily card mail */
   day: string | null
 }
+/**
+ * GET /api/imports/:id/replacement/:hash . What happens when the days that this file covers completely are booked from it and no
+ * longer from another format of the same account. POST to the same address does it, with the plan that was shown.
+ */
+export interface Replacement {
+  plan: string
+  /** payments that both have. Everything the owner said about them stays. */
+  kept: number
+  added: number
+  /** payments that the file does not have. lost: what the owner said about them. */
+  removed: { date: string; name: string; cents: number; currency: string; lost: string[] }[]
+  /** removed ones that the owner has hidden */
+  hidden: number
+}
 /** GET /api/imports/daily . The mails 每日信用管家, which GET /api/imports leaves out. batches has the newest days, at most 100. */
-export interface DailyImports { total: number; failed: number; batches: ImportBatch[] }
+export interface DailyImports { /** what the page calls these mails */ name: string; total: number; failed: number; batches: ImportBatch[] }
 
 /** The name of an account in a text that has no room for a tag. */
 export const accountLabel = ({ name, person }: { name: string; person?: string }) => person ? `${name}（${person}）` : name

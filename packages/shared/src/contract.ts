@@ -542,8 +542,8 @@ export const addedPrefix = 'manual:'
 export const isAdded = (id: string) => id.startsWith(addedPrefix)
 /** Outlook is missing because Microsoft only accepts OAuth. */
 export type MailboxProvider = 'qq' | '163' | '126' | 'icloud' | 'gmail' | 'other'
-/** null: mails of this sender are not collected */
-export type MailboxSenders = Record<'wechat' | 'alipay' | 'cmb' | 'cmbDaily', string | null>
+/** By the key of senderNames. null: mails of this sender are not collected */
+export type MailboxSenders = Record<string, string | null>
 export type MailboxFailure = 'code' | 'imap_off' | 'unsafe' | 'folder' | 'certificate' | 'network' | 'settings' | 'internal'
 /** The mailbox that statements are collected from. The code is never part of an answer. */
 export interface MailboxSettings {
@@ -554,6 +554,8 @@ export interface MailboxSettings {
   /** saved on the page only, null otherwise */
   saved: { provider: MailboxProvider; host: string; port: number; senders: MailboxSenders; forwarder: string | null } | null
   defaultSenders: MailboxSenders
+  /** whose bills can be collected, in the order of the page */
+  senderNames: { key: string; name: string }[]
   /** a look was asked for and has not ended yet. late: the worker should have answered by now */
   collecting: 'no' | 'yes' | 'late'
   /** null before the first look */

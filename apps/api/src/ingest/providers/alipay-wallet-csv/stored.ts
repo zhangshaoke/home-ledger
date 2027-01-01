@@ -7,6 +7,7 @@ const columns = { type: '交易分类', description: '商品说明', amount: '�
 
 export default {
   id: 'alipay-wallet-csv', source: 'alipay', bank: '支付宝', product: 'wallet', name: '支付宝', kind: 'table',
+  mail: { key: 'alipay', place: 2, env: 'ALIPAY', label: '支付宝', sender: 'service@mail.alipay.com', bill: { in: 'attached' }, names: /支付宝/ },
   detect({ rows, csv }) {
     if (!csv) return false
     if (headerAt(rows, columns) >= 0) return true

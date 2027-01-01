@@ -367,7 +367,7 @@ it('imports the daily card mail of the configured sender and reports one with an
   expect(imap.reads.filter(read => read.startsWith('4 '))).toEqual(['4 from'])
   const [item, ...others] = await new ManualMailInbox(db).list()
   expect(others).toEqual([])
-  expect(item).toMatchObject({ title: '每日信用管家没有导入', detail: expect.stringContaining('一笔都没有导入') })
+  expect(item).toMatchObject({ title: '招行「每日信用管家」没有导入', detail: expect.stringContaining('一笔都没有导入') })
 })
 
 it('takes the daily mail only from its own sender and by its subject', async () => {

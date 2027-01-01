@@ -328,7 +328,7 @@ function* chunks<T>(values: T[], size = 48) {
 type Item = { record: Prisma.SourceRecordCreateManyInput & { id: string }; observation: Prisma.ObservationCreateManyInput }
 
 /** The record of every row of a file. Equal rows without a number are counted. */
-function recordsOf({ source, rows }: Pick<Statement, 'source' | 'rows'>, login?: Login) {
+export function recordsOf({ source, rows }: Pick<Statement, 'source' | 'rows'>, login?: Login) {
   const occurrences = new Map<string, number>()
   return rows.map(row => {
     const sourceAccount = isShop(source) ? source : row.origin || isDebit(source) ? `${source}:${row.method}`
@@ -364,34 +364,41 @@ export async function applyBanks(db: Store, batchId: string, files: ParsedFile[]
   return { changed, overlaps }
 }
 
+/** Stores rows of one file as it says them. Returns the records that were not seen in this file before. */
+export async function storeRows(db: Store, batchId: string, { hash, statement: { source, exportedAt } }: ParsedFile, rows: ReturnType<typeof recordsOf>) {
+  const pending = new Map<string, Item>()
+  for (const { row, payload, record } of rows) {
+    const id = observationId(hash, record.id, payload)
+    pending.set(id, { record, observation: { id, sourceRecordId: record.id, batchId, statementHash: hash, exportedAt, status: row.status, payload } })
+  }
+  const ids: string[] = []
+  for (const candidates of chunks([...pending.values()])) {
+    if (isWallet(source)) await keepIds(db, candidates)
+    const alreadyObserved = new Set((await db.observation.findMany({
+      where: { id: { in: candidates.map(item => item.observation.id) } }, select: { id: true }, take: candidates.length,
+    })).map(item => item.id))
+    const fresh = candidates.filter(item => !alreadyObserved.has(item.observation.id))
+    if (!fresh.length) continue
+    const records = new Map(fresh.map(item => [item.record.id, item.record]))
+    const existing = await db.sourceRecord.findMany({
+      where: { id: { in: [...records.keys()] } }, select: { id: true }, take: records.size,
+    })
+    for (const { id } of existing) records.delete(id)
+    if (records.size) await db.sourceRecord.createMany({ data: [...records.values()] })
+    await db.observation.createMany({ data: fresh.map(item => item.observation) })
+    for (const item of fresh) ids.push(item.record.id)
+  }
+  return ids
+}
+
 /** login: whose wallet the files are of. A file of a bank names its card. */
 export async function applyStatements(db: Store, batchId: string, files: ParsedFile[], login?: Login) {
   const changed = new Map<Source, Set<string>>()
-  for (const { hash, statement } of files) {
-    const { source, exportedAt } = statement
-    const pending = new Map<string, Item>()
-    for (const { row, payload, record } of recordsOf(statement, login)) {
-      const id = observationId(hash, record.id, payload)
-      pending.set(id, { record, observation: { id, sourceRecordId: record.id, batchId, statementHash: hash, exportedAt, status: row.status, payload } })
-    }
+  for (const file of files) {
+    const { source } = file.statement
     const ids = changed.get(source) ?? new Set<string>()
     changed.set(source, ids)
-    for (const candidates of chunks([...pending.values()])) {
-      if (isWallet(source)) await keepIds(db, candidates)
-      const alreadyObserved = new Set((await db.observation.findMany({
-        where: { id: { in: candidates.map(item => item.observation.id) } }, select: { id: true }, take: candidates.length,
-      })).map(item => item.id))
-      const fresh = candidates.filter(item => !alreadyObserved.has(item.observation.id))
-      if (!fresh.length) continue
-      const records = new Map(fresh.map(item => [item.record.id, item.record]))
-      const existing = await db.sourceRecord.findMany({
-        where: { id: { in: [...records.keys()] } }, select: { id: true }, take: records.size,
-      })
-      for (const { id } of existing) records.delete(id)
-      if (records.size) await db.sourceRecord.createMany({ data: [...records.values()] })
-      await db.observation.createMany({ data: fresh.map(item => item.observation) })
-      for (const item of fresh) ids.add(item.record.id)
-    }
+    for (const id of await storeRows(db, batchId, file, recordsOf(file.statement, login))) ids.add(id)
   }
   const affected: string[] = []
   for (const [source, ids] of changed) if (ids.size) affected.push(...await reconcile(db, source, ids, login))
@@ -399,7 +406,7 @@ export async function applyStatements(db: Store, batchId: string, files: ParsedF
   return affected
 }
 
-const observationId = (hash: string, recordId: string, payload: string) => digest(JSON.stringify([hash, recordId, digest(payload)]))
+export const observationId = (hash: string, recordId: string, payload: string) => digest(JSON.stringify([hash, recordId, digest(payload)]))
 
 /** A row that was moved to its login keeps the id it was stored with, so it is looked up by what it says. */
 async function keepIds(db: Store, items: Item[]) {
@@ -469,7 +476,6 @@ export async function moveStatements(db: Store, source: 'wechat' | 'alipay', fro
 async function dropRecord(db: Store, id: string, heir: string) {
   const row = await db.transaction.findUnique({ where: { sourceRecordId: id }, select: { id: true } })
   if (row) {
-    const ids = [row.id, `${row.id}:fee`]
     for (const { eventId, field, value } of await db.ownerCorrection.findMany({ where: { eventId: row.id } })) {
       const key = { eventId: heir, field }
       if (!await db.ownerCorrection.findUnique({ where: { eventId_field: key } })) await db.ownerCorrection.create({ data: { ...key, value } })
@@ -479,15 +485,21 @@ async function dropRecord(db: Store, id: string, heir: string) {
     if (note && !await db.transactionAnnotation.findUnique({ where: { transactionId: heir } })) await db.transactionAnnotation.update({ where: { transactionId: row.id }, data: { transactionId: heir } })
     else if (note) await db.transactionAnnotation.delete({ where: { transactionId: row.id } })
     await db.ownerCorrection.updateMany({ where: { field: 'parent', value: row.id }, data: { value: heir } })
-    await db.holdingTrade.updateMany({ where: { cashTransactionId: row.id }, data: { cashTransactionId: null } })
-    await db.matchDecision.deleteMany({ where: { OR: [{ winnerId: row.id }, { loserId: row.id }] } })
-    await db.transaction.updateMany({ where: { mergedIntoId: row.id }, data: { mergedIntoId: null } })
-    await db.transaction.updateMany({ where: { parentId: row.id }, data: { parentId: null } })
-    await db.classification.deleteMany({ where: { transactionId: { in: ids } } })
-    await db.posting.deleteMany({ where: { transactionId: { in: ids } } })
-    await db.transaction.deleteMany({ where: { id: { in: ids } } })
+    await deleteTransaction(db, row.id)
   }
   await db.sourceRecord.delete({ where: { id } })
+}
+
+/** Removes a transaction with its fee from everything that names it. What the owner said about it is up to the caller. */
+export async function deleteTransaction(db: Store, id: string) {
+  const ids = [id, `${id}:fee`]
+  await db.holdingTrade.updateMany({ where: { cashTransactionId: id }, data: { cashTransactionId: null } })
+  await db.matchDecision.deleteMany({ where: { OR: [{ winnerId: id }, { loserId: id }] } })
+  await db.transaction.updateMany({ where: { mergedIntoId: id }, data: { mergedIntoId: null } })
+  await db.transaction.updateMany({ where: { parentId: id }, data: { parentId: null } })
+  await db.classification.deleteMany({ where: { transactionId: { in: ids } } })
+  await db.posting.deleteMany({ where: { transactionId: { in: ids } } })
+  await db.transaction.deleteMany({ where: { id: { in: ids } } })
 }
 
 type Selected = CardItem & {
@@ -615,7 +627,7 @@ function creditCardBank(source: Source, row: BillRow) {
 }
 
 /** login is given for wallets, whose logins have nothing to do with each other here. */
-async function reconcile(db: Store, source: Source, changed: Set<string>, login: Login | undefined = isWallet(source) ? source : undefined) {
+export async function reconcile(db: Store, source: Source, changed: Set<string>, login: Login | undefined = isWallet(source) ? source : undefined) {
   const observed = await selectObservations(db, source, login)
   const used = new Set(observed.map(item => item.txId))
   const selected = source === oneBill.source ? await confirmDailies(db, observed, changed) : observed

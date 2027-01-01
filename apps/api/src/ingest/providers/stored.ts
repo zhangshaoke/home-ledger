@@ -21,10 +21,27 @@ export interface StoredProvider<Kind extends StoredFile['kind'] = StoredFile['ki
   /** All cards of a person are on one bill and share one debt. */
   oneBill?: true
   /** A mail of each day, before the bill. Its rows are stored under this account until the bill confirms them. */
-  daily?: string
+  daily?: { account: string; /** what the import page calls these mails */ name: string }
+  /** How the mailbox finds its bills. */
+  mail?: MailRoute
   /** Only asked if no Provider knows the file. Never changes what it is given. */
   detect(file: Extract<StoredFile, { kind: Kind }>): boolean
   read(file: Extract<StoredFile, { kind: Kind }>): Statement | Promise<Statement>
+}
+
+export interface MailRoute {
+  /** Names the sender in the saved settings. The page shows the senders in the order of place. */
+  key: string
+  place: number
+  /** LEDGER_IMAP_<env>_FROM */
+  env: string
+  label: string
+  /** The address that collectors of other people filter by. See docs/mailbox.md. */
+  sender: string
+  /** attached: the mail has the file with it. inline: the mail is the bill. daily: the same of one day, which its subject tells. */
+  bill: { in: 'attached' } | { in: 'inline'; /** what every complete bill prints */ prints: RegExp } | { in: 'daily'; file: string; isSubject: (subject: string) => boolean; /** Without a sender of its own it comes from the one of this route. */ like: string }
+  /** What a mail with a bill names. */
+  names: RegExp
 }
 
 export type StoredFile =

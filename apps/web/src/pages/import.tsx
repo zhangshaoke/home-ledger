@@ -6,6 +6,7 @@ import { Button, Card, formatDate, Input, PageHeader, PersonTag, Pill, Segmented
 import { api, message } from '../api'
 import { MailboxLine } from '../mailbox'
 import { batchError, hasLockedPdf, passwordForm } from '../password'
+import { ReplaceFormat } from '../replace-format'
 import { Link } from '../router'
 import { Inbox } from './inbox'
 import styles from '../styles/ui.module.css'
@@ -24,7 +25,7 @@ function DailyMails() {
   const last = data.batches.find(batch => batch.day)?.day
   return <article className={styles.batch}>
     <div className={styles.batchHead}>
-      <div><strong>招行每日邮件</strong><small className={styles.detail}>共 {data.total} 封{last && ` · 最近 ${last}`}</small></div>
+      <div><strong>{data.name}</strong><small className={styles.detail}>共 {data.total} 封{last && ` · 最近 ${last}`}</small></div>
       <Pill tone={data.failed ? 'orange' : 'blue'}>{data.failed ? `${data.failed} 封未导入` : '已完成'}</Pill>
     </div>
     <details><summary>{data.total > data.batches.length ? `最近 ${data.batches.length} 封` : '每封邮件'}</summary>
@@ -44,6 +45,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
   const [filter, setFilter] = useState<ImportFilter>('all')
   const [file, setFile] = useState<File>()
   const [passwordError, setPasswordError] = useState('')
+  const [replacing, setReplacing] = useState<{ batch: ImportBatch; hash: string }>()
   const busy = upload.isPending || password.isPending
   const filtered = batches.filter(batch => filter === 'all' || (filter === 'waiting'
     ? isWaiting(batch) : batch.status === 'completed'))
@@ -59,7 +61,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           if (file) upload.mutate(file, { onSuccess: () => setPage(1) })
         }}>
           <label>选择文件<Input type="file" accept=".csv,.xlsx,.xls,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
-          <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。PDF 支持招行储蓄卡和广发储蓄卡流水，工商银行储蓄卡用 CSV，中信银行信用卡用 XLS。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
+          <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。PDF 支持招行储蓄卡和广发储蓄卡流水，工商银行储蓄卡用 CSV，中信银行信用卡用 XLS，招行的两种卡也可以用 CSV。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
           <Button type="submit" disabled={!file || busy}>{upload.isPending ? '导入中…' : '开始导入'}</Button>
         </form>
         {upload.error && <p role="alert" className={styles.error}>{message(upload.error)}</p>}
@@ -87,6 +89,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
             {item.overlap && item.overlap.rows > 0 && <p className={styles.note}>有 {item.overlap.rows} 笔所在的日子，另一种格式的账单已经记过，没有再记。</p>}
             {item.overlap && item.overlap.unmatched > 0 && <p className={styles.error}>其中 {item.overlap.unmatched} 笔在账本里找不到同样的，请核对。</p>}
             {item.overlap && item.overlap.unclear > 0 && <p className={styles.note}>有 {item.overlap.unclear} 笔可能和账本里的是同一笔，请在「待处理」中选择。</p>}
+            {item.overlap && item.overlap.rows > 0 && batch.status === 'completed' && <Button secondary onClick={() => setReplacing({ batch, hash: item.hash })}>改用这份账单</Button>}
           </div>)}
           {batch.error && <p role="alert" className={styles.error}>{batchError(batch.error)}</p>}
           {batch.status === 'pending' && <small className={styles.muted}>重新上传同一个文件可继续处理。</small>}
@@ -119,6 +122,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
       </Card>
     </div>
     <Inbox />
+    {replacing && <ReplaceFormat {...replacing} close={() => setReplacing(undefined)} />}
   </main>
 }
 

@@ -178,8 +178,8 @@ Names are recognised by rules, which can miss some. If nothing may leave your de
 |---|---|
 | WeChat Pay | CSV, XLSX or ZIP with a password |
 | Alipay | CSV or ZIP with a password |
-| China Merchants Bank credit card | Monthly statement or 「每日信用管家」 (daily mail), as EML or from your mailbox |
-| China Merchants Bank debit card | PDF or ZIP with a password |
+| China Merchants Bank credit card | Monthly statement or 「每日信用管家」 (daily mail), as EML or from your mailbox. Or CSV, *not yet checked with a real statement* |
+| China Merchants Bank debit card | PDF or ZIP with a password. Or CSV, *not yet checked with a real statement* |
 | China Guangfa Bank debit card | PDF, with or without a password |
 | ICBC debit card | CSV, *not yet checked with a real statement* |
 | China CITIC Bank credit card | XLS, *not yet checked with a real statement* |
