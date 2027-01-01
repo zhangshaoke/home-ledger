@@ -196,7 +196,7 @@ describe.each<FigureSource>(['sums', 'journal'])('what the page does beside its 
     await pay('bought', '2026-03-05', 'expense', 101_200)
     await pay('returned', '2026-03-06', 'transfer', 200, { parentId: 'bought', legs: [['bank', 200]] })
     await pay('sold', '2026-03-20', 'income', 49_500)
-    await holding([['opening', '2026-02-01', 100, 10_000], ['buy', '2026-03-09', 1000, 100_000, 1000, 'bought'], ['sell', '2026-03-18', 500, 50_000, 500, 'sold']], [['2026-01-01', 1], ['2026-03-31', 1.1]])
+    await holding([['opening', '2026-02-01', 100, 10_000], ['buy', '2026-03-09', 1000, 100_000, 1000, 'bought'], ['sell', '2026-03-18', 500, 50_000, 500, 'sold']], [['2026-01-01', 1], ['2026-03-01', 1.05], ['2026-03-31', 1.1]])
     const view = await march()
     // 600 shares at 1.10 are 660. Without the 100 before and the 515 paid in, 45 were earned.
     expect(view).toMatchObject({ income: { value: amount(0) }, expense: { value: amount(0), count: 0 }, investmentReturn: { value: amount(4500), marketValue: amount(66_000) } })
@@ -295,9 +295,20 @@ describe.each<FigureSource>(['sums', 'journal'])('what the page does beside its 
       const { bridge } = (await march()).netWorth
       expect(bridge).toMatchObject(named ? { named: [{ key, value: amount(cents) }], unexplained: { cents: 0 } } : { named: [], unexplained: { cents } })
     })
-    it('not_yet', async () => {
+    it.each<[string, () => Promise<unknown>]>([
+      ['on its way', () => transfer('planned', '2026-04-20', 600)],
+      ['to an account kept by hand', async () => {
+        await db.account.create({ data: { id: 'cash', name: 'Cash', kind: 'bank', mode: 'manual' } })
+        await known('cash', '2026-02-28', 0)
+        await transfer('planned', '2026-04-20', 600, 'cash')
+      }],
+      ['of a loan', async () => {
+        await pay('planned', '2026-04-20', 'expense', 600)
+        await choose('planned', 'transfer-3')
+      }],
+    ])('not_yet, %s', async (_, prepare) => {
       await known('bank', '2026-02-28', 5000)
-      await transfer('planned', '2026-04-20', 600)
+      await prepare()
       const { bridge } = (await service().overview('month', '2026-04')).netWorth
       expect(bridge).toMatchObject(named ? { named: [{ key: 'not_yet', value: amount(-600) }], unexplained: { cents: 0 } } : { named: [], unexplained: { cents: -600 } })
     })

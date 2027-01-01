@@ -77,6 +77,15 @@ describe('the check of the books', () => {
     await new BooksCheck(db, join(directory, 'not-there')).job().run()
   })
 
+  it('goes on comparing when the page shows the old sums', async () => {
+    const folder = await mkdtemp(join(directory, 'old-'))
+    const check = new BooksCheck(db, folder)
+    await check.choose({ source: 'sums' })
+    await repay('fixture-bad', 98764n)
+    await run(check)
+    expect(await check.read()).toMatchObject({ source: 'sums', last: { failed: false, differences: [{ name: '未平的分录', count: 1 }, { name: '净资产变化', count: 1 }] } })
+  })
+
   it('compares again what changed while it ran, and only once for many imports', async () => {
     const original = db.$transaction.bind(db) as (...input: unknown[]) => Promise<unknown>
     let release = () => {}
