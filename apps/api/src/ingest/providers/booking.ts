@@ -37,7 +37,7 @@ export function accountOf(source: string, row: Pick<BillRow, 'method' | 'card'>)
   const { bank, product } = bankOf(source)!
   const foreign = row.card?.currency === 'CNY' ? '' : row.card!.currency
   return {
-    id: `bank:${bank}:${row.method || product}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
-    name: `${bank} ${row.method || (product === 'credit' ? '信用卡' : '储蓄卡')}${foreign && ` ${foreign}`}`,
+    id: `bank:${bank}:${row.method}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
+    name: `${bank} ${row.method}${foreign && ` ${foreign}`}`,
   }
 }

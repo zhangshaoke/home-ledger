@@ -58,7 +58,7 @@ export interface Coverage {
 export interface ImportBatch {
   id: string
   filename: string
-  status: 'pending' | 'waiting_password' | 'waiting_login' | 'completed' | 'rejected'
+  status: 'pending' | 'waiting_password' | 'waiting_login' | 'waiting_card' | 'completed' | 'rejected'
   createdAt: string
   completedAt: string | null
   error: string | null

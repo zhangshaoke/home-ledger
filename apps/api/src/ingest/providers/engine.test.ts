@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads'
 import { IntakeError, type Statement } from '../parser'
 import { debitPdf, holder, pdf } from '../parsers/cmb-debit.test-helper'
 import type { Parsed, Provider, Role, Row, Table } from './contract'
-import { find, read } from './engine'
+import { find, needsCard, read } from './engine'
 import { mailDoc, readMail } from './mail'
 import { tableProvider } from './table'
 import { clock, currency, day, inOut, lastFour, maskNumbers, moment, money } from './values'
@@ -52,6 +52,14 @@ describe('checks', () => {
     for (const more of [{ date: '2026-02-30' }, { date: '2026-1-2' }, { postedAt: '' }, { time: '24:00:00' }, { cents: 0 }, { cents: 1.5 }, { cents: NaN }, { balance: 0.5 },
       { account: '12345' }, { peer: '1' }, { currency: 'USD' }, { currency: 'HKD' }]) expect([more, result({ rows: broken(1, more) })]).toEqual([more, expect.stringMatching(/^第 2 行：/)])
     expect(result({ rows: [entry(1, '2026-01-01', -1, { currency: 'USD' })] }, { product: 'credit' })).toMatchObject({ parsed: 1 })
+  })
+  test('the card that the owner named is for the rows without a number only, and part of their identity', () => {
+    const silent = (card?: string) => read(fake({ rows: [entry(1, '2026-01-01', 1, { account: '' }), entry(2, '2026-01-02', 2)] }), table(2), card)
+    expect(needsCard(silent())).toBe(true)
+    expect(needsCard(silent('5678'))).toBe(false)
+    expect(silent('5678').rows.map(row => row.method)).toEqual(['5678', '1234'])
+    expect(silent('5678').rows[0].providerId).toBe((result({ rows: [entry(1, '2026-01-01', 1, { account: '5678' })] }) as Statement).rows[0].providerId)
+    expect(() => silent('56789')).toThrow('卡号无法读取')
   })
   test('days are inside the printed period', () => {
     const period = { from: '2026-01-01', to: '2026-01-02' }

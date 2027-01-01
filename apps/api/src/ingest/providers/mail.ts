@@ -37,7 +37,7 @@ export function mailDoc(subject: string, html: string): Mail {
 }
 
 /** The statement in a mail that a folder in providers knows. Any other mail is left to the importer of 招商银行. */
-export function readMail(bytes: Buffer, budget: { remaining: number; entries: number }, list = providers): Statement | undefined {
+export function readMail(bytes: Buffer, budget: { remaining: number; entries: number }, list = providers, card?: string): Statement | undefined {
   if (!list.some(provider => provider.kind === 'mail')) return
   let mail: ReturnType<typeof readCmbMail>
   try {
@@ -47,5 +47,5 @@ export function readMail(bytes: Buffer, budget: { remaining: number; entries: nu
   }
   const doc = mailDoc(mail.subject, mail.html)
   const provider = find(doc, list)
-  return provider && read(provider, doc)
+  return provider && read(provider, doc, card)
 }

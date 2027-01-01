@@ -177,6 +177,8 @@ export const batches: ImportBatch[] = [
   { id: 'batch-locked', filename: '微信支付账单_2026-11.zip', status: 'waiting_password', createdAt: '2026-12-21T00:00:00Z', completedAt: null, coverage: [], error: null, day: null },
   { id: 'batch-ok', filename: '支付宝账单_2026-11.csv', status: 'completed', createdAt: '2026-12-21T00:00:00Z', completedAt: '2026-12-21T00:00:00Z',
     coverage: [{ hash: 'synthetic', source: 'alipay', parsed: 52, rejected: 1, skipped: 3, headerTotal: 58, coverageNote: '差两条' }], error: null, day: null },
+  { id: 'batch-card', filename: '交易流水.csv', status: 'waiting_card', createdAt: '2026-12-22T00:00:00Z', completedAt: null, error: null, day: null,
+    coverage: [{ hash: 'card', source: 'boc_debit', parsed: 18, rejected: 0, skipped: 0, headerTotal: null, coverageNote: null, name: '中国银行储蓄卡', unconfirmed: true, unproven: false }] },
   ...(['我', '小林', null] as const).map((person, i): ImportBatch => ({ id: 'batch-login-' + i, filename: `支付宝账单_2026-1${i}.csv`, status: person ? 'completed' : 'waiting_login', createdAt: '2026-12-22T00:00:00Z', completedAt: person && '2026-12-22T00:00:00Z',
     coverage: [{ hash: 'login-' + i, source: 'alipay', parsed: 20 + i, rejected: 0, skipped: 0, headerTotal: 20 + i, coverageNote: null, person }], error: null, day: null })),
 ]
@@ -196,6 +198,7 @@ const inboxExamples: { type: InboxItem['type']; title: string; input?: InboxItem
   { type: 'mail_manual', title: '邮件仅提供下载链接', input: 'none', label: '已手动导入' },
   { type: 'trade_link', title: '基金申购需关联流水', input: 'transaction', label: '关联流水' },
   { type: 'login', title: '这份支付宝账单是谁的？', input: 'none', label: '我' },
+  { type: 'card', title: '这是哪张卡的账单？', input: 'text', label: '确定' },
   { type: 'top_up', title: '话费该充值了', input: 'none', label: '知道了' },
 ]
 export const inbox: InboxItem[] = inboxExamples.map((item, i) => ({

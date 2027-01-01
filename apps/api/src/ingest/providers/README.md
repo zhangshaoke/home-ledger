@@ -78,7 +78,7 @@ Every piece of text has to find its place, or the file is refused. So list in `o
 - `cents`: **above zero when the account has more or owes less.** Most card bills print it the other way round.
 - `currency` is that of the account. What the shop charged abroad goes into `original`, with the same sign. Today an account has to be in `CNY`, or on a credit card in `USD`. Anything else is refused.
 - `date` is the day of the payment. `postedAt` is the day on which a card bill counts it. Fill it whenever it is printed.
-- `account`: the last four digits of this card, `''` if the file prints none.
+- `account`: the last four digits of this card, `''` if the file prints none. Never take them from somewhere else, such as the name of the file. The upload then waits with the question 「这是哪张卡的账单？」, books nothing, and is read again with the answer, so that `account` is in the identity as in every other format.
 - `balance`: after this row, a debt below zero. In all rows or in none.
 - `text.party` is the shop, not the payment company. Leave numbers and the name of the owner as printed: with `holder` set, the name becomes 本人, and long numbers keep four digits.
 
@@ -120,6 +120,8 @@ Two formats often share too little. Then their rows have different identities, a
 - Check refunds before payments, and repayments before wallets.
 
 ## The sample
+
+A file without a card number needs nothing special: the common test answers the question.
 
 `cells(from, to)` builds the file for the payments of these days. Balances continue and totals fit, as if somebody had downloaded two periods. Include two equal payments on one day, money back, every sign, a foreign payment, and each role that the format can have. Use the order, the empty lines, the dashes and the padding of the real format. `amounts` are the columns that the proofs protect. `write` draws the cells for a PDF or a mail: [`pdf()`](../parsers/cmb-debit.test-helper.ts) makes one from text and places. There, the rows have to follow the column names directly. `rejects` are broken files that only your format can have.
 

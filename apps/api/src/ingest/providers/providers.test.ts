@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { connect } from '../../database'
 import { nodes } from '../../modules/categories/taxonomy'
-import { unpack as unpackHere } from '../archive'
+import { type Cards, unpack as unpackHere } from '../archive'
+import { CardInbox } from '../card-question'
 import { csv, row, wechatHeader } from '../fixtures.test-helper'
 import { Imports } from '../imports'
 import { createIntake } from '../intake'
@@ -27,7 +28,9 @@ const taken = new Set(['cmb_credit', 'cmb_debit', 'cgb_debit'])
 
 const built = providers.some(provider => provider.kind === 'pages') ? builtUnpack() : undefined
 afterAll(() => built?.close())
-const unpack = (name: string, bytes: Buffer) => /\.pdf$/i.test(name) ? built!.unpack(name, bytes) : unpackHere(name, bytes)
+const unpack = (name: string, bytes: Buffer, cards?: Cards) => /\.pdf$/i.test(name) ? built!.unpack(name, bytes, undefined, cards) : unpackHere(name, bytes, undefined, [], cards)
+/** What the owner answers for a file that prints no card number. */
+const card = '5500'
 const parse = async (name: string, bytes: Buffer): Promise<Statement> => (await unpack(name, bytes))[0].statement
 /** What counts of a file, wherever its rows stand. */
 const content = ({ rows, ...statement }: Statement) => ({ ...statement, rows: rows.map(row => ({ ...row, origin: undefined })) })
@@ -168,8 +171,16 @@ describe.each(folders)('%s', id => {
       await copyFile(template, join(data, 'ledger.db'))
       const db = await connect('file:' + join(data, 'ledger.db'))
       open.push(db)
-      const imports = new Imports(db, data, async (name, bytes) => ({ files: await unpack(name, bytes) }), createIntake(db, data).pipeline)
-      for (const cells of files) expect(await imports.upload(sample.file, await sample.write(cells))).toMatchObject({ status: 'completed', error: null })
+      const imports = new Imports(db, data, async (name, bytes, _password, cards) => ({ files: await unpack(name, bytes, cards) }), createIntake(db, data).pipeline)
+      const questions = new CardInbox(db, imports)
+      for (const cells of files) {
+        const batch = await imports.upload(sample.file, await sample.write(cells))
+        if (batch.status === 'waiting_card') for (const input of [{ action: 'digits', value: card }, { action: `new:${card}` }]) {
+          const [question] = await questions.list()
+          if (question) await questions.act(question.id, input)
+        }
+        expect(await db.importBatch.findUnique({ where: { id: batch.id } })).toMatchObject({ status: 'completed', error: null })
+      }
       const transactions = await db.transaction.findMany({ orderBy: { id: 'asc' }, include: { postings: { orderBy: { accountId: 'asc' } } } })
       return { db, rows: transactions.map(({ postings, ...item }) => ({
         ...item, mergedIntoId: null, postings: postings.map(({ accountId, amountCents }) => [accountId, String(amountCents)]), amountCents: String(item.amountCents), originalAmountCents: String(item.originalAmountCents) })) }
@@ -182,7 +193,7 @@ describe.each(folders)('%s', id => {
       const accounts = await db.account.findMany({ where: { kind: { not: 'clearing' }, id: { startsWith: `bank:${provider.bank}:` } }, include: { postings: true } })
       expect(new Set(accounts.map(account => account.kind))).toEqual(new Set([provider.product === 'credit' ? 'liability' : 'bank']))
       const records = await db.sourceRecord.findMany()
-      expect(new Set(records.map(record => record.sourceAccount))).toEqual(new Set(statement.rows.map(row => `${sourceOf(provider)}:${row.method}`)))
+      expect(new Set(records.map(record => record.sourceAccount))).toEqual(new Set(statement.rows.map(row => `${sourceOf(provider)}:${row.method || card}`)))
       const moved = accounts.flatMap(account => account.postings).reduce((sum, leg) => sum + Number(leg.amountCents), 0)
       expect(moved).toBe(statement.rows.reduce((sum, row) => sum + (row.direction === '收入' ? row.cents : -row.cents), 0))
       for (const item of rows.filter(row => row.kind === 'transfer')) expect(item.postings.reduce((sum, [, cents]) => sum + Number(cents), 0)).toBe(0)
