@@ -129,6 +129,15 @@ pnpm --filter @ledger/api check-statement ~/Downloads/statement.csv
 
 If the counts are right, set `confirmed: '2027-02'` and write in the README of the folder which kind of account it was. Nobody sends the file to anybody.
 
+## A change in the engine or in a `stored.ts`
+
+The owner of books can see on their own machine that a new version reads every file as the old one did. It reads the stored originals with both and prints counts only. `DATA_DIR` has `ledger.db` and `originals`, so a copy from a backup is enough. Files with a password are counted as not checked.
+
+```sh
+pnpm build                                        # in both checkouts
+pnpm --filter @ledger/api compare-originals DATA_DIR OLD_CHECKOUT
+```
+
 ## Before you hand it over
 
 `pnpm typecheck`, `pnpm lint`, the tests above, and `node scripts/check-public.mjs .` in a clean copy. The lists in the import page, `README.md` and `docs/statements.md` are changed once for a release, not in your folder.
