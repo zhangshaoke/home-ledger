@@ -6,7 +6,7 @@ import { once } from 'node:events'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 export const windows = process.platform === 'win32'
@@ -51,7 +51,14 @@ export async function until(what, check, ms = 60_000, alive = () => {}) {
 }
 /** An app for Intel is translated at its first start on Apple silicon: its own program, and then the Node that it brings. */
 export const firstStartMs = 240_000
-export const running = pid => { try { process.kill(pid, 0); return true } catch { return false } }
+/** Whether a process of the app still runs. Windows soon gives the number of one that ended to another program. */
+export function running(pid) {
+  try { process.kill(pid, 0) } catch { return false }
+  const [command, ...args] = windows ? ['powershell', '-NoProfile', '-Command', `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).Path; exit 0`] : ['ps', '-o', 'comm=', '-p', pid]
+  let path = ''
+  try { path = execFileSync(command, args, { encoding: 'utf8' }) } catch { /* It ended meanwhile. */ }
+  return [...apps].some(folder => path.toLowerCase().includes(folder.toLowerCase()))
+}
 async function freePort() {
   const server = createServer().listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -66,6 +73,8 @@ if (!installer) environment.LEDGER_DESKTOP_DATA = home
 if (quiet) environment.LEDGER_DESKTOP_QUIET = '1'
 
 const seen = new Set()
+/** The folders of the programs that were started. */
+const apps = new Set()
 export class App {
   /** The program that start() starts. */
   static program
@@ -74,6 +83,7 @@ export class App {
     const port = await freePort()
     it.process = spawn(App.program, [`--inspect=127.0.0.1:${port}`, ...args], { env: environment, stdio: 'ignore' })
     seen.add(it.process.pid)
+    apps.add(windows ? dirname(App.program) : resolve(App.program, '../../..'))
     const [target] = await until('inspector', () => fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json()), firstStartMs, () => it.alive())
     it.socket = new WebSocket(target.webSocketDebuggerUrl)
     it.waiting = new Map()
