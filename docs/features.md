@@ -48,7 +48,7 @@ In 「待处理」 (To do) the ledger asks you what it cannot decide by itself. 
 Common ones are:
 
 - A statement waits for a password, or it is not known whose it is or which card it is of
-- Two transactions may be the same one
+- Two transactions may be the same one. If you answered 「是另一笔」 (Another payment) for an order of 京东 or 美团 and a later file says that it is the same payment, your answer still counts, and the ledger asks once more and names the file
 - It is not known which account paid
 - The category of a merchant cannot be judged at all
 - A balance does not fit the transactions

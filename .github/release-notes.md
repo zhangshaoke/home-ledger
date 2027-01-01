@@ -4,7 +4,7 @@
 
 If you update from 1.0.0, you also get everything that [1.2.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.2.0) brought.
 
-**JD and Meituan.** You can upload the bills of 京东 and 美团 as CSV. They say what you bought. If the payment is in the books already, from WeChat, Alipay or a card, it gets the goods and the order, and nothing is counted twice. It does not matter which file comes first. What nobody else has is booked by itself, and 京东白条 and 美团月付 are shown as debts. If it cannot be told whether two rows are the same payment, 「待处理」 (To do) asks, and until then the row does not count.
+**JD and Meituan.** You can upload the bills of 京东 and 美团 as CSV. They say what you bought. If the payment is in the books already, from WeChat, Alipay or a card, it gets the goods and the order, and nothing is counted twice. It does not matter which file comes first. What nobody else has is booked by itself, and 京东白条 and 美团月付 are shown as debts. If it cannot be told whether two rows are the same payment, 「待处理」 (To do) asks, and until then the row does not count. Your answer holds: if a later file says otherwise, you are asked once more, and nothing changes before you answer.
 
 **Accounts in other currencies.** Each currency of a card is now an account of its own, shown in its own currency. Nothing is converted, so these accounts are left out of the sums in yuan, and the page says that. If you want one in your net worth, enter its value in yuan. This works for CIB (yuan, Hong Kong dollars, US dollars), the PDF and the credit card bill of Bank of China, and these new ones:
 
@@ -49,7 +49,7 @@ Make a backup before you update. The data stays where it is. [What is in a backu
 
 从 1.0.0 直接更新时，[1.2.0](https://github.com/zhangshaoke/home-ledger/releases/tag/v1.2.0) 的内容也都包含在内。
 
-**京东和美团。** 现在可以上传京东和美团的账单 CSV，里面写着买了什么。这笔钱如果已经从微信、支付宝或银行卡记过，就只补上商品和订单，不会多记一笔，先导入哪个都一样。别处都没有的才单独记账，京东白条和美团月付显示为欠款。看不准是不是同一笔时，「待处理」里会问你，回答之前不计入。
+**京东和美团。** 现在可以上传京东和美团的账单 CSV，里面写着买了什么。这笔钱如果已经从微信、支付宝或银行卡记过，就只补上商品和订单，不会多记一笔，先导入哪个都一样。别处都没有的才单独记账，京东白条和美团月付显示为欠款。看不准是不是同一笔时，「待处理」里会问你，回答之前不计入。你的回答一直算数：后来的账单看来不一样时会再问你一次，回答之前什么都不变。
 
 **外币账户。** 一张卡的每种币种现在单独一个账户，按自己的币种显示。不做折算，所以不计入人民币合计，页面上会注明。想算进净资产，可以填一个人民币金额。兴业银行（人民币、港币、美元）、中国银行的 PDF 和信用卡账单都可以，还有这些新的：
 
