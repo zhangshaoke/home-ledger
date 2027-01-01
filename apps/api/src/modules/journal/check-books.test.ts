@@ -79,7 +79,7 @@ it('refuses what it cannot read without telling what is in it', async () => {
   expect(broken.code).toBe(2)
   for (const secret of secrets) expect([secret, broken.out.includes(secret)]).toEqual([secret, false])
   const db = new Database(file)
-  db.exec("DELETE FROM _prisma_migrations WHERE migration_name = '20261224120000_open_source'")
+  db.exec("DELETE FROM _prisma_migrations WHERE migration_name = '20270101000000_loans'")
   db.pragma('journal_mode = DELETE')
   db.close()
   expect(await run(file)).toEqual({ code: 2, out: 'Unexpected ledger schema version\n' })

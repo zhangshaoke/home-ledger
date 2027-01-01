@@ -243,7 +243,7 @@ it('listens on LEDGER_HOST only', async () => {
 async function previous(fill = '') {
   const directory = join(data, 'migrations')
   await cp(resolve('prisma/migrations'), directory, { recursive: true })
-  await rm(join(directory, '20261224120000_open_source'), { recursive: true })
+  for (const name of ['20261224120000_open_source', '20270101000000_loans']) await rm(join(directory, name), { recursive: true })
   migrate(join(data, 'ledger.db'), directory)
   const db = new Database(join(data, 'ledger.db'))
   try { db.exec(fill) } finally { db.close() }
@@ -276,7 +276,7 @@ it.each([
 it('starts a new database neutral, and fills in the same electricity prices as before with the province', async () => {
   await previous()
   const official = tariffs()
-  expect(migrate(join(data, 'ledger.db'))).toEqual(['20261224120000_open_source'])
+  expect(migrate(join(data, 'ledger.db'))).toEqual(['20261224120000_open_source', '20270101000000_loans'])
   expect(tariffs()).toEqual([])
   await start()
   const cookie = cookieOf(await setup({ password }))

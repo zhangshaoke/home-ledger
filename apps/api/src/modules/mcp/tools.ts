@@ -1,4 +1,4 @@
-import type { AdviceFigure, BridgePart, HoldingView } from '@ledger/shared'
+import type { AdviceFigure, BridgePart, HoldingView, LoanNote } from '@ledger/shared'
 import { accountLabel } from '../../ingest/people'
 import * as z from 'zod/v4'
 import { completeMonths, monthFact } from '../advice/facts'
@@ -26,9 +26,11 @@ export const instructions = `Read-only access to one person's private household 
 
 const maxTrades = 100
 const bridgeNames: Record<BridgePart, string> = {
-  timing: 'payments_with_two_dates', unknown_account: 'payments_of_unknown_accounts', by_hand: 'rows_of_accounts_kept_by_hand', not_yet: 'transfers_of_later_days', open: 'entries_that_do_not_balance',
+  timing: 'payments_with_two_dates', unknown_account: 'payments_of_unknown_accounts', by_hand: 'rows_of_accounts_kept_by_hand', not_yet: 'transfers_of_later_days', loan_repaid: 'loan_principal_repaid', loan_start: 'loan_counted_from_here',
+  loan_open: 'loan_waiting_for_a_payment_in_the_books', open: 'entries_that_do_not_balance',
 }
 const largestPayments = 5
+const loanFields = ({ cents, date, estimated, waiting }: LoanNote) => ({ left_to_repay: yuan(cents), principal_typed_on: date, estimated_since: estimated, waiting_for_a_statement: waiting })
 const figureText = ({ value, unit, text }: AdviceFigure) => text ?? (unit === 'cents' ? yuan(value) : unit === 'rate' ? percent(value) : unit === 'months' ? value.toFixed(1) : String(value))
 
 /** The largest payments of a month after their refunds, whether or not they have a category. */
@@ -70,6 +72,7 @@ export function ledgerTools(services: LedgerServices): LedgerTool[] {
         ...head(view, 'income and spending are positive totals, refunds already reduce spending, balance = income - spending. liabilities are negative. In net_worth_bridge every change is signed, and opening plus all changes equals closing.'),
         income: gaps.amount('income', income.value), income_change: percent(income.changeRate, true),
         spending: gaps.amount('spending', expense.value), spending_change: percent(expense.changeRate, true),
+        ...(expense.repaid && { loan_principal_in_spending: { amount: yuanOrNull(expense.repaid.cents), estimated: expense.repaid.estimated } }),
         balance: gaps.amount('balance', surplus.value), balance_year_to_date: gaps.amount('balance_year_to_date', surplus.yearToDate),
         savings_rate: percent(savings.rate), savings_rate_target: percent(savings.target),
         investment_return: gaps.amount('investment_return', investmentReturn.value),
@@ -77,6 +80,7 @@ export function ledgerTools(services: LedgerServices): LedgerTool[] {
           total: gaps.amount('net_worth.total', netWorth.total), change: gaps.amount('net_worth.change', netWorth.change),
           assets: gaps.amount('net_worth.assets', netWorth.assets), liabilities: gaps.amount('net_worth.liabilities', netWorth.liabilities),
           investments: gaps.amount('net_worth.investments', netWorth.investments),
+          ...(netWorth.loan && { loans: { ...loanFields(netWorth.loan), value_of_the_home_included: netWorth.loan.home } }),
         },
         net_worth_bridge: {
           opening: gaps.amount('net_worth_bridge.opening', bridge.opening),
@@ -93,7 +97,7 @@ export function ledgerTools(services: LedgerServices): LedgerTool[] {
     })
 
   tool('list_accounts', 'Accounts and net worth',
-    'Every account with its balance at the end of a month (today for the current month), by group: 银行账户, 支付平台, 信用账户, 投资账户. Net worth is the sum of the groups, plus money on its way between accounts, plus imported rows of accounts without a balance.',
+    'Every account with its balance at the end of a month (today for the current month), by group: 银行账户, 支付平台, 信用账户, 贷款, 投资账户. The debt of a loan is what the owner typed from the bank on principal_typed_on, and since then an estimate. Net worth is the sum of the groups, plus money on its way between accounts, plus imported rows of accounts without a balance.',
     { month },
     async ({ month = currentMonth() }, gaps) => {
       const { groups, netWorth, assets, liabilities } = await metrics.accounts(month)
@@ -111,6 +115,7 @@ export function ledgerTools(services: LedgerServices): LedgerTool[] {
             id: account.id, name: plain(account.name), ...(account.person !== undefined && { person: plain(account.person) }), last4: account.last4, currency: account.currency,
             balance: gaps.amount(plain(accountLabel(account)), account.balance), has_entered_balance: group === 'invest' ? null : account.balanceSince !== null,
             last_change: account.updatedAt?.slice(0, 10) ?? null, repayment_day_of_month: account.repaymentDay,
+            ...(account.loan && { loan: loanFields(account.loan) }),
           })),
         })),
       }

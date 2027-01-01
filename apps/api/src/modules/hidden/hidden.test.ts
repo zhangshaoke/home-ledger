@@ -139,7 +139,7 @@ async function pages(more: string[] = []) {
   const { groups } = await api<AccountsOverview>('/accounts?month=2026-03')
   const { funds, stocks } = await api<Investments>('/investments?month=2026-03')
   const visible = (await all()).entries
-  const paths = ['/health', '/imports', '/imports/daily', '/categories', '/transactions?pageSize=100', '/transactions?category=none', '/transactions?category=guessed', '/inbox', '/recurring', '/utilities', '/advice',
+  const paths = ['/health', '/imports', '/imports/daily', '/categories', '/transactions?pageSize=100', '/transactions?category=none', '/transactions?category=guessed', '/inbox', '/recurring', '/utilities', '/advice', '/loans/new',
     '/settings', '/settings/family', '/settings/mailbox', '/settings/mcp', '/settings/mcp/changes', '/settings/ai-progress', '/settings/books', '/overview?period=month&month=' + shanghaiToday().slice(0, 7), '/transactions?q=' + encodeURIComponent('合成'), ...more,
     ...visible.filter(row => !['fee', 'income'].includes(row.kind)).map(row => `/transactions/${row.id}/merge-candidates`), ...[...funds, ...stocks].map(item => `/holdings/${encodeURIComponent(item.id)}/trades`),
     ...months.flatMap(month => [
@@ -231,7 +231,7 @@ it('walks every GET route of the application', async () => {
   }
   expect(routes.length).toBeGreaterThan(18)
   const missing = routes.filter(route => !visited.some(path => new RegExp('^' + route.replace(/:\w+/g, '[^/]+') + '$').test(path)))
-  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/session', '/api/settings/password', '/api/setup'])
+  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/loans/:id/removal', '/api/session', '/api/settings/password', '/api/setup'])
 })
 
 it('hides each kind of row everywhere and changes no figure', async () => {
@@ -533,6 +533,7 @@ it.each(['20261223160000_family_login', '20261223150000_delete_transactions', '2
   const db = new Database(file)
   db.exec(dropTwoLogins)
   db.exec("ALTER TABLE transactions DROP COLUMN card; ALTER TABLE transactions DROP COLUMN method; ALTER TABLE import_batches DROP COLUMN day; ALTER TABLE source_records DROP COLUMN confirmedById; DROP TABLE ai_changes; DROP TABLE utility_tariffs; DROP TABLE utility_readings; DROP TABLE utility_known; DROP TABLE petrol_prices; DROP TABLE hidden_transactions; DROP TABLE hidden_merchants; CREATE TABLE \"deletion_marks\" (\n    \"mark\" TEXT NOT NULL PRIMARY KEY\n); INSERT INTO deletion_marks VALUES ('x')")
+  db.exec('DROP TABLE loans; DROP TABLE loan_rates; DROP TABLE loan_rules; DROP TABLE loan_choices; DROP TABLE loan_payments')
   if (version < '20261223160000') db.exec('ALTER TABLE sessions DROP COLUMN role')
   if (version < '20261223150000') db.exec('DROP TABLE deletion_marks; ALTER TABLE dashboard_settings DROP COLUMN chatEnabled')
   db.prepare('DELETE FROM _prisma_migrations WHERE migration_name > ?').run(version)
@@ -545,7 +546,7 @@ it.each(['20261223160000_family_login', '20261223150000_delete_transactions', '2
   expect(shape(db)).toEqual(shape(old))
   old.close()
   db.close()
-  expect(migrate(file).at(-1)).toBe('20261224120000_open_source')
+  expect(migrate(file).at(-1)).toBe('20270101000000_loans')
   const now = new Database(file, { readonly: true })
   expect(shape(now).join()).not.toContain('deletion_marks')
   now.close()

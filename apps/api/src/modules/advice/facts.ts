@@ -14,11 +14,11 @@ import { limits } from './limits'
 
 export const partNames: Record<AdvicePartKey, string> = {
   ready: '活钱', broker: '证券账户现金', deposit: '定期', money: '货币基金', bond: '债券型基金', broad_index: '指数型基金', mixed: '混合型基金', qdii: '海外基金',
-  stock: '股票', transit: '在途', unfilled: '没填余额账户的流水', debt: '负债',
+  stock: '股票', transit: '在途', unfilled: '没填余额账户的流水', debt: '负债', loan: '贷款',
 }
 const partKeys = Object.keys(partNames) as AdvicePartKey[]
 
-export interface AccountFact { id: string; name: string; part: 'ready' | 'broker' | 'deposit' | 'debt'; group: AccountGroupKey; cents: number | null; filled: boolean }
+export interface AccountFact { id: string; name: string; part: 'ready' | 'broker' | 'deposit' | 'debt' | 'loan'; group: AccountGroupKey; cents: number | null; filled: boolean }
 export interface Line { id: string; parentId: string | null; date: string; cents: number; category: string; name: string; hidden?: boolean }
 export interface MonthFact { month: string; income: number; lines: Line[] }
 /** behind: the statement of last month is not complete yet. */
@@ -64,19 +64,20 @@ export async function distributionAt(ledger: LedgerMetrics, investments: Holding
   const accounts = worth.balances.map(({ account, cents, filled }): AccountFact => {
     const group = groupOf(account)
     const deposit = group === 'bank' && (account.id.startsWith(depositPrefix) || depositText.test(account.name))
-    const part = group === 'credit' && (cents === null || cents <= 0) ? 'debt' : /证券/.test(account.name + (account.institution ?? '')) ? 'broker' : deposit ? 'deposit' : 'ready'
+    const part = group === 'loan' ? 'loan' : group === 'credit' && (cents === null || cents <= 0) ? 'debt' : /证券/.test(account.name + (account.institution ?? '')) ? 'broker' : deposit ? 'deposit' : 'ready'
     add(filled ? part : 'unfilled', cents)
     return { id: account.id, name: accountLabel(account), part, group, cents, filled }
   })
   for (const { type, marketValue } of holdings) add(type, marketValue.cents)
   add('transit', worth.onTheWay)
   const kept = partKeys.filter(key => sums.get(key))
-  const assets = kept.filter(key => key !== 'debt')
+  const isDebt = (key: AdvicePartKey) => key === 'debt' || key === 'loan'
+  const assets = kept.filter(key => !isDebt(key))
   const shares = sharesOf(assets.map(key => sums.get(key)!))
   const assetsCents = assets.reduce((sum, key) => sum + sums.get(key)!, 0)
   const distribution: AdviceDistribution = { month, totalCents: worth.total.cents, assetsCents, parts: kept.map(key => ({
     key, name: partNames[key], cents: sums.get(key)!,
-    share: key === 'debt' ? assetsCents > 0 ? Math.round(sums.get(key)! / assetsCents * 1000) / 1000 : null : shares[assets.indexOf(key)],
+    share: isDebt(key) ? assetsCents > 0 ? Math.round(sums.get(key)! / assetsCents * 1000) / 1000 : null : shares[assets.indexOf(key)],
   })) }
   return { distribution, accounts, holdings }
 }

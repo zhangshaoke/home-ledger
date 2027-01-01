@@ -623,14 +623,14 @@ it('tries a change in 1,400 wallet and 600 card rows quickly', async () => {
   expect(time).toBeLessThan(5000)
 })
 
-it.each([['20261223190000_card_payments', ['20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source']], ['20261223200000_utilities', ['20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source']]])('takes over the ledger of version %s with the same figures', async (version, missing) => {
+it.each([['20261223190000_card_payments', ['20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans']], ['20261223200000_utilities', ['20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans']]])('takes over the ledger of version %s with the same figures', async (version, missing) => {
   await household()
   const [before, shown] = [books(), await figures()]
   await stop()
   const file = join(data, 'ledger.db')
   const db = new Database(file)
   db.exec(dropTwoLogins)
-  db.exec('DROP TABLE ai_changes')
+  db.exec('DROP TABLE ai_changes; DROP TABLE loans; DROP TABLE loan_rates; DROP TABLE loan_rules; DROP TABLE loan_choices; DROP TABLE loan_payments')
   if (missing.includes('20261223200000_utilities')) db.exec('DROP TABLE utility_tariffs; DROP TABLE utility_readings; DROP TABLE utility_known; DROP TABLE petrol_prices')
   db.prepare('DELETE FROM _prisma_migrations WHERE migration_name > ?').run(version)
   db.pragma('wal_checkpoint(TRUNCATE)')

@@ -519,3 +519,55 @@ model AiChange {
   @@index([createdAt])
   @@map("ai_changes")
 }
+
+/// A debt whose remaining principal the owner types from the bank. The typed figures are the balances of its account.
+model Loan {
+  accountId String @id
+  /// Day of the month on which the instalment is due.
+  dueDay Int?
+  /// The account was there before the loan. Group and repayment day are what it gets back.
+  converted Boolean
+  previousGroup String?
+  previousRepaymentDay Int?
+
+  @@map("loans")
+}
+
+/// From a day on. Empty from: since the beginning.
+model LoanRate {
+  loanId String
+  from String
+  /// Thousandths of a percent a year: 3.6 % is 3600.
+  rate Int
+
+  @@id([loanId, from])
+  @@map("loan_rates")
+}
+
+/// Payments to this payee of this amount belong to the loan. payee: as in the merchant keys.
+model LoanRule {
+  payee String
+  amountCents BigInt
+  loanId String
+
+  @@id([payee, amountCents])
+  @@map("loan_rules")
+}
+
+/// What the owner said about one payment. Without a loan: it belongs to none.
+model LoanChoice {
+  transactionId String @id
+  loanId String?
+
+  @@map("loan_choices")
+}
+
+/// Paid from outside the books, for example by the housing fund.
+model LoanPayment {
+  id String @id
+  loanId String
+  date String
+  amountCents BigInt
+
+  @@map("loan_payments")
+}

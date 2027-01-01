@@ -53,7 +53,8 @@ const paymentTypes = { expense: 'expense', income: 'income', refund: 'refund', t
 type PaymentType = keyof typeof paymentTypes
 const typeNames: Record<PaymentType, string> = { expense: '支出', income: '收入', refund: '退款', transfer: '转账', card_repayment: '信用卡还款', loan_principal: '还贷款本金' }
 const kindTitles: Record<string, string> = { expense: '支出', fee: '手续费', income: '收入', refund: '退款', transfer: '转账' }
-const groupKeys = Object.keys(groupNames) as [AccountGroupKey, ...AccountGroupKey[]]
+/** A loan is set up on the page only. */
+const groupKeys = (Object.keys(groupNames) as AccountGroupKey[]).filter(key => key !== 'loan') as [AccountGroupKey, ...AccountGroupKey[]]
 const modeNames: Record<AccountMode, string> = { auto: '自动', semi: '半自动', manual: '手动' }
 const money = (cents: number | bigint) => `¥${yuan(Number(cents))}`
 
@@ -78,7 +79,9 @@ const sentences: Record<string, string> = {
 
 const labelOf = async (s: Services, account: Account) => accountLabel((await withPeople(s.db, [account]))[0])
 async function accountOf(s: Services, name: string) {
-  return accountNamed({ accounts: await withPeople(s.db, await s.db.account.findMany({ orderBy: { id: 'asc' } })) }, name)
+  const account = accountNamed({ accounts: await withPeople(s.db, await s.db.account.findMany({ orderBy: { id: 'asc' } })) }, name)
+  if (groupOf(account) === 'loan') throw badRequest(`${plain(accountLabel(account))} is a loan (贷款). Only the user can change it, on the page under 账户.`)
+  return account
 }
 
 /** The visible payment with what a person would notice about it. */
@@ -450,9 +453,9 @@ export function writeTools(changes: Changes, caller: Caller): WriteTool[] {
       } }
     })
 
-  tool('create_account', 'Create an account', 'Creates an account that the files do not bring by themselves, for example cash, a loan or another bank. Look at list_accounts first. Then enter its balance.', true,
+  tool('create_account', 'Create an account', 'Creates an account that the files do not bring by themselves, for example cash or another bank. A loan is set up by the user on the page under 账户, 记贷款. Look at list_accounts first. Then enter its balance.', true,
     {
-      name: merchantName, group: z.enum(groupKeys).describe(Object.entries(groupNames).map(([key, name]) => `${key} ${name}`).join(', ')),
+      name: merchantName, group: z.enum(groupKeys).describe(groupKeys.map(key => `${key} ${groupNames[key]}`).join(', ')),
       mode: z.enum(['auto', 'semi', 'manual']).default('manual').describe('manual: the balance is only what is typed in, rows do not change it. auto and semi: rows change it.'),
       institution: merchantName.optional(), last4: z.string().regex(/^\d{4}$/, 'Use four digits').optional(), currency: z.string().regex(/^[A-Z]{3}$/).default('CNY'), repayment_day: z.int().min(1).max(31).optional().describe('Only for a credit account.'),
     },
