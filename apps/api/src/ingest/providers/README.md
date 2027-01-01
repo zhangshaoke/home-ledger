@@ -109,6 +109,7 @@ Two formats often share too little. Then their rows have different identities, a
 - On a day that it may cover only partly, rows are paired one to one with booked rows of the same day, direction, amount and currency: by balance, otherwise by name. A row without a partner is booked. An unclear one waits in 待处理.
 - With a printed `period`, its first day is complete, and its last one if `exportedAt` is later. Without a period, the first and the last day are not. So return both whenever they are printed.
 - A credit card counts by `postedAt`. If one of the formats does not print it, seven days at each end count as incomplete.
+- A credit card bill can have a supplementary card. If one of the formats prints no card, the owner names one for all its rows. A row whose equal is on another card then waits in 待处理, in both orders.
 
 ## Role
 

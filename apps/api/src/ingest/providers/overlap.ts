@@ -2,7 +2,7 @@ import type { Prisma } from '../../generated/client'
 import { merchant, sameMerchant } from '../../modules/matching/names'
 import type { BillRow, Statement } from '../parser'
 import { hadBalance } from '../parsers/debit'
-import { isDebit, storedFormat } from './index'
+import { isDebit, oneBill, storedFormat } from './index'
 import { addDays } from './values'
 
 /** The days of one account in one file. The days from wholeFrom to wholeTo are complete, the others perhaps not. */
@@ -53,6 +53,8 @@ function relation(source: string, a: BillRow, b: BillRow) {
 /**
  * Takes out the rows that another format of the same account covers. On a day that the other file covers completely, no row is
  * booked. On any other of its days each row looks for its equal in the books, and is booked if there is none.
+ * A bill can have rows of several cards. If one of the two formats does not print the card, the owner has named one for all of them,
+ * so a row can have its equal on another card: it is asked, never booked twice and never left out.
  * Rows that are in the books under their own id are left alone. Call it before the rows are stored.
  */
 export async function withholdCovered(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<{ rows: BillRow[]; overlap?: Overlap }> {
@@ -68,7 +70,11 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
     SELECT r.id, o.payload FROM source_records r JOIN observations o ON o.sourceRecordId = r.id
     WHERE r.source = ${provider.source} AND substr(json_extract(o.payload, '$.date'), 1, 10) >= ${first} ORDER BY o.id`
   const currencyOf = (row: BillRow) => row.card?.currency ?? 'CNY'
-  const key = (row: BillRow) => JSON.stringify([row.method, row.date.slice(0, 10), row.direction, row.cents, currencyOf(row)])
+  const key = (row: BillRow) => JSON.stringify([row.date.slice(0, 10), row.direction, row.cents, currencyOf(row)])
+  // All cards of this bank are one account, and its mail prints none for a repayment.
+  const joint = provider.source === oneBill.source
+  const unprinted = (row: BillRow) => !row.method || row.origin?.asked === true
+  const sameCard = (a: BillRow, b: BillRow) => a.method === b.method || joint && (unprinted(a) || unprinted(b))
   const known = new Map<string, { row: BillRow; unclear: boolean; sameFormat: boolean }>()
   for (const { id, payload } of stored) {
     const row = JSON.parse(payload) as BillRow
@@ -93,20 +99,22 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
       if (stored.unclear) unclear.add(row)
       return []
     }
-    const covered = Math.max(0, ...spans.filter(span => span.account === row.method && span.currency === currencyOf(row)).map(span => cover(span, row, byPosting, credit)))
-    return covered ? [{ row, covered, found: undefined as ReturnType<typeof relation> | undefined }] : []
+    const covered = Math.max(0, ...spans.filter(span => (joint || span.account === row.method) && span.currency === currencyOf(row)).map(span => cover(span, row, byPosting, credit)))
+    return [{ row, covered, found: undefined as 'same' | 'unclear' | 'other card' | undefined }]
   })
-  for (const wanted of ['same', 'unclear'] as const) for (const item of open) {
+  for (const wanted of ['same', 'unclear', 'other card'] as const) for (const item of open) {
+    const { row } = item
     if (item.found) continue
-    const equal = free.get(key(item.row)) ?? []
-    const at = equal.findIndex(booked => relation(provider.source, item.row, booked) === wanted)
+    const equal = free.get(key(row)) ?? []
+    const at = equal.findIndex(booked => wanted === 'other card' ? credit && !sameCard(row, booked) && (unprinted(row) || unprinted(booked))
+      : item.covered > 0 && sameCard(row, booked) && relation(provider.source, row, booked) === wanted)
     if (at < 0) continue
     equal.splice(at, 1)
     item.found = wanted
   }
   const withheld = new Set<BillRow>()
   for (const { row, covered, found } of open) {
-    if (covered === 2 || found === 'same') {
+    if (found === 'same' || covered === 2 && found !== 'other card') {
       withheld.add(row)
       overlap.rows++
       if (!found) overlap.unmatched++

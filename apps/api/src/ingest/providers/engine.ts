@@ -52,7 +52,12 @@ export function read(provider: Provider, doc: Doc, card = ''): Statement {
   const { product, proves } = provider
   if (product !== 'debit' && product !== 'credit') throw new IntakeError('暂不支持这类账单')
   const parsed = provider.parse(doc)
-  if (card) parsed.rows = parsed.rows.map(row => row.account ? row : { ...row, account: card })
+  const asked = new Set<number>()
+  if (card) parsed.rows = parsed.rows.map(row => {
+    if (row.account) return row
+    asked.add(row.line)
+    return { ...row, account: card }
+  })
   if (!parsed.rows.length) throw new Reject('账单里没有流水')
   checkLines(parsed, doc)
   checkRows(parsed, provider)
@@ -64,7 +69,7 @@ export function read(provider: Provider, doc: Doc, card = ''): Statement {
   const spans = spansOf(parsed, product === 'credit' && rows.every(row => row.postedAt) ? 'posted' : 'paid')
   const last = spans.map(span => span.to).sort().at(-1)!
   return {
-    source: sourceOf(provider), exportedAt: parsed.period?.to ?? last, rows: billRows(provider, rows, parsed.holder),
+    source: sourceOf(provider), exportedAt: parsed.period?.to ?? last, rows: billRows(provider, rows, asked, parsed.holder),
     parsed: rows.length, skipped: parsed.excluded.length, rejected: 0, headerTotal: null, coverageNote: null,
     provider: { id: provider.id, source: sourceOf(provider), spans },
     ...(product === 'debit' && proves.includes('balance') && balancesOf(rows, spans)),
@@ -188,7 +193,7 @@ const named = new Set<Role>(['person', 'own-transfer', 'loan', 'housing-fund', '
 
 const plain = (value: string | number | undefined) => typeof value === 'string' ? maskNumbers(compact(value.normalize('NFKC'))) : value ?? null
 
-function billRows(provider: Provider, rows: Row[], holder = ''): BillRow[] {
+function billRows(provider: Provider, rows: Row[], asked: Set<number>, holder = ''): BillRow[] {
   const name = compact(holder.normalize('NFKC'))
   const own = name.length > 1 ? new RegExp([...name].map(c => c.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')).join('\\s*'), 'gu') : undefined
   const scrub = (text: string) => {
@@ -211,7 +216,7 @@ function billRows(provider: Provider, rows: Row[], holder = ''): BillRow[] {
       card: { currency: row.currency, postedAt: row.postedAt ?? row.date,
         ...(row.original && { originalCurrency: row.original.currency, originalCents: Math.abs(row.original.cents) }) },
       ...(row.peer && { peer: row.peer }), ...(row.balance !== undefined && { balance: row.balance }),
-      role, origin: { provider: provider.id, line: row.line },
+      role, origin: { provider: provider.id, line: row.line, ...(asked.has(row.line) && { asked: true as const }) },
     }
   })
 }
