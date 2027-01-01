@@ -79,6 +79,10 @@ export interface Replacement {
   removed: { date: string; name: string; cents: number; currency: string; lost: string[] }[]
   /** removed ones that the owner has hidden */
   hidden: number
+  /** payments that the owner called another one, 是另一笔, while the file has both as one. They count once from then on. card: what the file prints, if the card says that they are one */
+  once: { date: string; name: string; cents: number; currency: string; card: string | null; lost: string[] }[]
+  /** the same for payments that the owner has hidden */
+  onceHidden: number
 }
 /** GET /api/imports/daily . The mails 每日信用管家, which GET /api/imports leaves out. batches has the newest days, at most 100. */
 export interface DailyImports { /** what the page calls these mails */ name: string; total: number; failed: number; batches: ImportBatch[] }

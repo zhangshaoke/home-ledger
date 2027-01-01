@@ -69,12 +69,13 @@ describe('the days of one format from another one', () => {
     await it.db.matchDecision.updateMany({ data: { status: 'confirmed' } })
     const [refund] = await find(it, '2026-01-13')
     await it.db.ownerCorrection.create({ data: { eventId: refund.id, field: 'parent', value: a.id } })
+    await it.db.ownerCorrection.create({ data: { eventId: a.id, field: 'state', value: 'posted' } })
     await it.db.hiddenTransaction.create({ data: { transactionId: b.id, hiddenAt: new Date() } })
     const file = csv([before, ...one, added, after])
     expect(await it.upload(file)).toMatchObject({ overlap: { rows: 7, unmatched: 1, unclear: 0 } })
     expect(await it.replace(file)).toMatchObject({
       kept: 6, added: 1, hidden: 1, overlap: undefined,
-      removed: [{ date: '2026-01-09', name: '示例书店', cents: 700, currency: 'CNY', lost: ['分类', '备注', '合并', '关联的退款'] }],
+      removed: [{ date: '2026-01-09', name: '示例书店', cents: 700, currency: 'CNY', lost: ['分类', '备注', '合并', '账户或状态的更正', '关联的退款'] }],
     })
     await whole(it)
     // The payment of the wallet stands for itself again.
@@ -159,7 +160,8 @@ describe('the days of one format from another one', () => {
       const question = (await it.inbox.list()).find(item => item.actions.some(action => action.label === answer))!
       await it.inbox.act(question.id, { action: question.actions.find(action => action.label === answer)!.id })
     }
-    await it.replace(file)
+    // Both print the card, so it is the whole day of the bill that settles it.
+    expect(await it.replace(file)).toMatchObject({ once: answer === '是另一笔，记下来' ? [{ date: '2026-01-13', name: '示例换了名字', cents: 3_000, card: null, lost: [] }] : [] })
     expect((await it.payments()).filter(row => /01-(1[23]|20)/.test(row))).toEqual(['2026-01-12 招商银行:8848 -900', '2026-01-13 招商银行:8848 3000', '2026-01-20 招商银行:8848 -500'])
     expect((await it.inbox.list()).some(item => item.actions.some(action => action.label === '是同一笔，不再记'))).toBe(false)
     await whole(it)

@@ -55,6 +55,7 @@ const isCard = (source: string) => source.endsWith('_credit')
 /** All cards of this bank are one account, and its mail prints none for a repayment. */
 const joint = (source: string) => source === oneBill.source
 const unprinted = (row: BillRow) => !row.method || row.origin?.asked === true
+const printedCard = (row: BillRow) => unprinted(row) ? null : row.method.slice(-4)
 const sameCard = (source: string, a: BillRow, b: BillRow) => a.method === b.method || joint(source) && (unprinted(a) || unprinted(b))
 const ofAccount = (source: string, row: BillRow) => (span: Span) => (joint(source) || span.account === row.method) && span.currency === currencyOf(row)
 const key = (row: BillRow) => JSON.stringify([row.date.slice(0, 10), row.direction, row.cents, currencyOf(row)])
@@ -91,6 +92,8 @@ function pairUp(source: string, rows: BillRow[], known: Map<string, Booked>, own
     if (own.has(id) || sameFormat) continue
     free.set(key(row), [...free.get(key(row)) ?? [], { id, row }])
   }
+  // Of equal rows, the one with a question is the one too many.
+  for (const equal of free.values()) equal.sort((a, b) => Number(known.get(a.id)!.unclear) - Number(known.get(b.id)!.unclear))
   const found = new Map<BillRow, { id: string; as: Found }>()
   for (const as of ['same', 'unclear', 'other card'] as const) for (const row of rows) {
     if (found.has(row)) continue
@@ -150,8 +153,11 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
 
 /** What has to happen so that the days a file covers completely are booked from it, and not from another format. */
 export interface Exchange {
-  /** a row of the file, and the record of another format with the same payment. asked: the row was booked with a question. */
-  pairs: { row: BillRow; from: string; asked: boolean }[]
+  /**
+   * a row of the file, and the record of another format with the same payment. asked: the row was booked with a question.
+   * card: what the file prints, if the other format has the payment on another card.
+   */
+  pairs: { row: BillRow; from: string; asked: boolean; card: string | null }[]
   added: BillRow[]
   /** added with a question, because its equal is on a card that this file says nothing about */
   questions: BillRow[]
@@ -159,6 +165,8 @@ export interface Exchange {
   settled: BillRow[]
   /** records of the other format that the file does not have */
   removed: string[]
+  /** of these, the ones booked with a question whose other payment is a row of the file that is in the books already, with the card as above */
+  repeated: Map<string, string | null>
 }
 export async function exchangeFor(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<Exchange> {
   const { rows } = statement
@@ -175,10 +183,21 @@ export async function exchangeFor(db: Prisma.TransactionClient, statement: State
   const pairs = open.flatMap(row => {
     const pair = found.get(row)
     if (!pair || !whole(known.get(pair.id)!.row) && (pair.as === 'other card' || !whole(row))) return []
-    return [{ row, from: pair.id, asked: asked(row) }]
+    return [{ row, from: pair.id, asked: asked(row), card: pair.as === 'other card' ? printedCard(row) : null }]
   })
   const alone = open.filter(row => !found.has(row) && whole(row))
   const paired = new Set(pairs.map(pair => pair.row))
   const questions = open.filter(row => found.get(row)?.as === 'other card' && !paired.has(row) && !asked(row) && whole(row))
-  return { pairs, added: alone.filter(row => !asked(row)), questions, settled: alone.filter(asked), removed: left.filter(item => whole(item.row)).map(item => item.id) }
+  const removed = left.filter(item => whole(item.row))
+  const stored = rows.filter(row => known.has(ids.get(row)!) && !asked(row))
+  const repeated = new Map<string, string | null>()
+  for (const { id, row } of removed) {
+    if (!known.get(id)!.unclear) continue
+    const at = stored.findIndex(other => key(other) === key(row) &&
+      (sameCard(provider.source, other, row) ? relation(provider.source, other, row) !== 'other' : credit && (unprinted(other) || unprinted(row))))
+    if (at < 0) continue
+    const [other] = stored.splice(at, 1)
+    repeated.set(id, sameCard(provider.source, other, row) ? null : printedCard(other))
+  }
+  return { pairs, added: alone.filter(row => !asked(row)), questions, settled: alone.filter(asked), removed: removed.map(item => item.id), repeated }
 }
