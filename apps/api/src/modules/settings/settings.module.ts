@@ -4,6 +4,7 @@ import { retryWrite } from '../../database'
 import type { PrismaClient } from '../../generated/client'
 import { rm } from 'node:fs/promises'
 import { defaultNames, first, second } from '../../ingest/people'
+import type { BooksCheck } from '../journal/check'
 import { aiProgress } from './ai'
 import { deepSeekRequest, effectiveKey, storeKey, validKey, type AiConfig } from './ai-key'
 import { fixedProvince, provinceInput, setProvince } from './province'
@@ -81,11 +82,13 @@ export class SettingsService {
 
 @Module({})
 export class SettingsModule {
-  static register(settings: SettingsService) {
+  static register(settings: SettingsService, books: Pick<BooksCheck, 'last'>) {
     @Controller('api/settings')
     class SettingsController {
       @Get() get() { return settings.get() }
       @Get('ai-progress') progress() { return settings.progress() }
+      /** Whether the journal agrees with the figures of the page. */
+      @Get('books') books() { return books.last() }
       @Put('deepseek-key') setKey(@Body() body: { key?: unknown }) { return settings.setKey(body) }
       @Delete('deepseek-key') deleteKey() { return settings.deleteKey() }
       @Patch() patch(@Body() body: SettingsPatch) { return settings.patch(body) }

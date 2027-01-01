@@ -1,5 +1,5 @@
 import type {
-  Advice, AiChange, AccountSummary, AccountsOverview, Amount, CategoryDetail, CategoryNode, CategorySummary,
+  Advice, AiChange, AccountSummary, AccountsOverview, Amount, BooksCheck, CategoryDetail, CategoryNode, CategorySummary,
   HoldingView, DailyImports, ImportBatch, InboxItem, Investments, Kpi, MailboxSettings, McpAccess, Overview, Rule, Settings, TransactionView,
 } from '@ledger/shared'
 
@@ -201,6 +201,7 @@ export const inbox: InboxItem[] = inboxExamples.map((item, i) => ({
   batchId: item.type === 'password' ? 'batch-locked' : null, accountId: null,
   actions: item.input ? [{ id: item.type, input: item.input, label: item.label!, suggestion: item.suggestion ?? null }, ...(item.type === 'login' ? ['小林'].map((label, n) => ({ id: 'login:' + n, input: 'none' as const, label, suggestion: null })) : [])] : [],
 }))
+export const booksCheck: BooksCheck = { last: { checkedAt: '2026-11-23T19:30:00Z', version: '1.0.1', failed: false, figures: 4210, differences: [] } }
 export const settings: Settings = { savingsTarget: .5, aiConfigured: true, aiKeySource: 'env', aiEnabled: false, chatEnabled: false, people: [{ id: 1, name: '我' }, { id: 2, name: '小林' }], province: '浙江', petrolProvince: null }
 
 const distributionAt = (month: string, ready: number): Advice['distribution'][number] => {

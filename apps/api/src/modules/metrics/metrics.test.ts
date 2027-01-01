@@ -372,7 +372,7 @@ it('checks every HTTP response against the shared contract and times it with 20,
   const settings = new SettingsService(db, {})
   @Module({ imports: [
     OverviewModule.register(metrics), AccountsModule.register(accounts, metrics),
-    CategoriesModule.register(categories, metrics), SettingsModule.register(settings),
+    CategoriesModule.register(categories, metrics), SettingsModule.register(settings, { last: async () => ({ last: null }) }),
   ] })
   class TestModule {}
   const app = await NestFactory.create(TestModule, { logger: false })

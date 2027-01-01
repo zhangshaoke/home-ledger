@@ -8,7 +8,7 @@ import { ReadState } from '../display'
 import { FamilySettings } from '../family'
 import { field, SaveForm, Select } from '../forms'
 import { useRefresh } from '../hooks'
-import { MailboxSettings } from '../mailbox'
+import { MailboxSettings, when } from '../mailbox'
 import { McpSettings } from '../mcp'
 import { Link } from '../router'
 import { newPassword, provinceOptions } from './login'
@@ -24,6 +24,7 @@ const allSections = [
   { id: 'password', title: '修改登录密码', about: '换成新的密码', Content: PasswordSettings },
   { id: 'family', title: '家人登录', about: '给家人一个只能查看的密码', Content: FamilySettings },
   { id: 'mcp', title: '连接 AI 工具（MCP）', about: '让 Claude、Codex 查账和改账', Content: McpSettings },
+  { id: 'books', title: '记账核对', about: '用复式记账再算一遍', Content: BooksSettings },
 ]
 
 function show(id?: string) {
@@ -49,6 +50,19 @@ export function SettingsPage({ section }: { section?: string }) {
         <Card key={id} id={id} title={title} chosen={id === section}><div className={styles.settingsSection}><Content /></div></Card>)}</div>
     </div>
   </main>
+}
+
+function BooksSettings() {
+  const check = useQuery({ queryKey: ['books-check'], queryFn: api.booksCheck })
+  const last = check.data?.last
+  const count = last?.differences.reduce((sum, { count }) => sum + count, 0)
+  return <ReadState query={check}>{check.data && <>
+    <p className={styles.note}>启动时、每次导入后和每天夜里，账本会用复式记账把所有数字再算一遍，和页面上的数字比较。页面仍显示原来的数字。</p>
+    <p>{!last ? '还没有核对过。' : last.failed ? `${when(last.checkedAt)}没有核对成功，下次会再试。`
+      : count ? `${when(last.checkedAt)}核对了 ${last.figures} 个数字，${count} 个不一致：${last.differences.map(({ name, count }) => `${name} ${count}`).join('、')}。`
+        : `${when(last.checkedAt)}核对了 ${last.figures} 个数字，全部一致。`}</p>
+    {last && <p className={styles.muted}>版本 {last.version}</p>}
+  </>}</ReadState>
 }
 
 function GoalSettings() {
