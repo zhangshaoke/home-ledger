@@ -1,0 +1,242 @@
+{
+  "source": "meituan_shop",
+  "exportedAt": "2026-01-31",
+  "rows": [
+    {
+      "providerId": "9f5feeb001f070855f7ce8c7d411a64eb75321a94f448d42efd2fc3f884e650a",
+      "originalId": "",
+      "merchantRef": "400000000001",
+      "date": "2026-01-03 11:50:00",
+      "type": "支付",
+      "status": "posted",
+      "method": "美团月付",
+      "counterparty": "示例面馆(示例路店)外卖订单",
+      "description": "示例面馆(示例路店)外卖订单",
+      "direction": "支出",
+      "cents": 2590,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 27
+      }
+    },
+    {
+      "providerId": "1b58eb3e4667c63c438dbe590e46bf012e7de701a6cf8c658a46fc20d23c5856",
+      "originalId": "",
+      "merchantRef": "400000000003",
+      "date": "2026-01-03 11:50:00",
+      "type": "支付",
+      "status": "posted",
+      "method": "美团月付",
+      "counterparty": "示例面馆(示例路店)外卖订单",
+      "description": "示例面馆(示例路店)外卖订单",
+      "direction": "支出",
+      "cents": 2590,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 26
+      }
+    },
+    {
+      "providerId": "f66527be201bae346f049283e28c7ff5af1cd7ddc60d80f2e2e75de2e25e1a3b",
+      "originalId": "",
+      "merchantRef": "400000000004",
+      "date": "2026-01-04 12:00:00",
+      "type": "支付",
+      "status": "posted",
+      "method": "微信支付",
+      "counterparty": "示例药房",
+      "description": "示例药房",
+      "direction": "支出",
+      "cents": 1850,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-04"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 25
+      }
+    },
+    {
+      "providerId": "ad9641988324896701493211c36b4405a6d6e1345ca8b957e2f46491896e2838",
+      "originalId": "",
+      "merchantRef": "400000000002",
+      "date": "2026-01-08 12:00:00",
+      "type": "支付",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "示例影城电影票",
+      "description": "示例影城电影票",
+      "direction": "支出",
+      "cents": 7980,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 24
+      }
+    },
+    {
+      "providerId": "e743ba7403ec80369a5c79413acacddee41118640901cfbca8444f67fdfecdc3",
+      "originalId": "",
+      "merchantRef": "400000000005",
+      "date": "2026-01-09 19:00:00",
+      "type": "退款",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "示例影城电影票",
+      "description": "示例影城电影票",
+      "direction": "收入",
+      "cents": 7980,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-09"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 23
+      }
+    },
+    {
+      "providerId": "e8c0ce3634436e54ef26e561eeee946d8f613bfe7f5aef243b619e4119ce5db3",
+      "originalId": "",
+      "merchantRef": "400000000006",
+      "date": "2026-01-10 12:00:00",
+      "type": "支付",
+      "status": "posted",
+      "method": "美团余额",
+      "counterparty": "示例单车骑行",
+      "description": "示例单车骑行",
+      "direction": "支出",
+      "cents": 150,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-10"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 22
+      }
+    },
+    {
+      "providerId": "78a58c3f37f8afa93b8b7611cb63baf6a538adae0b9698a7a5301d70c754c990",
+      "originalId": "",
+      "merchantRef": "400000000009",
+      "date": "2026-01-13 19:00:00",
+      "type": "退款",
+      "status": "posted",
+      "method": "美团月付",
+      "counterparty": "示例面馆(示例路店)外卖订单",
+      "description": "示例面馆(示例路店)外卖订单",
+      "direction": "收入",
+      "cents": 590,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-13"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 19
+      }
+    },
+    {
+      "providerId": "ca55f40f1824b327bcf845705896b075b972763cbee08dd76ca81b38c8eb8b84",
+      "originalId": "",
+      "merchantRef": "400000000010",
+      "date": "2026-01-20 12:00:00",
+      "type": "还款",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "【美团月付】主动还款2026年1月账单",
+      "description": "【美团月付】主动还款2026年1月账单",
+      "direction": "支出",
+      "cents": 5000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-20"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 18
+      }
+    },
+    {
+      "providerId": "de7d09adfc6ee9aac9332558cf2ba039202f60633d9484b32fbef13fba196dbb",
+      "originalId": "",
+      "merchantRef": "400000000011",
+      "date": "2026-01-22 12:00:00",
+      "type": "提现",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "余额提现",
+      "description": "余额提现",
+      "direction": "支出",
+      "cents": 1000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-22"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "meituan-shop-csv",
+        "line": 17
+      }
+    }
+  ],
+  "parsed": 9,
+  "skipped": 2,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "meituan-shop-csv",
+    "source": "meituan_shop",
+    "spans": [
+      {
+        "account": "",
+        "currency": "CNY",
+        "by": "paid",
+        "from": "2026-01-01",
+        "to": "2026-01-31",
+        "wholeFrom": "2026-01-01",
+        "wholeTo": "2026-01-31"
+      }
+    ]
+  }
+}

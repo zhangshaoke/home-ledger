@@ -36,7 +36,7 @@ The folder is `<code>-<product>-<file>`, with `-2` and so on for a later format:
 
 Six folders have a `stored.ts` instead of `provider.ts`: WeChat, Alipay and the formats of 招商银行 and 广发银行 that version 1.0 read. Their rows are in books that exist, so they make them by themselves as before (see [`stored.ts`](stored.ts)), and `identity.test.ts` compares them with the rows of 1.0.0. Do not copy from them. They also say how the mailbox knows their bills (`mail`). A new format of these banks is a normal folder with their `code`.
 
-Products: `debit` and `credit` are booked. `wallet`, `shop`, `broker` and `exchange` have their name in the contract, but a file of them is refused until their step is built.
+Products: `debit`, `credit` and [`shop`](#shops) are booked. `wallet`, `broker` and `exchange` have their name in the contract, but a file of them is refused until their step is built.
 
 ## Which files arrive
 
@@ -82,6 +82,24 @@ Every piece of text has to find its place, or the file is refused. So list in `o
 - `balance`: after this row, a debt below zero. In all rows or in none.
 - `text.party` is the shop, not the payment company. Leave numbers and the name of the owner as printed: with `holder` set, the name becomes 本人, and long numbers keep four digits.
 
+## Shops
+
+A file of 京东 or 美团 lists what was bought. The money went through a wallet or a bank, so most rows are in the books already. Copy from [`jd-shop-csv`](jd-shop-csv). `code` and `bank` are the shop: `jd` 京东, `meituan` 美团. What is different in a row:
+
+- `account` is always `''`, and nobody is asked for a card. `paid` is how it was paid, **as printed**: 京东白条, 微信支付, 工商银行储蓄卡(9876). It may not be empty.
+- `order` is the number of the order. It is stored and shown. A refund with the same number belongs to this purchase. Without one, the only earlier purchase of the same goods is taken.
+- `refunded` is a remark beside a purchase that money came back. It is shown, never booked. The refund has to be a row.
+- `text.party` is the seller, `text.note` the goods.
+- Roles: `purchase`, `refund`, `interest`, `card-repayment` for what the shop itself lends, and `unknown`, which waits in 待处理 and does not count.
+
+`ingest/shops.ts` says which accounts a shop has (白条 and 月付 are debts) and by which names wallets and banks print it. A new shop needs its lines there. After every import, `modules/matching/shops.ts` decides anew for each row, so the order of the files does not matter:
+
+1. There is a payment of the same kind and amount, from the same account or through the same wallet, under the name of the shop or the seller, from one day before to three days after (a refund: fifteen). The row joins it. One row takes one payment, the closest first. The payment stays what is shown, with its category, note and matches, and gets the goods and the order.
+2. There is one that could be it: at this shop but for another amount, as with an order paid in two parts, or for the same amount under a name that says nothing. The row does not count and waits in 待处理 with 是另一笔 / 是同一笔. So does the refund of such a purchase.
+3. Otherwise the row is a payment of its own, until the file of the wallet or the bank arrives.
+
+The repayment of 白条 or 月付 makes the payment of the bank a transfer to this debt.
+
 ## Proofs
 
 `proves` lists what **every** file of the format prints. A file without it is refused, and whatever else is printed is checked too.
@@ -110,7 +128,7 @@ Two formats often share too little, such as the PDF and the CSV of `cmb_debit`. 
 - With a printed `period`, its first day is complete, and its last one if `exportedAt` is later. Without a period, the first and the last day are not. So return both whenever they are printed.
 - The owner can let the later file take the place of the first one on the days that it covers completely (see [`replace.ts`](../replace.ts)). Nothing in your folder is needed for it.
 - A credit card counts by `postedAt`. If one of the formats does not print it, seven days at each end count as incomplete.
-- A credit card bill can have a supplementary card. If one of the formats prints no card, the owner names one for all its rows. A row whose equal is on another card then waits in 待处理, in both orders.
+- A credit card bill can have a supplementary card. If one of the formats prints no card, the owner names one for all its rows. A row whose equal is on another card then waits in 待处理, in both orders. Letting one file take the place of the other leaves these rows as they are, with their question.
 
 ## Role
 

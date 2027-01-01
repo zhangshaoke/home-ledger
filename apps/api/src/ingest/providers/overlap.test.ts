@@ -324,6 +324,27 @@ describe.each([['the bill that prints the cards', 'the file without cards'], ['t
     expect(await it.balance()).toBe(balance)
   })
 
+  // The bill knows the card of every payment, so after it there is nothing left to ask, see above.
+  if (first === 'the bill that prints the cards') test.each([['not_charged', -1300], ['captured', -1600]] as const)('the question and the answer %s stay when the file without cards takes the place of the bill', async (action, balance) => {
+    for (const when of ['before', 'after']) {
+      const it = await books(credit)
+      const files = order(...both(rows))
+      await import2(it, files)
+      const answer = async () => {
+        const [question, ...more] = await it.questions()
+        expect(more).toEqual([])
+        await it.inbox.act(question.id, { action } as never)
+      }
+      if (when === 'before') await answer()
+      expect(await it.replace(files[1])).toMatchObject({ added: 0, removed: [], hidden: 0 })
+      if (when === 'after') {
+        expect(await it.balance()).toBe(-1300)
+        await answer()
+      }
+      expect([when, await it.balance(), await it.questions()]).toEqual([when, balance, []])
+    }
+  })
+
   test('equal payments of both cards on one day', async () => {
     const it = await books(credit)
     // The names are equal as well, as for two tickets.

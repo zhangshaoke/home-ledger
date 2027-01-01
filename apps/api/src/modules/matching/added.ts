@@ -1,4 +1,6 @@
 import { Prisma, type Posting, type Transaction } from '../../generated/client'
+import { isShop } from '../../ingest/providers/index'
+import { namesShop } from '../../ingest/shops'
 import { derivedPrefix, pairKey, transitId, unknownReason } from './candidates'
 import { merchant, sameMerchant } from './names'
 import { project, restore } from './projection'
@@ -35,7 +37,7 @@ function distance(added: Added, members: Real[]) {
   if (root.kind !== added.kind || root.currency !== added.currency) return
   const known = members.flatMap(row => row.postings).filter(leg => leg.accountId !== transitId && leg.amountCents !== 0n)
   const same = (leg: Posting) => added.postings.some(own => own.accountId === leg.accountId && own.amountCents === leg.amountCents && own.currency === leg.currency)
-  const named = members.some(row => sameMerchant(text(added), text(row)))
+  const named = members.some(row => sameMerchant(text(added), text(row)) || isShop(row.source) && namesShop(row.source, text(added)))
   // A row whose account is unknown has only its name and amount to say what it is.
   const fits = known.length ? (added.kind === 'transfer' ? known.every(same) : known.some(same))
     : added.kind !== 'transfer' && root.amountCents === added.amountCents && named

@@ -7,8 +7,9 @@ import { payee } from '../modules/categories/person-name'
 import type { BillRow, Statement } from './parser'
 import { debitKind, depositText, fundCompany, quickRefund } from './parsers/debit'
 import { accountOf, bookingOf, possiblySameReason, walletOf } from './providers/booking'
-import { bankOf, dailyPrefix, debitSources, type DebitSource, isCredit, isDebit, oneBill } from './providers/index'
+import { bankOf, dailyPrefix, debitSources, type DebitSource, isCredit, isDebit, isShop, oneBill, type ShopSource } from './providers/index'
 import { type Earlier, type Overlap, withholdCovered } from './providers/overlap'
+import { shopAccount, shopCredit, shopOtherPayer } from './shops'
 
 type Source = Statement['source']
 type Store = Prisma.TransactionClient
@@ -36,6 +37,7 @@ function bankAccount(method: string): Account | undefined {
 }
 
 export function funding(source: Source, method: string): Account | undefined {
+  if (isShop(source)) return shopAccount(source, method) ?? bankAccount(method)
   if (/^(零钱|微信零钱|余额|支付宝余额)$/.test(method)) return wallet(source)
   if (source === 'alipay') {
     if (method === '账户余额' || method === '账户余额(个人余额)') return wallet(source)
@@ -52,6 +54,7 @@ export function funding(source: Source, method: string): Account | undefined {
 /** Somebody else paid: the owner of the 亲情卡, or a person who was asked to pay. */
 export const paidByOtherReason = 'paid_by_other'
 export function otherPayer(source: string, method: string) {
+  if (isShop(source)) return shopOtherPayer(method)
   if (source !== 'alipay') return null
   return /^亲情卡(?=$|[（(&])/.test(method) ? '亲情卡' : /^他人代付(?:账户)?(?=$|[（(&])/.test(method) ? '他人代付' : null
 }
@@ -263,6 +266,33 @@ function providerEvent(source: Source, row: BillRow): Event {
   return { kind, category, legs, state: 'posted', reason }
 }
 
+/**
+ * What a shop lists, as a payment of its own. It counts only while no wallet or bank has the same one, which modules/matching/shops.ts
+ * decides after every import.
+ */
+function shopEvent(source: ShopSource, row: BillRow, linked: boolean): Event {
+  const account = funding(source, row.method)
+  const into = row.direction === '收入'
+  const { kind, category } = bookingOf('debit', row)
+  if (kind === 'transfer') {
+    const legs = [{ account: account ?? transit, cents: -row.cents }, { account: shopCredit(source), cents: row.cents }]
+    return { kind, category, legs, state: 'posted', reason: account ? null : 'unknown_transfer_counterpart' }
+  }
+  const unresolved = row.role === 'unknown' ? 'unknown_direction' : otherPayer(source, row.method) ? paidByOtherReason : null
+  if (unresolved) return { kind, category: null, legs: [], state: 'unresolved', reason: unresolved }
+  return { kind, category, legs: account ? [{ account, cents: into ? row.cents : -row.cents }] : [], state: 'posted',
+    reason: !account ? 'unknown_funding_account' : kind === 'refund' && !linked ? 'unlinked_refund' : null }
+}
+
+/** The only purchase that a refund without a number of its own order can mean: the same goods, not later and not cheaper. */
+function purchaseOf(refund: Selected, purchases: Selected[]) {
+  const { row } = refund
+  const fits = purchases.filter(({ row: other }) => other.date <= row.date && other.cents >= row.cents)
+  const equal = fits.filter(item => item.row.cents === row.cents)
+  const [only, ...more] = equal.length ? equal : fits
+  return more.length ? undefined : only?.id
+}
+
 // Printed balances become snapshots. Ids with this prefix were read from a statement, others were typed in.
 export const statementSnapshot = 'statement:'
 
@@ -301,7 +331,7 @@ type Item = { record: Prisma.SourceRecordCreateManyInput & { id: string }; obser
 export function recordsOf({ source, rows }: Pick<Statement, 'source' | 'rows'>, login?: Login) {
   const occurrences = new Map<string, number>()
   return rows.map(row => {
-    const sourceAccount = row.origin || isDebit(source) ? `${source}:${row.method}`
+    const sourceAccount = isShop(source) ? source : row.origin || isDebit(source) ? `${source}:${row.method}`
       : row.card ? `${row.card.daily ? dailyPrefix : `${source}:`}${row.card.currency}:${row.method || 'billing'}` : login ?? source
     // What the owner is asked about a row is no part of what it is.
     const contentHash = digest(JSON.stringify({ ...row, unclear: undefined }))
@@ -609,6 +639,9 @@ export async function reconcile(db: Store, source: Source, changed: Set<string>,
     const ref = item.row.merchantRef
     if (ref) byMerchantRef.set(ref, byMerchantRef.has(ref) ? null : item.id)
   }
+  const goodsOf = ({ description }: BillRow) => description.replace(/^退款[-—]/, '').replace(/（已退款 [\d.]+）$/, '')
+  const purchases = new Map<string, Selected[]>()
+  if (isShop(source)) for (const item of selected) if (item.row.role === 'purchase') purchases.set(goodsOf(item.row), [...purchases.get(goodsOf(item.row)) ?? [], item])
   const byId = new Map(selected.map(item => [item.id, item]))
   const captured = new Set<string>()
   for (const item of selected) {
@@ -619,6 +652,7 @@ export async function reconcile(db: Store, source: Source, changed: Set<string>,
     const prefix = source === 'alipay' ? /^(\d{32}|\d{28})[_*].+$/.exec(item.row.providerId)?.[1] : undefined
     const original = originals.get(item.row.originalId || prefix || '')?.id
     item.parent = original ?? ((!item.row.originalId || source === 'alipay') ? byMerchantRef.get(item.row.merchantRef) ?? undefined : undefined)
+      ?? (isShop(source) ? purchaseOf(item, purchases.get(goodsOf(item.row)) ?? []) : undefined)
     if (item.parent && isSettled(item.row) && !item.conflict) captured.add(item.parent)
     if (changed.has(item.id) || item.previousParent !== (item.parent ?? null)) {
       changed.add(item.id)
@@ -637,7 +671,7 @@ export async function reconcile(db: Store, source: Source, changed: Set<string>,
   const oldFees: string[] = []
   const oldPostings: string[] = []
   const cards = await accountPlacer(db, login)
-  const printed = (row: BillRow) => source === oneBill.source ? creditCard(row.method, false) : bankOf(source) ? undefined : funding(source, row.method)
+  const printed = (row: BillRow) => source === oneBill.source ? creditCard(row.method, false) : bankOf(source) && !isShop(source) ? undefined : funding(source, row.method)
   cards.prefer(affected.map(({ row }) => { const account = printed(row); return account ? cardDigits(account) : null }))
   const cardsOf = new Map<string, Map<string, Account>>()
   for (const { bank, account } of paidBy) {
@@ -663,7 +697,7 @@ export async function reconcile(db: Store, source: Source, changed: Set<string>,
     item.txId = id
     used.add(id)
     const parent = item.parent ? byId.get(item.parent) : undefined
-    const projected = row.origin ? providerEvent(source, row) : isCredit(source) ? cardEvent(row, item.conflict ?? (item.unconfirmed ? unconfirmedReason : null))
+    const projected = isShop(source) ? shopEvent(source, row, Boolean(item.parent)) : row.origin ? providerEvent(source, row) : isCredit(source) ? cardEvent(row, item.conflict ?? (item.unconfirmed ? unconfirmedReason : null))
       : isDebit(source) ? debitEvent(source, row, item.conflict)
       : event(source, row, item.conflict, parent?.row, captured.has(item.id), creditCards)
     // Its legs count as soon as the owner says that it is another payment.
@@ -673,7 +707,7 @@ export async function reconcile(db: Store, source: Source, changed: Set<string>,
     const paid = item.mail || row.card?.daily ? payee(row.counterparty) : null
     const data = {
       card: item.mail?.method || projected.legs.flatMap(leg => cardDigits(leg.account) ?? [])[0] || null,
-      method: (row.origin ? walletOf(row) : otherPayer(source, row.method)) ?? (paid && (paid.method ?? (item.mail ? payee(item.mail.counterparty).method : null))),
+      method: (isShop(source) ? row.method : row.origin ? walletOf(row) : otherPayer(source, row.method)) ?? (paid && (paid.method ?? (item.mail ? payee(item.mail.counterparty).method : null))),
       originalCurrency: row.card?.originalCurrency ?? null,
       originalAmountCents: row.card?.originalCents === undefined ? null : BigInt(row.card.originalCents),
       kind: projected.kind, state: projected.state, reason: projected.reason,

@@ -5,11 +5,13 @@ import type { EventPipeline, EventStage } from '../../ports'
 import { cardDigits } from '../../ingest/cards'
 import { funding } from '../../ingest/ledger'
 import { accountPlacer } from '../../ingest/login-accounts'
+import { isShop } from '../../ingest/providers/index'
 import type { BillRow } from '../../ingest/parser'
 import { payee } from '../categories/person-name'
 import { isCard, privateName, privateEvidence } from '../categories/privacy'
 import { ambiguousReason, booking, candidates, complementary, type Event, type Graph, loadEvents, pairKey, settle, without } from './candidates'
 import { isAdded, takeOver, withdrawAdded } from './added'
+import { joinShops, linkShops, withdrawShops } from './shops'
 import { applyCorrections } from './corrections'
 import { assignCounterparts, withdrawCounterparts } from './counterparts'
 import { householdDecisions, isHousehold, joinHousehold, linkHousehold, withdrawHousehold } from './household'
@@ -27,7 +29,8 @@ async function graphState(tx: Prisma.TransactionClient) {
   const undone = new Set<string>()
   for (const decision of decisions) {
     if (decision.status === 'undone') undone.add(decision.id)
-    const shared = isHousehold(events.get(decision.winnerId), events.get(decision.loserId))
+    // These two are put on top of the pairs found here, so their payments stay free.
+    const shared = isHousehold(events.get(decision.winnerId), events.get(decision.loserId)) || isShop(events.get(decision.loserId)?.source)
     if (decision.status === 'confirmed' && !shared) {
       locked.add(decision.winnerId)
       locked.add(decision.loserId)
@@ -73,6 +76,7 @@ async function graphState(tx: Prisma.TransactionClient) {
   }
   const graph = candidates(events.values())
   linkHousehold(events.values(), graph)
+  linkShops(events.values(), graph)
   const available = without(graph, locked)
   return { events, decisions, graph, available, linked, ...settle(available, undone) }
 }
@@ -80,7 +84,8 @@ async function graphState(tx: Prisma.TransactionClient) {
 type State = Awaited<ReturnType<typeof graphState>>
 
 // A card refund without a wallet row belongs to the only earlier purchase that prints the same text.
-async function linkRefunds(tx: Prisma.TransactionClient, { events, decisions, auto, linked }: State) {
+// known: refunds whose purchase a shop knows by the number of the order.
+async function linkRefunds(tx: Prisma.TransactionClient, { events, decisions, auto, linked }: State, known: Set<string>) {
   const visible = new Map([...auto.values()].map(pair => [pair.loser.id, pair.winner.id]))
   for (const decision of decisions) if (decision.status === 'confirmed') visible.set(decision.loserId, decision.winnerId)
   // The daily mail's rows show the way of payment apart from the name.
@@ -107,7 +112,7 @@ async function linkRefunds(tx: Prisma.TransactionClient, { events, decisions, au
   const changed: string[] = []
   for (const id of new Set([...linked.keys(), ...targets.keys()])) {
     const parentId = targets.get(id) ?? null
-    if ((linked.get(id) ?? null) === parentId) continue
+    if (known.has(id) || (linked.get(id) ?? null) === parentId) continue
     await tx.transaction.update({ where: { id }, data: { parentId, reason: parentId ? null : events.get(id)!.reason } })
     changed.push(id, ...[linked.get(id), parentId].filter(other => other != null))
   }
@@ -141,12 +146,18 @@ async function markPrivate(tx: Prisma.TransactionClient, events: Map<string, Eve
   return changed
 }
 
+/** Everything that was put on top of the pairs comes off, the last first. */
+async function takeApart(tx: Prisma.TransactionClient) {
+  const derived = await withdrawCounterparts(tx)
+  const household = await withdrawHousehold(tx)
+  const added = await withdrawAdded(tx)
+  return { derived, household, added, shops: await withdrawShops(tx) }
+}
+
 export class Matching implements EventStage {
   async run(tx: Prisma.TransactionClient, changedIds: string[]) {
     if (!changedIds.length) return changedIds
-    const derived = await withdrawCounterparts(tx)
-    // It was put on top of the other pairs, so it comes off first.
-    const apart = await withdrawHousehold(tx)
+    const before = await takeApart(tx)
     const changed = new Set(changedIds)
     const needsRefresh = new Set<string>()
     for (const ids of batches(changedIds)) {
@@ -168,19 +179,17 @@ export class Matching implements EventStage {
       const corrections = await tx.ownerCorrection.findMany({ where: { eventId: { in: ids } }, distinct: ['eventId'], select: { eventId: true } })
       for (const { eventId } of corrections) await applyCorrections(tx, eventId)
     }
-    return this.refresh(tx, changed, derived, apart)
+    return this.refresh(tx, changed, before)
   }
 
   /** Derive all pairs, refund links, clear counterparts and privacy marks from the stored rows and the owner's decisions. */
-  async refresh(tx: Prisma.TransactionClient, changed = new Set<string>(), derived?: Map<string, string>, apartBefore?: Map<string, string>) {
-    derived ??= await withdrawCounterparts(tx)
-    apartBefore ??= await withdrawHousehold(tx)
-    const before = await withdrawAdded(tx)
+  async refresh(tx: Prisma.TransactionClient, changed = new Set<string>(), before?: Awaited<ReturnType<typeof takeApart>>) {
+    before ??= await takeApart(tx)
     const state = await graphState(tx)
     const { events, decisions, graph, auto, questions } = state
     const installed = new Set<string>()
     for (const decision of decisions) {
-      if (decision.status === 'undone') continue
+      if (decision.status === 'undone' || before.shops.has(decision.loserId)) continue
       if (decision.status === 'auto' && !auto.has(decision.id)) {
         // Fetch the projection before reverting it. The graph uses the original evidence.
         const current = await tx.transaction.findUnique({ where: { id: decision.winnerId } })
@@ -192,7 +201,7 @@ export class Matching implements EventStage {
       else if (decision.status === 'confirmed') {
         const winner = events.get(decision.winnerId)
         const loser = events.get(decision.loserId)
-        if (!winner || !loser || isHousehold(winner, loser)) continue
+        if (!winner || !loser || isHousehold(winner, loser) || isShop(loser.source)) continue
         const transfer = winner.kind === 'transfer' ? complementary(winner, loser) : undefined
         await project(tx, { id: decision.id, winner, loser, transfer, booked: booking(winner, loser) }, 'confirmed')
         changed.add(winner.id)
@@ -205,13 +214,15 @@ export class Matching implements EventStage {
       changed.add(pair.winner.id)
       changed.add(pair.loser.id)
     }
-    // After all pairs, so that an added payment joins the visible row.
+    // After all pairs, so that a shop and then an added payment join the visible row.
+    const shops = await joinShops(tx)
+    for (const id of shops.changed) changed.add(id)
     const { joined, assigned: completed } = await takeOver(tx)
     const household = await joinHousehold(tx)
-    for (const [old, now] of [[before, joined], [apartBefore, household]]) for (const id of new Set([...old.keys(), ...now.keys()])) {
-      if (old.get(id) !== now.get(id)) for (const other of [id, old.get(id), now.get(id)]) if (other) changed.add(other)
+    for (const [old, now] of [[before.shops, shops.joined], [before.added, joined], [before.household, household]]) for (const id of new Set([...old.keys(), ...now.keys()])) {
+      if (old.get(id) !== now.get(id)) for (const other of [id, old.get(id), now.get(id)]) if (other) changed.add(other.split(' ')[0])
     }
-    for (const id of await linkRefunds(tx, state)) changed.add(id)
+    for (const id of await linkRefunds(tx, state, shops.linked)) changed.add(id)
     for (const id of await markPrivate(tx, events, graph, decisions)) changed.add(id)
     const ambiguous = new Set(questions.flat())
     const set: string[] = []
@@ -229,7 +240,7 @@ export class Matching implements EventStage {
     // What the owner took apart stays a question, or the same money could reach an account twice.
     const apart = decisions.filter(decision => decision.status === 'undone' && !isAdded(decision.loserId)).flatMap(decision => [decision.winnerId, decision.loserId])
     const assigned = new Map([...await assignCounterparts(tx, new Set([...ambiguous, ...apart])), ...completed])
-    for (const id of new Set([...derived.keys(), ...assigned.keys()])) if (derived.get(id) !== assigned.get(id)) changed.add(id)
+    for (const id of new Set([...before.derived.keys(), ...assigned.keys()])) if (before.derived.get(id) !== assigned.get(id)) changed.add(id)
     const affected = new Set([...changed, ...set, ...clear])
     for (const ids of batches([...affected])) {
       const children = await tx.transaction.findMany({ where: { parentId: { in: ids } }, select: { id: true } })
@@ -279,9 +290,13 @@ export class Matching implements EventStage {
     })
     if (!active) throw new NotFoundException('No match to undo')
     if (!(await householdDecisions(tx)).some(item => item.id === active.id)) await withdrawHousehold(tx)
+    const source = (await tx.transaction.findUnique({ where: { id: active.loserId }, select: { sourceRecord: { select: { source: true } } } }))?.sourceRecord?.source
+    if (!isShop(source)) await withdrawShops(tx)
     const winner = await tx.transaction.findUnique({ where: { id: active.winnerId } })
     await restore(tx, winner ?? undefined, active)
     await tx.matchDecision.update({ where: { id: active.id }, data: { status: 'undone', patch: null } })
+    // The refunds that only the shop has stay with its own purchase.
+    if (isShop(source)) await tx.transaction.updateMany({ where: { parentId: active.winnerId, sourceRecord: { source } }, data: { parentId: active.loserId } })
     return [active.winnerId, active.loserId]
   }
 }

@@ -37,8 +37,10 @@ export interface TransactionView extends LedgerEntry {
   originalAmountCents: number | null
   /** copies from other sources merged into this event. Copies never appear as their own rows. */
   mergedCopies: { id: string; channel: Channel; counterparty: string; effectiveAt: string; amountCents: number }[]
+  /** what the file of a shop says about this payment. Missing if no shop has it. */
+  order?: { shop: string; seller: string; goods: string; number: string | null }
 }
-export type Channel = 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | 'manual'
+export type Channel = 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | `${string}_shop` | 'manual'
 /** One of the two people of the books. Not a login: both see the same page. */
 export type PersonId = 1 | 2
 export interface Person { id: PersonId; name: string }

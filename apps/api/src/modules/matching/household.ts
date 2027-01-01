@@ -140,7 +140,7 @@ export async function joinHousehold(tx: Prisma.TransactionClient) {
       if (!home || !away || more.length || others.length || home.amountCents !== -away.amountCents || home.accountId === away.accountId) continue
       transfer = { home, away }
     }
-    await project(tx, { id, winner, loser, transfer, household: true }, rank < 0 ? 'confirmed' : 'auto')
+    await project(tx, { id, winner, loser, transfer, household: true, ...(transfer && { kind: 'transfer' }) }, rank < 0 ? 'confirmed' : 'auto')
     joined.set(loser.id, winner.id)
     winners.add(winner.id)
   }

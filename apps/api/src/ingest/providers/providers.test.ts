@@ -53,6 +53,7 @@ test('no provider knows a file of a wallet', () => {
 
 test('every role is booked under a category of the ledger', () => {
   const names = new Set([...nodes.values()].map(node => node.name))
+  // A shop books like a debit card.
   for (const product of ['debit', 'credit'] as const) for (const role of roles) for (const direction of ['收入', '支出']) {
     const { kind, category } = bookingOf(product, { role, direction })
     if (kind !== 'transfer' && category && category !== '转账汇款') expect([role, names.has(category)]).toEqual([role, true])
@@ -155,7 +156,7 @@ describe.each(folders)('%s', id => {
   })
 
   test('keeps no long number', async () => {
-    const text = JSON.stringify((await readCells(whole)).rows.map(row => ({ ...row, providerId: '' })))
+    const text = JSON.stringify((await readCells(whole)).rows.map(row => ({ ...row, providerId: '', merchantRef: '' })))
     expect(text).not.toMatch(/\d{9,}/)
   })
 
@@ -195,6 +196,15 @@ describe.each(folders)('%s', id => {
       const statement = await readCells(whole)
       const { db, rows } = await books(whole)
       expect(rows.length).toBe(statement.rows.length)
+      if (provider.product === 'shop') {
+        // A shop has no account of its own in the books. Every row stands for its printed amount, and a known way of payment moves it.
+        expect(rows.map(row => `${row.effectiveAt} ${row.amountCents}`).sort()).toEqual(statement.rows.map(row => `${row.date} ${row.cents}`).sort())
+        for (const { kind, amountCents, postings } of rows) expect(postings).toEqual(kind === 'transfer' ? [[expect.any(String), expect.any(String)], [expect.any(String), expect.any(String)]]
+          : postings.length ? [[expect.any(String), kind === 'expense' ? `-${amountCents}` : amountCents]] : [])
+        expect(new Set((await db.sourceRecord.findMany()).map(record => record.sourceAccount))).toEqual(new Set([sourceOf(provider)]))
+        for (const item of rows.filter(row => row.kind === 'transfer')) expect(item.postings.reduce((sum, [, cents]) => sum + Number(cents), 0)).toBe(0)
+        return
+      }
       const accounts = await db.account.findMany({ where: { kind: { not: 'clearing' }, id: { startsWith: `bank:${provider.bank}:` } }, include: { postings: true } })
       expect(new Set(accounts.map(account => account.kind))).toEqual(new Set([provider.product === 'credit' ? 'liability' : 'bank']))
       const records = await db.sourceRecord.findMany()

@@ -1,7 +1,7 @@
 import type { Account, Channel, TransactionView } from '@ledger/shared'
 import { Prisma } from '../../generated/client'
 import { personOf, shownPeople } from '../../ingest/people'
-import { dailyPrefix } from '../../ingest/providers/index'
+import { bankOf, dailyPrefix, isShop } from '../../ingest/providers/index'
 import { isCard } from './privacy'
 import { loanPrincipal, nodes } from './taxonomy'
 
@@ -46,7 +46,7 @@ export async function transactionViews(db: Prisma.TransactionClient, ids: string
         sourceRecord: { select: { source: true, sourceAccount: true } },
         parent: { select: { sourceRecord: { select: { source: true } } } },
         mergedCopies: { orderBy: { id: 'asc' }, select: {
-          id: true, counterparty: true, effectiveAt: true, amountCents: true, card: true, sourceRecord: { select: { source: true } },
+          id: true, counterparty: true, effectiveAt: true, amountCents: true, card: true, description: true, merchantRef: true, sourceRecord: { select: { source: true } },
         } },
       },
     }),
@@ -70,6 +70,7 @@ export async function transactionViews(db: Prisma.TransactionClient, ids: string
     const node = nodes.get(annotation?.categoryId ?? '')
     const digits = entry.card ?? mergedCopies.find(copy => copy.card)?.card ?? null
     const unbilled = isUnbilled(sourceRecord?.sourceAccount, entry) && [null, 'unlinked_refund'].includes(entry.reason)
+    const bought = [{ ...entry, sourceRecord }, ...mergedCopies].find(row => isShop(row.sourceRecord?.source))
     const fund = entry.reason === 'fund_in_transit' ? fundAccounts.get(entry.id) : undefined
     return {
       id: entry.id,
@@ -95,11 +96,13 @@ export async function transactionViews(db: Prisma.TransactionClient, ids: string
       categoryGuessed: Boolean(annotation?.guessed),
       note: annotation?.note ?? null,
       card: digits && !entry.postings.some(({ account }) => account.name.includes(digits)) ? digits : null,
-      method: entry.method,
+      // A shop prints how it was paid. That is only worth a line while no account says it.
+      method: isShop(sourceRecord?.source) && entry.postings.length ? null : entry.method,
       channel: channel(sourceRecord?.source ?? parent?.sourceRecord?.source),
       mergedCopies: mergedCopies.map(({ sourceRecord, id, counterparty, effectiveAt, amountCents }) => ({
         id, counterparty, effectiveAt, channel: channel(sourceRecord?.source), amountCents: cents(amountCents),
       })),
+      ...(bought && { order: { shop: bankOf(bought.sourceRecord!.source)!.bank, seller: bought.counterparty, goods: bought.description, number: bought.merchantRef } }),
     }
   })
 }
@@ -116,7 +119,7 @@ export function cents(value: bigint) {
 
 export function channel(source?: string): Channel {
   if (source === 'cmb-credit') return 'cmb_credit'
-  return source === 'wechat' || source === 'alipay' || isCard(source) ? source : 'manual'
+  return source === 'wechat' || source === 'alipay' || isCard(source) || isShop(source) ? source : 'manual'
 }
 
 export async function visibleId(db: Prisma.TransactionClient, id: string) {

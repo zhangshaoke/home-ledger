@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { IntakeError, type BillRow, type Statement } from '../parser'
 import { compact } from '../parsers/pdf'
 import { Reject, type Doc, type Parsed, type Provider, type Role, type Row } from './contract'
-import { type BankSource, providers, sourceOf, stored } from './index'
+import { type BankSource, isShop, providers, sourceOf, stored } from './index'
 import type { Span } from './overlap'
 import type { StoredFile, StoredProvider } from './stored'
 import { addDays, isDay, maskNumbers } from './values'
@@ -42,7 +42,7 @@ export function storedSpans(source: BankSource, rows: BillRow[], exportedAt: str
 }
 
 /** Whether a file prints no card number for some of its rows and nobody has said which card it is. */
-export const needsCard = ({ rows }: Statement) => rows.some(row => row.origin && !row.method)
+export const needsCard = ({ source, rows }: Statement) => !isShop(source) && rows.some(row => row.origin && !row.method)
 
 /**
  * The rows of a file, checked against everything it prints. Any doubt rejects the whole file.
@@ -50,10 +50,10 @@ export const needsCard = ({ rows }: Statement) => rows.some(row => row.origin &&
  */
 export function read(provider: Provider, doc: Doc, card = ''): Statement {
   const { product, proves } = provider
-  if (product !== 'debit' && product !== 'credit') throw new IntakeError('暂不支持这类账单')
+  if (product !== 'debit' && product !== 'credit' && product !== 'shop') throw new IntakeError('暂不支持这类账单')
   const parsed = provider.parse(doc)
   const asked = new Set<number>()
-  if (card) parsed.rows = parsed.rows.map(row => {
+  if (card && product !== 'shop') parsed.rows = parsed.rows.map(row => {
     if (row.account) return row
     asked.add(row.line)
     return { ...row, account: card }
@@ -102,6 +102,7 @@ function checkRows({ rows, period, exportedAt }: Parsed, { product }: Provider) 
       row.original && !Number.isSafeInteger(row.original.cents)) throw wrong('金额无法读取')
     if (!/^(?:\d{4})?$/.test(row.account) || row.peer !== undefined && !/^\d{4}$/.test(row.peer)) throw wrong('卡号无法读取')
     if (row.currency !== 'CNY' && !(product === 'credit' && row.currency === 'USD')) throw wrong('暂不支持这种币种的账户')
+    if (product === 'shop' ? row.account || !row.paid : row.paid || row.order || row.refunded) throw wrong('付款方式无法读取')
     // A bill counts by the day of the booking. A payment in it can be older.
     const counted = product === 'credit' ? row.postedAt : row.date
     if (period && ((counted ?? period.from) < period.from || (counted ?? row.date) > period.to)) throw wrong('日期不在账单的起止日期内')
@@ -188,6 +189,8 @@ function roleOf(provider: Provider, row: Row): Role {
   return role
 }
 
+const returned = (cents: number | undefined) => cents ? `（已退款 ${(cents / 100).toFixed(2)}）` : ''
+
 // Names of people stay on this machine. So does everything that could be one.
 const named = new Set<Role>(['person', 'own-transfer', 'loan', 'housing-fund', 'deposit', 'unknown'])
 
@@ -207,12 +210,13 @@ function billRows(provider: Provider, rows: Row[], asked: Set<number>, holder = 
     occurrences.set(identity, occurrence)
     const role = roleOf(provider, row)
     const text = { type: scrub(row.text.type), party: scrub(row.text.party), note: scrub(row.text.note) }
+    const shop = provider.product === 'shop'
     return {
-      providerId: createHash('sha256').update(`${identity}${occurrence}`).digest('hex'), originalId: '', merchantRef: '',
-      date: row.time ? `${row.date} ${row.time}` : row.date, type: text.type, status: 'posted', method: row.account,
-      counterparty: text.party, description: [text.type, text.note].filter(Boolean).join(' ') || text.party,
+      providerId: createHash('sha256').update(`${identity}${occurrence}`).digest('hex'), originalId: '', merchantRef: row.order ?? '',
+      date: row.time ? `${row.date} ${row.time}` : row.date, type: text.type, status: 'posted', method: shop ? scrub(row.paid!) : row.account,
+      counterparty: text.party, description: shop ? (text.note || text.party) + returned(row.refunded) : [text.type, text.note].filter(Boolean).join(' ') || text.party,
       direction: row.cents < 0 ? '支出' : '收入', cents: Math.abs(row.cents), fee: 0,
-      private: provider.product === 'debit' && named.has(role),
+      private: provider.product !== 'credit' && named.has(role),
       card: { currency: row.currency, postedAt: row.postedAt ?? row.date,
         ...(row.original && { originalCurrency: row.original.currency, originalCents: Math.abs(row.original.cents) }) },
       ...(row.peer && { peer: row.peer }), ...(row.balance !== undefined && { balance: row.balance }),
