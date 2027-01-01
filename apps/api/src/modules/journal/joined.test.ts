@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { FigureSource } from '@ledger/shared'
 import { connect } from '../../database'
 import { unpack } from '../../ingest/archive'
+import { csv, row } from '../../ingest/fixtures.test-helper'
 import { Imports } from '../../ingest/imports'
 import { createIntake } from '../../ingest/intake'
 import cib from '../../ingest/providers/cib-debit-xlsx/sample.test-helper'
@@ -56,6 +57,14 @@ const files = {
   jd: ['京东.csv', csvBytes(jd.file([kettle, { ...kettle, day: '2026-02-01', cents: 30_000, paid: '京东白条', order: '300000000002' },
     { day: '2026-02-15', shop: '京东金融', goods: '白条还款', cents: 10_000, way: '不计收支', paid: card, order: '300000000003' }], '2026-01-01', '2026-03-31'))] as File,
   meituan: ['美团.csv', csvBytes(meituan.file([{ day: '2026-02-06', title: '示例面馆外卖订单', cents: 2_590, paid: '美团月付', order: '400000000001' }], '2026-01-01', '2026-03-31'))] as File,
+}
+
+/** With the real program, which only CI has. */
+async function beanCheck(data: string, text: string) {
+  const program = process.env.BEAN_CHECK
+  if (!program) return
+  await writeFile(join(data, 'books.beancount'), text)
+  expect(await new Promise(done => execFile(program, ['--no-cache', join(data, 'books.beancount')], (error, out, err) => done(error ? out + err || error.message : '')))).toBe('')
 }
 
 async function books(...list: File[]) {
@@ -159,10 +168,43 @@ it('the export holds the debts at the shops, both currencies and the loan, and e
   })
   expect([...held].filter(([name]) => name.includes('示例房贷')).map(([name, cents]) => [name.split(':')[0], cents])).toEqual([['Liabilities', -79_479_220n]])
   expect(new Set(checks.map(({ commodity }) => commodity))).toEqual(new Set(['CNY', 'HKD']))
-  const program = process.env.BEAN_CHECK
-  if (!program) return
-  await writeFile(join(it.data, 'books.beancount'), text)
-  expect(await new Promise(done => execFile(program, ['--no-cache', join(it.data, 'books.beancount')], (error, out, err) => done(error ? out + err || error.message : '')))).toBe('')
+  await beanCheck(it.data, text)
+})
+
+it.each([['是另一笔 once more', 'captured'], ['是同一笔', 'not_charged']])('an answer that a later file speaks against is the same in the journal, the old figures and the export, before and after %s', async (_, action) => {
+  const order: jd.Order = { ...kettle, paid: '微信-兴业银行储蓄卡' }
+  const shop: File = ['京东.csv', csvBytes(jd.file([order, { ...order, day: '2026-02-01', cents: 30_000, paid: '京东白条', order: '300000000002' },
+    { day: '2026-02-15', shop: '京东金融', goods: '白条还款', cents: 10_000, way: '不计收支', paid: '微信支付', order: '300000000003' }], '2026-01-01', '2026-03-31'))]
+  const wallet: File = ['wechat.csv', csv([row({ id: 'w1', date: '2026-01-05 10:00:08', label: '京东', amount: '131.77', method: card }), row({ id: 'w2', date: '2026-02-15 10:00:02', label: '京东', amount: '100.00', method: card })])]
+  const it = await books(account('001 活期储蓄存款 人民币', ['2026-01-05', '财付通-示例支付公司', -13_177], ['2026-02-15', '财付通-示例支付公司', -10_000]), shop)
+  /** January, February, 白条 and the card in both ways of calculating, and the file for Beancount. */
+  const state = async () => {
+    const [journal, sums] = [await it.pages('journal'), await it.pages('sums')]
+    expect(journal).toEqual(sums)
+    // There and back changes nothing.
+    expect(await it.pages('journal')).toEqual(journal)
+    expect((await compare(await readBooks(it.db))).differences).toEqual({})
+    const text = await it.file()
+    expect(readBack(text).faults).toEqual([])
+    await beanCheck(it.data, text)
+    return [journal['2026-01'].expense.cents, journal['2026-02'].expense.cents, journal['2026-03'].accounts]
+  }
+  const asked = async () => (await it.questions()).filter(item => item.detail.startsWith('你回答过'))
+  await it.answer('possible_same_payment', 'captured')
+  await it.answer('possible_same_payment', 'captured')
+  const two = [26_354, 40_000, { 京东白条: ['credit', 'CNY', -20_000], '兴业银行 1357': ['bank', 'CNY', 20_000_000 - 23_177] }]
+  const answered = await state()
+  expect(answered).toMatchObject(two)
+  await it.add(wallet)
+  expect(await asked()).toHaveLength(2)
+  expect(await state()).toEqual(answered)
+  for (const { id, type } of await asked()) await it.inbox.find(part => part.types.includes(type))!.act(id, { action })
+  expect(await asked()).toEqual([])
+  const after = await state()
+  if (action === 'captured') expect(after).toEqual(answered)
+  else expect(after).toMatchObject([13_177, 30_000, two[2]])
+  await it.add(wallet, shop)
+  expect([await state(), await asked()]).toEqual([after, []])
 })
 
 it('says from where to where the money of a shop and of an exchange went', async () => {
