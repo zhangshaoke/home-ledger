@@ -178,7 +178,7 @@ export class Imports implements Intake {
   async replace(id: string, hash: string, plan: unknown) {
     return this.exclusive(async () => {
       const file = await this.readAgain(id, hash)
-      return this.publishOne(await retryWrite(() => this.db.$transaction(async tx => {
+      const done = await retryWrite(() => this.db.$transaction(async tx => {
         const earlier = await coveredDays(tx, [file])
         const now = await planReplacement(tx, file, earlier)
         if (now.shown.plan !== plan) throw new ConflictException('账本刚刚有变化，请重新看一遍再确认')
@@ -192,7 +192,9 @@ export class Imports implements Intake {
         const batch = await tx.importBatch.update({ where: { id }, data: { coverage: JSON.stringify(coverage) } })
         await this.pipeline?.run(tx, changed)
         return batch
-      }, { timeout: 30_000 })))
+      }, { timeout: 30_000 }))
+      this.imported?.()
+      return this.publishOne(done)
     })
   }
 

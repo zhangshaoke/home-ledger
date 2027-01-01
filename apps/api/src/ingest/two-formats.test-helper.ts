@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { connect } from '../database'
 import { MatchingContributor } from '../modules/inbox/matching-contributor'
+import { expectSameBooks } from '../modules/journal/compare.test-helper'
 import { CardInbox } from './card-question'
 import { type Dump, type File, restore } from './identity.test-helper'
 import { digest } from './archive'
@@ -27,7 +28,12 @@ beforeAll(async () => {
   execFileSync('pnpm', ['migrate'], { env: { ...process.env, DATABASE_URL: `file:${template}` } })
   parse = (jest.requireActual(resolve('dist/ingest/imports.js')) as { parseInWorker: typeof parseInWorker }).parseInWorker
 })
-afterEach(async () => { for (const db of open.splice(0)) await db.$disconnect() })
+afterEach(async () => {
+  for (const db of open.splice(0)) {
+    await expectSameBooks(db)
+    await db.$disconnect()
+  }
+})
 afterAll(async () => { await rm(root, { recursive: true, force: true }) })
 
 /** old: the stored books of version 1.0.0 to begin with, see identity.test.ts. */
@@ -39,11 +45,14 @@ export async function books(old?: string) {
   const db = await connect('file:' + file)
   open.push(db)
   const { matching, categories, pipeline } = createIntake(db, data)
-  const imports = new Imports(db, data, parse, pipeline)
+  const changed = jest.fn()
+  const imports = new Imports(db, data, parse, pipeline, changed)
   const cards = new CardInbox(db, imports)
   const inbox = new MatchingContributor(db, matching, pipeline, categories)
   return {
     db, inbox, imports, matching, categories,
+    /** Called when the books have to be compared again. */
+    changed,
     /** What the page shows before, and the result. */
     async replace([, bytes]: File, change?: () => Promise<unknown>) {
       const id = digest(bytes)

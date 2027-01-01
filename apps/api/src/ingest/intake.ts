@@ -8,7 +8,7 @@ import { Imports } from './imports'
 import { peopleStage } from './people'
 import { createPipeline } from './pipeline'
 
-/** imported: called after each import, when its rows are in the books. */
+/** imported: called after each import and each change to another format, when the rows are in the books. */
 export function createIntake(db: PrismaClient, dataDir: string, imported?: () => void) {
   const matching = new Matching()
   const categories = new CategoriesService(db)

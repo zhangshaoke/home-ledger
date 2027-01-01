@@ -98,6 +98,23 @@ describe('the days of one format from another one', () => {
     await expect(it.imports.replacement('../x', 'x')).rejects.toThrow('Not Found')
   })
 
+  test('the books are compared again after it, once its rows are in, and not when it is refused', async () => {
+    const it = await books()
+    await it.upload(bill([...one, ['01/09', '01/10', '示例书店', 700]]))
+    const file = csv([before, ...one, after])
+    await it.upload(file)
+    it.changed.mockClear()
+    const id = digest(file[1])
+    await expect(it.imports.replace(id, id, 'an old plan')).rejects.toThrow('账本刚刚有变化')
+    expect(it.changed).not.toHaveBeenCalled()
+    // Seen from outside of the transaction, as the comparison does.
+    let seen: Promise<string[]> | undefined
+    it.changed.mockImplementation(() => { seen = formats(it) })
+    await it.replace(file)
+    expect(it.changed).toHaveBeenCalledTimes(1)
+    expect(new Set(await seen)).toEqual(new Set(['cmb-credit-csv']))
+  })
+
   test('a payment that the daily mail also has goes back to the daily mail', async () => {
     const it = await books()
     const extra: Row = ['01/09', '01/10', '示例书店', 700]
