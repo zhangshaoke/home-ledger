@@ -39,6 +39,8 @@ pnpm test:scripts
 
 `pnpm test` 会启动编译后的服务，所以要先 `pnpm build`。它使用临时数据库，不碰你的数据。
 
+想用自己的账本核对复式记账和页面上的数字：`pnpm --filter @ledger/api check-books 文件`，文件用每天的备份。它只读取文件，只显示数量和种类，不显示金额和名字。
+
 用虚构账本和自己的 DeepSeek key 试「问账本」：`DEEPSEEK_API_KEY=… node apps/api/scripts/try-chat.mjs`。会产生少量费用。
 
 ## 桌面版

@@ -1,5 +1,5 @@
 import type {
-  Advice, AiChanges, AiProgress, AiUndoResult, ChatEvent, ChatMessage, AccountDetail, AccountInput, AccountSummary, AccountsOverview, BooksCheck, FamilyLogin, Role, CategoryDetail, CategoryKind, CategoryNode, CategorySummary,
+  Advice, AiChanges, AiProgress, AiUndoResult, ChatEvent, ChatMessage, AccountDetail, AccountInput, AccountSummary, AccountsOverview, BooksCheck, FamilyLogin, FigureSource, Role, CategoryDetail, CategoryKind, CategoryNode, CategorySummary,
   HoldingInput, HoldingView, DailyImports, ImportBatch, InboxActionInput, InboxItem, MailboxInput, MailboxSettings, McpAccess, McpToken, Overview, OwnerLogin, Setup, Period, Recurring, RecurringInput,
   HideInput, Rule, RuleInput, Settings, SettingsPatch, SnapshotInput, SnapshotResult, Trade, TradeInput, TransactionHiding, TransactionPatch,
   TransactionsPage, TransactionView, Utilities, UtilityBillsInput, UtilityReadingInput, UtilityTariffInput, VisibleInvestments,
@@ -87,6 +87,7 @@ export const api = {
   settings: () => request<Settings>('/settings'),
   aiProgress: () => request<AiProgress>('/settings/ai-progress'),
   booksCheck: () => request<BooksCheck>('/settings/books'),
+  chooseFigures: (source: FigureSource) => request<BooksCheck>('/settings/books', json({ source }, 'PUT')),
   setDeepSeekKey: (key: string) => request<Settings>('/settings/deepseek-key', json({ key }, 'PUT')),
   deleteDeepSeekKey: () => request<Settings>('/settings/deepseek-key', deleteMethod),
   ownerLogin: () => request<OwnerLogin>('/settings/password'),

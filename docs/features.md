@@ -38,6 +38,7 @@ Common ones are:
 - It is not known which account paid
 - The category of a merchant cannot be judged at all
 - A balance does not fit the transactions
+- The two sides of a transaction are not equal, called 「未平」. The figures it touches are marked as preliminary
 - The balance of electricity, gas or phone is about to run out
 
 Transfers, red packets and QR code payments to people are put together as one item. Choose the category once. If single ones are different, change them in 「流水」 (Transactions).
@@ -48,7 +49,7 @@ Transfers, red packets and QR code payments to people are put together as one it
 
 ![Overview: net worth, income, spending and what is left](images/overview-1440.png)
 
-- 「**净资产**」 (Net worth): everything you have minus what you owe, with a chart. 「净资产变动明细」 (Changes in net worth) explains why it changed.
+- 「**净资产**」 (Net worth): everything you have minus what you owe, with a chart. 「净资产变动明细」 (Changes in net worth) explains why it changed, for example by income, spending, investment gain, payments booked in another period, or spending from an unknown account.
 - 「**收入**」, 「**支出**」, 「**结余**」, 「**投资收益**」 (Income, spending, what is left, investment gain): how much in this period, and whether more or less than in the one before.
 - 「**储蓄率**」 (Savings rate): how much of your income you kept. You can set a goal in 「设置」 (Settings).
 - 「**支出节奏**」 (Pace of spending): whether the money of this period goes fast or slowly.
@@ -62,7 +63,7 @@ Transfers and credit card repayments are neither income nor spending. Refunds ar
 
 ![Transactions: date, account, category and amount of each one](images/transactions-1440.png)
 
-- 「**编辑**」 (Edit): change the category or write a note.
+- 「**编辑**」 (Edit): see from where to where the money went, change the category or write a note. On a phone, opening a transaction shows it too.
 - 「**合并**」 (Merge): merge two transactions by hand if they are really the same one. You can undo this later.
 - 「**隐藏**」 (Hide): no longer show this transaction.
 
@@ -237,6 +238,7 @@ The desktop app can only be opened on its own computer. If your family should lo
 | 「修改登录密码」 (Change the login password) | Asks for the old password first. Afterwards you must log in again on your other devices, and your family is not affected |
 | 「家人登录」 (Family login) | Set, change or remove the password of your family |
 | 「连接 AI 工具（MCP）」 (Connect AI tools) | Create and revoke tokens, view and undo changes by AI |
+| 「记账核对」 (Check of the books) | The figures on the pages come from double entry. Every day the ledger calculates them again in the old way. Here you see whether both agree, and you can go back to the old way |
 
 「退出」 (Log out) at the top right of the page ends the current login.
 

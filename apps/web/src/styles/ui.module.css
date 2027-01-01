@@ -336,7 +336,7 @@ summary { cursor: pointer; }
 .compactForm { width: fit-content; max-width: 100%; }
 .inlineForm.compactForm { width: min(100%, 36rem); grid-template-columns: minmax(0, 1fr) max-content; }
 .compactForm > button { justify-self: start; }
-.mobileEntry { display: none; }
+.mobileEntry, .entryFlow { display: none; }
 @media (960px <= width < 1200px) {
   .holdingTable { font-size: .8rem; }
   .holdingTable :is(th, td) { padding-inline: .23rem; }
@@ -353,6 +353,7 @@ summary { cursor: pointer; }
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .4rem;
   }
   .mobileEntry strong { overflow-wrap: anywhere; }
+  .transactionsTable .transactionRow[data-expanded="true"] .entryFlow { display: block; }
   .transactionsTable .transactionDate, .transactionsTable .transactionAccount { color: var(--muted); font-size: .76rem; }
   .transactionsTable .transactionCategory { grid-row: 2; grid-column: 2; }
   .transactionsTable .transactionAccount { grid-row: 2; grid-column: 3; }

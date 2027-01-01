@@ -4,8 +4,8 @@ import type { Prisma, PrismaClient } from '../../generated/client'
 import { factsOf, readAround } from '../advice/facts'
 import { judge } from '../advice/findings'
 import { investmentsOf, clearingOf, linkedOf, readHoldings } from '../investments/source'
-import { holdingView, periodResult, marked, returnSincePurchase, sharesAt } from '../investments/valuation'
-import { groupOf, isTransit, LedgerMetrics, monthRange, readRows, shanghaiToday } from '../metrics/metrics.service'
+import { figuresOf, holdingView } from '../investments/valuation'
+import { groupOf, isTransit, LedgerMetrics, monthRange, readRows, shanghaiToday } from '../metrics/ledger'
 import { JournalHoldings, JournalLedger, named } from './figures'
 import { journal, lackOf, type Books, type Entry } from './journal'
 
@@ -58,7 +58,8 @@ export async function compare(books: Moment, entries: Entry[] = journal(books)):
   for (const entry of entries) check('entry', `${entry.kind} ${entry.id}`, '', lackOf(entry.lines).map(([currency, cents]) => `${cents} ${currency}`).join())
 
   const old = sumsOf(books)
-  const now = new JournalLedger(books, [], entries)
+  // An entry that lacks something is one difference, not one in every figure that it touches.
+  const now = new JournalLedger(books, { entries, mark: false })
   const holdings = new JournalHoldings(entries, books)
   const people = [...new Set(books.accounts.flatMap(({ person, personId }) => person === undefined ? [] : personId as PersonId))]
   const months = old.months(books.today.slice(0, 7))
@@ -83,10 +84,8 @@ export async function compare(books: Moment, entries: Entry[] = journal(books)):
     check('balance', name, balances(await old.groups(to)), balances(await now.groups(to)))
     for (const person of people) check('person', `${name} ${person}`, totals(await old.netWorth(to, person)), totals(await now.netWorth(to, person)))
     await bridge(range)
-    check('holding', name, Object.fromEntries(books.positions.filter(({ trades }) => trades.some(trade => trade.type === 'opening' && trade.date <= to)).map(position => {
-      const { cost, holding, realized } = returnSincePurchase(position, to)
-      return [position.id, { shares: sharesAt(position.trades, to), value: marked(position, to), cost, holding, realized, earned: periodResult(position, range.from, to).result }]
-    })), Object.fromEntries(holdings.each(range.from, to).map(({ id, ...item }) => [id, item])))
+    check('holding', name, Object.fromEntries(books.positions.filter(({ trades }) => trades.some(trade => trade.type === 'opening' && trade.date <= to)).map(position => [position.id, figuresOf(position, range.from, to)])),
+      Object.fromEntries(holdings.each(range.from, to)))
     for (const account of old.accounts) {
       if (isTransit(account) || groupOf(account) === 'invest') continue
       const text = (ledger: LedgerMetrics) => {
@@ -100,12 +99,15 @@ export async function compare(books: Moment, entries: Entry[] = journal(books)):
     check('explanation', snapshot.id, old.snapshotCheck(account, snapshot), now.snapshotCheck(account, snapshot))
   }
   check('due', 'today', old.repayments(books.today), now.repayments(books.today))
-  const shares = { holdingsAt: async (date: string) => books.positions.filter(({ trades }) => trades.some(trade => trade.type === 'opening' && trade.date <= date)).map(position => holdingView(position, date, date)) }
-  const findings = async (ledger: LedgerMetrics) => {
-    const { facts, history } = await factsOf(ledger, books.around, shares, books.today)
+  const findings = async (ledger: LedgerMetrics, figures?: JournalHoldings) => {
+    const holdingsAt = async (date: string) => {
+      const all = figures?.each(date, date)
+      return books.positions.filter(({ trades }) => trades.some(trade => trade.type === 'opening' && trade.date <= date)).map(position => holdingView(position, date, date, all?.get(position.id)))
+    }
+    const { facts, history } = await factsOf(ledger, books.around, { holdingsAt }, books.today)
     return { ...judge(facts), history }
   }
-  check('finding', 'today', await findings(old), await findings(now))
+  check('finding', 'today', await findings(old), await findings(now, holdings))
   return result
 
   async function bridge(range: { name: string; from: string; to: string }) {

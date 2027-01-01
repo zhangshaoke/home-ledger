@@ -9,7 +9,7 @@ import { HideTransaction } from '../hide-transaction'
 import { useTransactions } from '../hooks'
 import { useIsOwner } from '../role'
 import { Link, useSearch } from '../router'
-import { TransactionRow, transactionColumns } from '../transaction-row'
+import { flowText, TransactionRow, transactionColumns } from '../transaction-row'
 import styles from '../styles/ui.module.css'
 
 export function TransactionsPage() {
@@ -84,7 +84,7 @@ export function Edit({ entry, close }: { entry: TransactionView; close: () => vo
           saveAsRule: { field: 'counterparty', op: 'equals', value: entry.counterparty, categoryId },
         } : {}) })
     }}>
-      <p>{entry.counterparty || entry.description}</p>
+      <p>{entry.counterparty || entry.description}{entry.flow && <small className={styles.detail}>{flowText(entry)}</small>}</p>
       <Select label="分类" name="category" options={categories.data?.filter(item => mayRepay || item.id !== loanPrincipal) ?? []} value={entry.categoryId ?? ''} empty="待分类" onChange={setChosen} />
       {chosen === loanPrincipal && <p className={styles.note}>只对这一笔生效，不再计入支出。贷款余额请在「账户」里更新。</p>}
       <label>备注<textarea className={styles.input} name="note" defaultValue={entry.note ?? ''} rows={3} /></label>
