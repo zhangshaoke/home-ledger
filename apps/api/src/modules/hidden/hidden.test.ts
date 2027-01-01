@@ -229,7 +229,8 @@ it('compares the journal with the page at the start and after each import', asyn
 
 it('gives the books as a file, which stays nowhere else', async () => {
   await household()
-  const files = async () => (await readdir(data, { recursive: true })).filter(name => !name.startsWith('ledger.db')).sort()
+  // The comparison of the books may still be writing its result.
+  const files = async () => (await readdir(data, { recursive: true })).filter(name => !name.startsWith('ledger.db') && !name.startsWith('books-check.json')).sort()
   const before = await files()
   const response = await send('/export')
   expect([response.status, response.headers.get('content-type'), response.headers.get('content-disposition'), response.headers.get('cache-control')])
