@@ -53,8 +53,8 @@ describe('a loan on the pages', () => {
     const { text } = render(<LoanStats view={{ ...view, repaidCents: null, interestCents: null, openCents: 260_000 }} />)
     expect(text).toContain('已还本金等账单')
     expect(text).toContain('利息等账单')
-    expect(text).toContain('有 ¥2,600.00 还没有对应的还款')
-    expect(render(<LoanNotice loan={{ ...note, waiting: true, home: true }} />).text).toBe('负债里有贷款 ¥797,400.00，从 2026年10月31日填的剩余本金估算。有一笔还款还没导入，等账单。')
+    expect(text).toContain('剩余本金和已导入的还款差 ¥2,600.00')
+    expect(render(<LoanNotice loan={{ ...note, waiting: true, home: true }} />).text).toBe('负债里有贷款 ¥797,400.00，从 2026年10月31日填的剩余本金估算。它和已导入的还款还对不上，等账单。')
     expect(render(<LoanNotice loan={null} />).text).toBe('')
   })
 
@@ -63,7 +63,7 @@ describe('a loan on the pages', () => {
       yearChange: { cents: null, partial: true, reasons: ['loan_not_counted'] }, bridge: { ...overview.netWorth.bridge, named: [{ key: 'loan_repaid', value: whole(260_000) }, { key: 'loan_start', value: whole(-80_000_000) }, { key: 'loan_open', value: whole(1) }] } } }
     const { text } = render(<OverviewPage />, [[['overview', 'month', '2026-12'], data]])
     for (const words of ['其中还本金约 ¥2,600', '年初至今不比较，中间开始记房贷', '房子的价值没有算进净资产', '还本金', '开始记房贷', '贷款等账单', '未计房贷']) expect(text).toContain(words)
-    expect([null, { cents: null, estimated: false }, { cents: 260_000, estimated: false }].map(repaidText)).toEqual(['', ' · 其中还本金等下次填剩余本金后才知道', ' · 其中还本金 ¥2,600'])
+    expect([null, { cents: null, estimated: false }, { cents: 260_000, estimated: false }].map(repaidText)).toEqual(['', ' · 其中还本金还不知道', ' · 其中还本金 ¥2,600'])
     expect(render(<Change value={whole(500)} />).text).toBe('+¥5')
   })
 

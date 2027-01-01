@@ -9,7 +9,7 @@ import { Money, money, ReadState, today } from './display'
 import { cents, Dialog, field, SaveForm, Select } from './forms'
 import { useRefresh } from './hooks'
 import { useIsOwner } from './role'
-import { Link } from './router'
+import { Link, useRoute } from './router'
 import styles from './styles/ui.module.css'
 
 const longDate = (date: string) => { const [year, month, day] = date.split('-').map(Number); return `${year}年${month}月${day}日` }
@@ -19,7 +19,7 @@ export const principalHint = '它表示当天结束时的数字：当天还了�
 /** What the debt is, and what net worth does not know about the home. */
 export function LoanNotice({ loan }: { loan: LoanNote | null }) {
   if (!loan) return null
-  return <p className={styles.note}>负债里有贷款 {money(loan.cents)}，{loan.estimated ? `从 ${longDate(loan.date)}填的剩余本金估算` : `是 ${longDate(loan.date)}填的剩余本金`}。{loan.waiting && '有一笔还款还没导入，等账单。'}
+  return <p className={styles.note}>负债里有贷款 {money(loan.cents)}，{loan.estimated ? `从 ${longDate(loan.date)}填的剩余本金估算` : `是 ${longDate(loan.date)}填的剩余本金`}。{loan.waiting && '它和已导入的还款还对不上，等账单。'}
     {!loan.home && '房子的价值没有算进净资产。'}</p>
 }
 export const LoanPills = ({ loan }: { loan: LoanNote }) => <>{loan.estimated && <Pill>估算</Pill>}{loan.waiting && <Pill tone="orange">等账单</Pill>}</>
@@ -145,7 +145,7 @@ export function LoanStats({ view }: { view: LoanView }) {
       <div><small>年利率</small><strong>{view.rate === null ? '没填' : view.rate + '%'}</strong></div>
     </div>
     <small>已还本金和利息从 {since}算起{view.estimated && '，含估算'}。</small>
-    {view.openCents !== 0 && <p className={styles.note}>有 {money(Math.abs(view.openCents))} 还没有对应的还款。导入付款账户的账单后会自动对上。</p>}
+    {view.openCents !== 0 && <p className={styles.note}>剩余本金和已导入的还款差 {money(Math.abs(view.openCents))}。付款账户的账单都导入以后还对不上，会在待处理里问你。</p>}
   </>
 }
 
@@ -166,7 +166,7 @@ function LoanHistory({ view }: { view: LoanView }) {
     </Card>
     <Card title="设置">
       <p className={styles.muted}>{view.payees.length ? <>每月自动算作还款的：{view.payees.map(({ payee, cents }) => `${payee} ${money(cents)}`).join('、')}。其他像还贷款的流水会在待处理里问你。</> : '还没有自动算作还款的流水。像还贷款的流水会在待处理里问你。'}</p>
-      <div className={styles.actions}><Button secondary onClick={() => setDialog('rate')}>{view.rate === null ? '填年利率' : '利率变了'}</Button><Button secondary onClick={() => setDialog('remove')}>不再记这笔贷款</Button></div>
+      <div className={`${styles.actions} ${styles.sectionGap}`}><Button secondary onClick={() => setDialog('rate')}>{view.rate === null ? '填年利率' : '利率变了'}</Button><Button secondary onClick={() => setDialog('remove')}>不再记这笔贷款</Button></div>
     </Card>
     {dialog === 'rate' && <Dialog title="年利率" close={close}><SaveForm done={close} save={form => api.setLoanRate(view.id, { rate: Number(field(form, 'rate').replace('%', '')), from: field(form, 'from') || today() })}>
       <label>年利率（%）<Input name="rate" inputMode="decimal" autoComplete="off" required placeholder="3.6" /></label>
@@ -187,9 +187,16 @@ function RemoveLoan({ view, close }: { view: LoanView; close: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const refresh = useRefresh()
+  const { navigate } = useRoute()
   async function remove() {
     setBusy(true)
-    try { await api.removeLoan(view.id); close(); await refresh() }
+    try {
+      await api.removeLoan(view.id)
+      close()
+      // An account that only the loan made is gone.
+      if (!view.converted) navigate('/accounts', true)
+      await refresh()
+    }
     catch (error) { setError(message(error)); setBusy(false) }
   }
   return <Dialog title="不再记这笔贷款" close={close} drawer>

@@ -60,8 +60,8 @@ export function OverviewPage() {
               <div><small>资产</small><strong><Money value={data.netWorth.assets} whole notice={false} /></strong></div>
               <div><small>负债</small><strong><Money value={data.netWorth.liabilities} whole notice={false} /></strong></div>
             </div>
-            <LoanNotice loan={data.netWorth.loan} />
             <Composition data={data.netWorth} />
+            <LoanNotice loan={data.netWorth.loan} />
           </div>
           <AreaChart label="净资产趋势" lastCallout points={asPoints(range === 'all' ? data.netWorth.series : data.netWorth.series.slice(-Number(range)))} />
         </div>
@@ -126,7 +126,7 @@ export function OverviewPage() {
 }
 
 /** The whole instalment is spending. This says how much of it paid back a loan. */
-export const repaidText = (repaid: Overview['expense']['repaid']) => !repaid ? '' : repaid.cents === null ? ' · 其中还本金等下次填剩余本金后才知道' : ` · 其中还本金${repaid.estimated ? '约 ' : ' '}${wholeYuan(repaid.cents)}`
+export const repaidText = (repaid: Overview['expense']['repaid']) => !repaid ? '' : repaid.cents === null ? ' · 其中还本金还不知道' : ` · 其中还本金${repaid.estimated ? '约 ' : ' '}${wholeYuan(repaid.cents)}`
 
 const partNames: Record<BridgePart, string> = {
   timing: '跨期入账', unknown_account: '付款账户不明', by_hand: '手动账户的流水', not_yet: '还没到日子的转账', loan_repaid: '还本金', loan_start: '开始记房贷', loan_open: '贷款等账单', open: '未平',

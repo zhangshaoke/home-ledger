@@ -30,7 +30,7 @@ export function loansInbox(db: PrismaClient, metrics: MetricsService, loans: Loa
       if (!view) continue
       const gone = late.get(row.id)
       items.push({ id: 'loan_payment:' + row.id, type: 'loan_payment', title: view.counterparty || view.description || '一笔还款', month: row.date.slice(0, 7), createdAt: row.date,
-        detail: gone ? `「${nameOf(gone)}」已经还清，这笔钱是之后付的。如果还没还清，请在「账户」里填新的剩余本金。` : '这笔可能是还贷款，金额和平时不一样，或者不止一笔贷款对得上。',
+        detail: gone ? `「${nameOf(gone)}」已经还清，这笔钱是之后付的。如果还没还清，请在「账户」里填新的剩余本金。` : `${row.date.slice(0, 10)} 付了 ${yuan(row.cents)}，可能是还贷款：金额和平时不一样，或者不止一笔贷款对得上。`,
         transactions: [view], batchId: null, accountId: null, actions: [
           ...gone ? [] : ledger.loans.flatMap(({ loan }) => [action('loan:' + loan.id, `是「${nameOf(loan.id)}」的还款`),
             ...row.principal || !merchantKey(row.counterparty) ? [] : [action('usual:' + loan.id, `是「${nameOf(loan.id)}」的还款，以后这个金额都是`)]]),
