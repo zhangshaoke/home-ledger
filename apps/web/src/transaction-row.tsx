@@ -26,6 +26,7 @@ const reasons: Record<string, string> = {
   fund_in_transit: '基金交易暂按成本计入在途资金',
   unconfirmed_daily_row: '月账单里没有这笔，可能已撤销',
   possible_same_payment: '账本里有一笔很像的，可能是同一笔',
+  possible_exchange: '同一时间两种币种一出一进，可能是自己换汇',
   foreign_unbilled: '人民币金额以月账单为准',
   unlinked_refund: '退款原单待核对',
 }

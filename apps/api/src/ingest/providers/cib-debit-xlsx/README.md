@@ -10,6 +10,8 @@
 - **Identity:** day, amount, currency, balance and 「摘要」.
 - **Left out:** rows with zero as amount. They are counted.
 - **Card number:** a file without it is accepted, and the ledger asks which card it is. An unreadable one is refused.
-- **Refused:** the accounts in Hong Kong dollars, US dollars and other currencies under the same card, and time deposits.
+- **Currency:** the third word of 「卡内账户」, such as 「002 活期储蓄存款 港币 现汇」. Each currency under the card has a file and an account of its own: yuan, Hong Kong dollars, US dollars.
+- **Exchange:** 购汇 and 结汇 are a transfer between two own accounts, never income or spending. Each side stays open, because the amounts are not equal.
+- **Refused:** accounts in any other currency, and time deposits.
 
 **Real statement:** none read yet. Column names and words come from double-entry-generator, some ordinary words for 「摘要」 such as 贷款还款 are our own.

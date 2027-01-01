@@ -11,7 +11,7 @@ const beside = ({ rows }: Top, name: string) => rows.find(cells => cells[0] === 
 const plain = (text: string) => text.normalize('NFKC').replace(/\s/g, '')
 
 const table = tableProvider({
-  id: 'cib-debit-xlsx', code: 'cib', bank: '兴业银行', product: 'debit', proves: ['balance'],
+  id: 'cib-debit-xlsx', code: 'cib', bank: '兴业银行', product: 'debit', proves: ['balance'], currencies: ['HKD', 'USD'],
   // A card has accounts beside each other, such as 001 活期储蓄存款 人民币, with a file for each of them. Time deposits are another product.
   title: /兴业银行交易明细[\s\S]*卡内账户 \S+ 活期/,
   columns: ['交易时间', '记账日', '支出', '收入', '账户余额', '摘要', '对方户名', '对方银行', '对方账号', '用途', '交易渠道', '备注'],

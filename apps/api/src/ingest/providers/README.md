@@ -33,6 +33,7 @@ The folder is `<code>-<product>-<file>`, with `-2` and so on for a later format:
 | `ccb` | 建设银行 | `bocom` | 交通银行 | `cib` | 兴业银行 |
 | `abc` | 农业银行 | `citic` | 中信银行 | `cgb` | 广发银行 |
 | `cmb` | 招商银行 | `cmbc` | 民生银行 | `ceb` | 光大银行 |
+| `hsbchk` | 香港汇丰银行 | `bmo` | 蒙特利尔银行 | `td` | 道明银行 |
 
 Six folders have a `stored.ts` instead of `provider.ts`: WeChat, Alipay and the formats of 招商银行 and 广发银行 that version 1.0 read. Their rows are in books that exist, so they make them by themselves as before (see [`stored.ts`](stored.ts)), and `identity.test.ts` compares them with the rows of 1.0.0. Do not copy from them. They also say how the mailbox knows their bills (`mail`). A new format of these banks is a normal folder with their `code`.
 
@@ -76,7 +77,7 @@ Every piece of text has to find its place, or the file is refused. So list in `o
 ## A row
 
 - `cents`: **above zero when the account has more or owes less.** Most card bills print it the other way round.
-- `currency` is that of the account. What the shop charged abroad goes into `original`, with the same sign. Today an account has to be in `CNY`, or on a credit card in `USD`. Anything else is refused.
+- `currency` is that of the account. What the shop charged abroad goes into `original`, with the same sign. An account can be in `CNY`, and a credit card in `USD`. For any other currency, list it in `currencies`, and only if the file proves it. Anything else is refused. Each currency of a card becomes an account of its own, such as `bank:兴业银行:1357:HKD`. If the file prints no currency at all, say in the README of the folder as what it is read.
 - `date` is the day of the payment. `postedAt` is the day on which a card bill counts it. Fill it whenever it is printed.
 - `account`: the last four digits of this card, `''` if the file prints none. Never take them from somewhere else, such as the name of the file. The upload then waits with the question 「这是哪张卡的账单？」, books nothing, and is read again with the answer, so that `account` is in the identity as in every other format.
 - `balance`: after this row, a debt below zero. In all rows or in none.
@@ -143,7 +144,7 @@ Two formats often share too little, such as the PDF and the CSV of `cmb_debit`. 
 
 A file without a card number needs nothing special: the common test answers the question.
 
-`cells(from, to)` builds the file for the payments of these days. Balances continue and totals fit, as if somebody had downloaded two periods. Include two equal payments on one day, money back, every sign, a foreign payment, and each role that the format can have. Use the order, the empty lines, the dashes and the padding of the real format. `amounts` are the columns that the proofs protect. `write` draws the cells for a PDF or a mail: [`pdf()`](../parsers/cmb-debit.test-helper.ts) makes one from text and places. There, the rows have to follow the column names directly. `rejects` are broken files that only your format can have.
+`cells(from, to)` builds the file for the payments of these days. Balances continue and totals fit, as if somebody had downloaded two periods. Include two equal payments on one day, money back, every sign, a foreign payment, and each role that the format can have. Use the order, the empty lines, the dashes and the padding of the real format. `amounts` are the columns that the proofs protect. If the file prints no column names, `columns` says what stands where. `write` draws the cells for a PDF or a mail: [`pdf()`](../parsers/cmb-debit.test-helper.ts) makes one from text and places. There, the rows have to follow the column names directly. `rejects` are broken files that only your format can have.
 
 The common test then checks by itself: exactly one provider knows the file, `expected.json`, a further title line, a column renamed, missing or added, every row removed, repeated, cut, unreadable or changed by one digit, that you import only these files, no long numbers, the books to the cent, and overlapping files in both orders.
 

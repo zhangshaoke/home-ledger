@@ -1,0 +1,170 @@
+{
+  "source": "bmo_credit",
+  "exportedAt": "2026-01-28",
+  "rows": [
+    {
+      "providerId": "c1ac0779bf7d40fee2ed274ac39ecfdfdd9dc752d55510310cbddfd97683eece",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "",
+      "status": "posted",
+      "method": "8765",
+      "counterparty": "EXAMPLE WHOLESALE W54 EXAMPLE CITY BC",
+      "description": "EXAMPLE WHOLESALE W54 EXAMPLE CITY BC",
+      "direction": "支出",
+      "cents": 327,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-03"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "bmo-credit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "328068c470952dac10a3e9ffd3237f18babe31472b16a5da7d87d2e2b6a81d0c",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "",
+      "status": "posted",
+      "method": "8765",
+      "counterparty": "EXAMPLE WHOLESALE W54 EXAMPLE CITY BC",
+      "description": "EXAMPLE WHOLESALE W54 EXAMPLE CITY BC",
+      "direction": "支出",
+      "cents": 327,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-03"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "bmo-credit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "a1d7919d0ab55a97db3ef1836002d42faee346cca77ff21a77c71ea0a0474445",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-06",
+      "type": "",
+      "status": "posted",
+      "method": "8765",
+      "counterparty": "E&T SUPERMARKET #026 EXAMPLE CITY BC",
+      "description": "E&T SUPERMARKET #026 EXAMPLE CITY BC",
+      "direction": "支出",
+      "cents": 600,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-09"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "bmo-credit-csv",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "a1b7480c90c32162219aede54b790d14d32765434d3c9ddbb9e8d433fd0bff63",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12",
+      "type": "",
+      "status": "posted",
+      "method": "8765",
+      "counterparty": "PAYMENT RECEIVED - THANK YOU",
+      "description": "PAYMENT RECEIVED - THANK YOU",
+      "direction": "收入",
+      "cents": 92700,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-12"
+      },
+      "role": "other-repayment",
+      "origin": {
+        "provider": "bmo-credit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "ef407fb15d6451502ff12152c6ebcdf154f67667f77ca5993f06bb8f785ba0f5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15",
+      "type": "",
+      "status": "posted",
+      "method": "8765",
+      "counterparty": "EXAMPLE WHOLESALE W54 EXAMPLE CITY BC",
+      "description": "EXAMPLE WHOLESALE W54 EXAMPLE CITY BC",
+      "direction": "收入",
+      "cents": 327,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-16"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bmo-credit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "93a39039b0f6c6924a076ef7b67167ddcd6a3b5447f0cd81fd7945ec57c7f0b9",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-27",
+      "type": "",
+      "status": "posted",
+      "method": "8765",
+      "counterparty": "EXAMPLE AIRLINES EXAMPLE CITY BC",
+      "description": "EXAMPLE AIRLINES EXAMPLE CITY BC",
+      "direction": "支出",
+      "cents": 123456,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-28"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "bmo-credit-csv",
+        "line": 10
+      }
+    }
+  ],
+  "parsed": 6,
+  "skipped": 1,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "bmo-credit-csv",
+    "source": "bmo_credit",
+    "spans": [
+      {
+        "account": "8765",
+        "currency": "CAD",
+        "by": "posted",
+        "from": "2026-01-03",
+        "to": "2026-01-28",
+        "wholeFrom": "2026-01-04",
+        "wholeTo": "2026-01-27"
+      }
+    ]
+  }
+}

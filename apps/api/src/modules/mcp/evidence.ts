@@ -277,7 +277,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
             ...(id === root ? { shown: true } : { shown: false, merged_by: decision?.status === 'confirmed' ? by('match_decisions', decision.id) ?? 'owner' : 'ledger' }),
           }
         }),
-        corrections: corrections.map(({ eventId, field, value }) => ({ copy: shortId(eventId), what: { state: 'charged or not', account: 'account', counterpart: 'other account', parent: 'refund of' }[field] ?? field,
+        corrections: corrections.map(({ eventId, field, value }) => ({ copy: shortId(eventId), what: { state: 'charged or not', account: 'account', counterpart: 'other account', parent: 'refund of', exchange: 'exchange with' }[field] ?? (field.startsWith('no_exchange:') ? 'no exchange with' : field),
           value: field === 'state' ? value === 'posted' ? 'charged' : 'not charged' : field === 'account' ? plain(accountLabel(ledger.accounts.find(account => account.id === value) ?? { name: value }))
             : field === 'counterpart' ? 'not in the books' : hidden.has(value) ? null : shortId(value), by: by('owner_corrections', `${eventId} ${field}`) ?? 'owner' })),
         refund_of: parentRoot && !hidden.has(parentRoot) ? shortId(parentRoot) : null,

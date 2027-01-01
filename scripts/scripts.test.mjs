@@ -62,12 +62,12 @@ test('names the file of every bank on the import page and in the guides', () => 
   assert.ok(banks.length > 20)
   const [pageZh, pageEn, listZh, listEn] = ['docs/statements.zh-CN.md', 'docs/statements.md', 'README.zh-CN.md', 'README.md'].map(read)
   for (const { name, older, bank, product } of banks) {
-    const card = { debit: '储蓄卡', credit: '信用卡' }[product]
+    const card = { debit: '储蓄卡', credit: '信用卡', shop: '' }[product]
     const shown = statementFiles.filter(item => item.name.startsWith(bank) && item.name.includes(card))
     assert.ok(shown.some(item => older || item.unconfirmed), `${name}: import page`)
     assert.ok(pageZh.includes(`**${bank}${card}**`), `${name}: Chinese guide`)
-    assert.ok(pageEn.includes(`(${bank}) ${product} card**`), `${name}: English guide`)
-    assert.match(listZh, new RegExp(`^\\| ${bank}.*${card}.* \\|`, 'm'), `${name}: Chinese README`)
+    assert.ok(pageEn.includes(product === 'shop' ? `(${bank})**` : `(${bank}) ${product} card**`), `${name}: English guide`)
+    assert.match(listZh, new RegExp(`^\\| .*${bank}.*${card}.* \\|`, 'm'), `${name}: Chinese README`)
     assert.ok(listEn.includes(`(${bank})`), `${name}: English README`)
   }
   // Only what version 1.0 read was compared with real files.

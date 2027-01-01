@@ -89,7 +89,7 @@ const change = (from: string | RegExp, to: string) => whole.map(row => row.map(c
 export default {
   file: '交易流水明细.pdf', cells, write: cells => wide(draw(cells)), amounts: ['金额', '余额'],
   rejects: {
-    'an account in US dollars': change(/^人民币$/, '美元'),
+    'an account in Korean won': change(/^人民币$/, '韩元'),
     'two currencies': whole.map((row, i) => i === 6 ? row.map(cell => cell.replace(/^人民币$/, '美元')) : row),
     'an unknown currency': change(/^人民币$/, '示例币'),
     'only the payments of one direction': change(/^全部$/, '支出'),

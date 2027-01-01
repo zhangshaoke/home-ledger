@@ -15,6 +15,8 @@ import { organizationName, personName } from '../categories/person-name'
 import { migrate } from '../../migrate'
 import { freePort } from '../../port.test-helper'
 import { skillDocument } from './skill'
+import { columns as bocColumns } from '../../ingest/providers/boc-debit-pdf/sample.test-helper'
+import { csvBytes } from '../../ingest/providers/sample.test-helper'
 import { dropTwoLogins } from '../../ingest/two-logins.test-helper'
 
 jest.setTimeout(120_000)
@@ -354,6 +356,26 @@ it('does not know a hidden payment', async () => {
   // The page keeps the change, without telling about whom.
   expect((await log()).changes).toMatchObject([{ title: '一笔已隐藏的流水', reason: '', fields: [], transactionId: null }])
   expect(books()).toEqual(before)
+})
+
+it('an exchange in two currencies is answered and taken back', async () => {
+  const row = (currency: string, amount: string, balance: string) => ['2026-01-15', '10:00:00', currency, amount, balance, amount.startsWith('-') ? '转账支出' : '转账收入', '手机银行', '', '', '测试甲', '', '', '9876']
+  const file = (...row: string[]) => csvBytes([['中国银行交易流水明细单'], [...bocColumns, '借记卡号'], row])
+  await upload(['a.csv', file(...row('人民币', '-900.00', '100.00'))], ['b.csv', file(...row('港币', '1000.00', '1000.00'))])
+  const mcp = await connected('测试助手', 'write')
+  const before = [books(), await figures()]
+  const { questions } = await call(mcp, 'list_open_questions', { type: 'unresolved' }) as { questions: { question_id: string; detail: string; actions: { action: string }[] }[] }
+  expect(questions).toMatchObject([{ detail: 'possible_exchange', actions: [{ action: 'exchange', value: null }, { action: 'no_exchange', value: null }] }])
+  const spent = async () => (await api<CategorySummary>('/categories/summary?month=2026-01&kind=expense')).total.value.cents
+  expect(await spent()).toBe(90_000)
+  for (const action of ['exchange', 'no_exchange']) {
+    const done = await write(mcp, 'answer_open_question', { question_id: questions[0].question_id, action })
+    expect(done).toMatchObject({ status: 'written', payments_answered: 2 })
+    expect(await spent()).toBe(action === 'exchange' ? 0 : 90_000)
+    expect((await api<InboxItem[]>('/inbox')).filter(item => item.id === questions[0].question_id)).toEqual([])
+    expect(await call(mcp, 'undo_changes', { change_id: done.change_id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', left_alone: [] })
+    expect([books(), await figures()]).toEqual(before)
+  }
 })
 
 it('undo leaves alone what somebody changed later, one by one and for a whole round', async () => {

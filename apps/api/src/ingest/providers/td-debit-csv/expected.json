@@ -1,0 +1,226 @@
+{
+  "source": "td_debit",
+  "exportedAt": "2026-01-27",
+  "rows": [
+    {
+      "providerId": "65d1a3cb6c26fb642c1e3ffaf7f4535083795ade33186353cd82e5801614b9b1",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "EXAMPLE PAY PAY",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "EXAMPLE PAY PAY",
+      "direction": "收入",
+      "cents": 332220,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-02"
+      },
+      "balance": 330220,
+      "role": "unknown",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "13793c474a04cff0add13a11ddf2d3f0f5704863a5f6749d78b3925ca50015ea",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "E T SUPERMARKET _M",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "E T SUPERMARKET _M",
+      "direction": "支出",
+      "cents": 530,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-05"
+      },
+      "balance": 329690,
+      "role": "unknown",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "99a713f12780117dae050305cdf490f7a30876e9cb57151a066c0ecd5893dd9e",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "E T SUPERMARKET _M",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "E T SUPERMARKET _M",
+      "direction": "支出",
+      "cents": 530,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-05"
+      },
+      "balance": 329160,
+      "role": "unknown",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "c5f87694863b40eb02c25d7e6d903ce36faa91d3997451191a014c4ac5473bb5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08",
+      "type": "SEND E-TFR ***Ab1",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "SEND E-TFR ***Ab1",
+      "direction": "支出",
+      "cents": 23913,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-08"
+      },
+      "balance": 305247,
+      "role": "person",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "10610bfbb4cde482b204ea305bc1035678757acd004ffa6f24cd8a48a34ddb10",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12",
+      "type": "E-TRANSFER ***Cd2",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "E-TRANSFER ***Cd2",
+      "direction": "收入",
+      "cents": 1000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-12"
+      },
+      "balance": 306247,
+      "role": "person",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "6af4ee7dbe06ce4efd137e03a306d49f6903b77ff1db34e7182f6c748b9842fb",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-16",
+      "type": "PTS TO: ****0587",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "PTS TO: ****0587",
+      "direction": "支出",
+      "cents": 1000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-16"
+      },
+      "balance": 305247,
+      "role": "unknown",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "e4f6988f3472b11cfa251d9ba3df7b8a100b9ca3a92f1520e7c321cd7eeed680",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21",
+      "type": "EXAMPLE MSP",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "EXAMPLE MSP",
+      "direction": "收入",
+      "cents": 1,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-21"
+      },
+      "balance": 305248,
+      "role": "unknown",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 2
+      }
+    },
+    {
+      "providerId": "3118a394cc2253ead48c9d8a36ec519bd1efee784df794b8ad298dff2961b69d",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-27",
+      "type": "EXAMPLE AGENT #942",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "EXAMPLE AGENT #942",
+      "direction": "支出",
+      "cents": 3500,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CAD",
+        "postedAt": "2026-01-27"
+      },
+      "balance": 301748,
+      "role": "unknown",
+      "origin": {
+        "provider": "td-debit-csv",
+        "line": 1
+      }
+    }
+  ],
+  "parsed": 8,
+  "skipped": 0,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "td-debit-csv",
+    "source": "td_debit",
+    "spans": [
+      {
+        "account": "",
+        "currency": "CAD",
+        "by": "paid",
+        "from": "2026-01-02",
+        "to": "2026-01-27",
+        "wholeFrom": "2026-01-03",
+        "wholeTo": "2026-01-26"
+      }
+    ]
+  }
+}

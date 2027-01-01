@@ -11,6 +11,8 @@ export interface Sample {
   write(cells: string[][]): Buffer | Promise<Buffer>
   /** The columns with the amounts and balances that the checks have to protect. */
   amounts: string[]
+  /** What stands in each column of a file that prints no column names. */
+  columns?: string[]
   /** Further broken files that have to be rejected, by what is wrong with them. */
   rejects?: Record<string, string[][]>
 }

@@ -184,13 +184,17 @@ Names are recognised by rules, which can miss some. If nothing may leave your de
 | China Guangfa Bank credit card \* | Not given by the bank: a CSV that a branch of the tool bill-file-converter makes from its PDF, see the guide |
 | ICBC (工商银行) debit and credit card \* | CSV |
 | Agricultural Bank of China (农业银行) debit card \* | PDF |
-| Bank of China (中国银行) debit and credit card \* | PDF, with or without a password |
+| Bank of China (中国银行) debit and credit card \* | PDF, with or without a password, other currencies too |
 | China Construction Bank (建设银行) debit card \* | XLS |
 | Bank of Communications (交通银行) debit card \* | PDF, with or without a password |
 | Bank of Communications credit card \* | Monthly statement by mail, saved as EML |
 | China CITIC Bank (中信银行) credit card \* | XLS |
 | SPDB (浦发银行) debit card \* | XLS |
-| CIB (兴业银行) debit card \* | XLSX or XLS |
+| CIB (兴业银行) debit card \* | XLSX or XLS, in yuan, Hong Kong dollars and US dollars |
+| HSBC Hong Kong (香港汇丰银行) debit and credit card \* | CSV |
+| BMO (蒙特利尔银行) debit and credit card \* | CSV, Canadian dollars only |
+| TD (道明银行) debit card \* | CSV, Canadian dollars only |
+| JD (京东) and Meituan (美团) \* | CSV of the bills, adds what was bought to payments you have |
 
 \* **Not yet checked with a real statement.** These were written from public descriptions of the files. Compare the number of transactions and the amounts after the first import.
 
