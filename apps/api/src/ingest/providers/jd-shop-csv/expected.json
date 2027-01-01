@@ -1,0 +1,314 @@
+{
+  "source": "jd_shop",
+  "exportedAt": "2026-01-31",
+  "rows": [
+    {
+      "providerId": "38afd4a0e9dd620f129f8bd401a0720c0d4742d497ad90a81622ad1b6a5129e7",
+      "originalId": "",
+      "merchantRef": "300000000003",
+      "date": "2026-01-02 08:15:00",
+      "type": "网购",
+      "status": "posted",
+      "method": "微信-招商银行信用卡",
+      "counterparty": "京东",
+      "description": "示例抽纸 24包",
+      "direction": "支出",
+      "cents": 3990,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 37
+      }
+    },
+    {
+      "providerId": "a7b7695bfd7024e9e18d234e1eee8c8ea8778fde77d54b5337c129f01ed8eb63",
+      "originalId": "",
+      "merchantRef": "300000000004",
+      "date": "2026-01-02 08:15:00",
+      "type": "网购",
+      "status": "posted",
+      "method": "微信-招商银行信用卡",
+      "counterparty": "京东",
+      "description": "示例抽纸 24包",
+      "direction": "支出",
+      "cents": 3990,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 36
+      }
+    },
+    {
+      "providerId": "a3bd0ef625fff096d4aacc59ab207c69fd106314971c9f0059535ae9cce9cf17",
+      "originalId": "",
+      "merchantRef": "300000000001",
+      "date": "2026-01-05 10:00:00",
+      "type": "网购",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "示例旗舰店",
+      "description": "示例电水壶 1.7L（已退款 89.84）",
+      "direction": "支出",
+      "cents": 13177,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 35
+      }
+    },
+    {
+      "providerId": "27e81da3ebe5541b41ae139810ce972616b087c13b4cbaa38bbbc240c86adc42",
+      "originalId": "",
+      "merchantRef": "300000000002",
+      "date": "2026-01-06 10:00:00",
+      "type": "网购",
+      "status": "posted",
+      "method": "京东白条",
+      "counterparty": "示例旗舰店",
+      "description": "示例跑步鞋 42码（已退款 468.32）",
+      "direction": "支出",
+      "cents": 46832,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-06"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 33
+      }
+    },
+    {
+      "providerId": "bcf7101258ad8e7d882ff28b2d7b8129176401fb5a8cf1aa4e75d1b45341f930",
+      "originalId": "",
+      "merchantRef": "300000000001",
+      "date": "2026-01-08 18:30:00",
+      "type": "退款",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "示例旗舰店",
+      "description": "退款-示例电水壶 1.7L",
+      "direction": "收入",
+      "cents": 8984,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 32
+      }
+    },
+    {
+      "providerId": "ce9c35883f90398c93810e12ff107c6ab87af96f073201c9875894f2d33d3960",
+      "originalId": "",
+      "merchantRef": "300000000002",
+      "date": "2026-01-09 18:30:00",
+      "type": "退款",
+      "status": "posted",
+      "method": "京东白条",
+      "counterparty": "示例旗舰店",
+      "description": "退款-示例跑步鞋 42码",
+      "direction": "收入",
+      "cents": 7048,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-09"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 31
+      }
+    },
+    {
+      "providerId": "75e421ffb164bd771092311ce82c34eddb09aac6aac4921c1a40142d9250b5ed",
+      "originalId": "",
+      "merchantRef": "300000000002",
+      "date": "2026-01-10 18:30:00",
+      "type": "退款",
+      "status": "posted",
+      "method": "京东白条",
+      "counterparty": "示例旗舰店",
+      "description": "退款-示例跑步鞋 42码",
+      "direction": "收入",
+      "cents": 39784,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-10"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 30
+      }
+    },
+    {
+      "providerId": "0da79162dcb368c1bedeefab8dd8e835513973b66eef0bac9e0706f2cb45255c",
+      "originalId": "",
+      "merchantRef": "300000000005",
+      "date": "2026-01-12 10:00:00",
+      "type": "网购",
+      "status": "posted",
+      "method": "钱包余额",
+      "counterparty": "示例旗舰店",
+      "description": "示例台灯",
+      "direction": "支出",
+      "cents": 8900,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-12"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 29
+      }
+    },
+    {
+      "providerId": "cc40a4eeee9496637eee524b53269579637cbd74368eaa9fe7442f14069b0e99",
+      "originalId": "",
+      "merchantRef": "300000000006",
+      "date": "2026-01-15 10:00:00",
+      "type": "还款",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "京东金融",
+      "description": "白条还款",
+      "direction": "支出",
+      "cents": 20000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-15"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 28
+      }
+    },
+    {
+      "providerId": "a31718bddb804ca29234bfcf4c7f02c6abf798700cc490996891b57005007267",
+      "originalId": "",
+      "merchantRef": "300000000007",
+      "date": "2026-01-16 10:00:00",
+      "type": "理财",
+      "status": "posted",
+      "method": "小金库零用钱",
+      "counterparty": "京东金融",
+      "description": "京东小金库收益",
+      "direction": "收入",
+      "cents": 12,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-16"
+      },
+      "role": "interest",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 27
+      }
+    },
+    {
+      "providerId": "0bac458aa93935d45fa97bc2513c2cbb47c3967ae6ca63d904d7026b79bf424a",
+      "originalId": "",
+      "merchantRef": "300000000009",
+      "date": "2026-01-20 10:00:00",
+      "type": "网购",
+      "status": "posted",
+      "method": "京东白条",
+      "counterparty": "示例书店",
+      "description": "示例词典",
+      "direction": "支出",
+      "cents": 5600,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-20"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 25
+      }
+    },
+    {
+      "providerId": "0cc455134608079eeacc80ade1d3420d61e516e29804bc8c5c970ca1300a32c5",
+      "originalId": "",
+      "merchantRef": "300000000010",
+      "date": "2026-01-21 10:00:00",
+      "type": "不计收支",
+      "status": "posted",
+      "method": "工商银行储蓄卡(9876)",
+      "counterparty": "示例书店",
+      "description": "示例服务费",
+      "direction": "支出",
+      "cents": 300,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "jd-shop-csv",
+        "line": 24
+      }
+    }
+  ],
+  "parsed": 12,
+  "skipped": 2,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "jd-shop-csv",
+    "source": "jd_shop",
+    "spans": [
+      {
+        "account": "",
+        "currency": "CNY",
+        "by": "paid",
+        "from": "2026-01-01",
+        "to": "2026-01-31",
+        "wholeFrom": "2026-01-01",
+        "wholeTo": "2026-01-31"
+      }
+    ]
+  }
+}

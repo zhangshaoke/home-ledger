@@ -36,7 +36,7 @@ const ownerFields = new Set(['inboxCount', 'lastImportAt', 'toVerify', 'rules',
   // What the holdings cost and what they brought since the purchase.
   'totalReturn', 'cost', 'holdingReturn', 'holdingReturnRate', 'realizedReturn'])
 /** Fields every row and amount has. The family view gets the value for "nothing to say". */
-const neutral: Record<string, unknown> = { reasons: [], reason: null, mergedCopies: [], categorySource: null, categoryGuessed: false,
+const neutral: Record<string, unknown> = { reasons: [], reason: null, mergedCopies: [], categorySource: null, categoryGuessed: false, order: null,
   fundInTransit: { funds: 0, purchases: 0, waiting: 0, kept: [] } }
 
 export function forFamily(value: unknown): unknown {

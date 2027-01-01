@@ -1,6 +1,7 @@
 import { digest } from './archive'
 import type { File } from './identity.test-helper'
 import { cardRow, dailyMail, mail, section } from './parsers/cmb-credit.test-helper'
+import * as jd from './providers/jd-shop-csv/sample.test-helper'
 import { csvBytes, yuan } from './providers/sample.test-helper'
 import { after, before, bill, books, csv, debitCsv, mailRow, pdf, type Row, same } from './two-formats.test-helper'
 
@@ -228,6 +229,30 @@ describe('the days of one format from another one', () => {
     await plain.upload(wallet)
     await plain.upload(file)
     expect(await legs(it)).toEqual(await legs(plain))
+  })
+
+  test('a shop row stays with its payment, and counts by itself when the payment goes', async () => {
+    const order: jd.Order = { day: '2026-01-07', goods: '示例电水壶', cents: 1_300, paid: '招商银行信用卡(8848)', order: '300000000001' }
+    const paid: Row = ['01/07', '01/08', '京东支付-京东商城', 1_300]
+    const shop: File = ['京东.csv', csvBytes(jd.file([order, jd.back(order, '2026-01-09', 300)]))]
+    for (const has of [true, false]) {
+      const it = await books()
+      await it.upload(shop)
+      await it.upload(bill([...one, paid]))
+      const payment = (await find(it, '2026-01-07'))[0]
+      await note(it, payment.id, { note: '示例备注', noteEditedAt: new Date() })
+      const own = async () => (await it.db.transaction.findMany({ where: { sourceRecord: { source: 'jd_shop' } }, orderBy: { effectiveAt: 'asc' } }))
+      expect((await own()).map(row => [row.mergedIntoId, row.parentId])).toEqual([[payment.id, null], [null, payment.id]])
+      const file = csv([before, ...one, ...has ? [paid] : [], after])
+      await it.upload(file)
+      const all = await it.payments()
+      expect(await it.replace(file)).toMatchObject({ kept: has ? 7 : 6, added: 0, removed: has ? [] : [{ date: '2026-01-07', cents: 1_300, lost: ['备注'] }] })
+      const [purchase, refund] = await own()
+      expect([purchase.mergedIntoId, refund.parentId, refund.reason]).toEqual(has ? [payment.id, payment.id, null] : [null, purchase.id, null])
+      // Counted once before and after.
+      expect(await it.payments()).toEqual(all)
+      await whole(it)
+    }
   })
 
   test('debit card: the balances say which of equal rows is which', async () => {

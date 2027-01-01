@@ -4,7 +4,7 @@ import { unconfirmedReason } from '../../ingest/daily'
 import { isAlipayWallet, isWallet, sharedWallets } from '../../ingest/login-accounts'
 import { quickPayment, quickRefund, walletMove } from '../../ingest/parsers/debit'
 import { bookedKind } from '../../ingest/providers/booking'
-import { bankOf, debitSources, isCredit, isDebit } from '../../ingest/providers/index'
+import { bankOf, debitSources, isCredit, isDebit, isShop } from '../../ingest/providers/index'
 import { isCard } from '../categories/privacy'
 import { merchant, sameMerchant } from './names'
 
@@ -32,6 +32,12 @@ export type Pair = {
   own?: true
   /** money of two people in the books, see household.ts */
   household?: true
+  /** a payment and what a shop lists about it, see shops.ts */
+  shop?: true
+  /** the kind that the visible row gets, because the other one knows better */
+  kind?: string
+  /** the purchase that the other row knows for a refund */
+  parentId?: string
 }
 export type Graph = Map<string, Pair[]>
 
@@ -342,7 +348,7 @@ export function candidates(events: Iterable<Event>): Graph {
   const members: { event: Event; key: string; sign: number; date: number; reference: string | null }[] = []
   const eligible: Event[] = []
   for (const event of events) {
-    if ((event.state !== 'posted' && !event.captureLeg) || !event.sourceRecordId ||
+    if ((event.state !== 'posted' && !event.captureLeg) || !event.sourceRecordId || isShop(event.source) ||
         event.reason === 'ambiguous_no_id_repeat' || event.kind === 'income' && isWallet(event.source)) continue
     eligible.push(event)
     if (event.kind === 'income') continue
@@ -542,7 +548,7 @@ export function settle(graph: Graph, undone: Set<string>) {
   take(rest.chosen)
   undecided.push(...rest.open, ...own.open.filter(pair => !paired.has(pair.winner.id) && !paired.has(pair.loser.id)))
   for (const pair of pairs) {
-    if (!pair.group && !pair.booked && !pair.move && !pair.own && !pair.household && !undone.has(pair.id) && !paired.has(pair.winner.id) && !paired.has(pair.loser.id)) undecided.push(pair)
+    if (!pair.group && !pair.booked && !pair.move && !pair.own && !pair.household && !pair.shop && !undone.has(pair.id) && !paired.has(pair.winner.id) && !paired.has(pair.loser.id)) undecided.push(pair)
   }
   const open = graphOf(undecided)
   for (const pair of uniquePairs(open).values()) {

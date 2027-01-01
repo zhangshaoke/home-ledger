@@ -1,4 +1,4 @@
-import type { BankSource, CreditSource, DebitSource } from './providers/index'
+import type { BankSource, CreditSource, DebitSource, ShopSource } from './providers/index'
 import type { Span } from './providers/overlap'
 import type { Role } from './providers/contract'
 
@@ -34,7 +34,7 @@ export interface BillRow {
 export interface Holder { account?: string; name?: string }
 
 export interface Statement {
-  source: 'wechat' | 'alipay' | DebitSource | CreditSource
+  source: 'wechat' | 'alipay' | DebitSource | CreditSource | ShopSource
   exportedAt: string | null
   rows: BillRow[]
   parsed: number
@@ -48,7 +48,7 @@ export interface Statement {
   /** what a card bill prints as owed on its closing day, by currency */
   owed?: { currency: string; cents: number }[]
   /** the folder in providers that read it, and the days it covers. Not for a wallet or a daily mail. */
-  provider?: { id: string; source: BankSource; spans: Span[] }
+  provider?: { id: string; source: BankSource | ShopSource; spans: Span[] }
   /** printed balances of one card, in signed cents. from and to are the statement period. */
   balances?: { last4: string; from: string; to: string; opening: number; closing: { date: string; cents: number }[] }
 }
