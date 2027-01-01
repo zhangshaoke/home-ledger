@@ -1,9 +1,11 @@
+// Written for version 1.0 of this ledger.
 import { createHash } from 'node:crypto'
-import { cents, IntakeError, type BillRow, type Statement } from '../parser'
-import { clean } from './cmb-mail'
-import { realDate } from './debit'
+import { cents, IntakeError, type BillRow, type Statement } from '../../parser'
+import { clean } from '../../parsers/cmb-mail'
+import { realDate } from '../../parsers/debit'
+import type { StoredProvider } from '../stored'
 
-/** The mail of every day with the card rows of the day before. A mail that was passed on keeps its name. */
+/** A mail that was passed on keeps its name. */
 export const isDailySubject = (subject: string) => /^\s*(?:(?:fwd?|转发)\s*[:：]\s*)*每日信用管家\s*$/i.test(subject)
 /** The name of this mail when it comes from the mailbox. No other file from there has it. */
 export const dailyFile = 'cmb-daily.eml'
@@ -18,7 +20,7 @@ const refund = /(?:退货|退款|撤销|冲正)$/
 const purchase = /^(?:.*消费|邮购|预授权完成)$/
 
 /** Reads all rows of the mail or none of them. */
-export function parseCmbDaily(html: string): Statement {
+function read(html: string): Statement {
   const unknown = () => new IntakeError(dailyLayoutError)
   const text = html.replace(/<!--[\s\S]*?-->|<(script|style|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '\n')
     .split(/<(?:[^"'<>]|"[^"]*"|'[^']*')*>/).map(clean).filter(Boolean).join('\n')
@@ -56,3 +58,10 @@ export function parseCmbDaily(html: string): Statement {
   statement.parsed = statement.rows.length
   return statement
 }
+
+/** The mail of every day with the card rows of the day before. */
+export default {
+  id: 'cmb-credit-daily', source: 'cmb_credit', bank: '招商银行', product: 'credit', name: '招行信用卡', kind: 'mail', oneBill: true, daily: 'cmb_daily',
+  detect: ({ subject }) => isDailySubject(subject),
+  read: ({ html }) => read(html),
+} satisfies StoredProvider<'mail'>

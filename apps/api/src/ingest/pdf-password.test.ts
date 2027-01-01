@@ -24,7 +24,8 @@ const rows: DebitRow[] = [
 ]
 const statement = (scheme: Scheme, user = secret, owner?: string) => debitPdf(rows, { opening: 5_000_000 }, { scheme, user, owner })
 const foreign = [[[36, 800, '示例银行对账单'], [36, 780, '示例机密内容']]] as Parameters<typeof pdf>[0]
-const unsupported = '密码正确，PDF 已打开，但暂不支持这家银行的版式。目前 PDF 支持招行储蓄卡和广发储蓄卡流水。'
+// The whole list is checked in pdf-supported.test.ts.
+const unsupported = expect.stringMatching(/^密码正确，PDF 已打开，但暂不支持这家银行的版式。目前 PDF 支持(?=.*广发储蓄卡)(?=.*招行储蓄卡)/)
 // pdfjs is an ES module, so parsing runs in the built worker, as it does in the app.
 const { parseInWorker } = jest.requireActual<typeof import('./imports')>('../../dist/ingest/imports')
 const needsPassword = expect.objectContaining({ passwordRequired: true })

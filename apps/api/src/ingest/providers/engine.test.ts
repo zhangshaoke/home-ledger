@@ -87,6 +87,27 @@ describe('checks', () => {
     expect(result({ rows: two }, { proves: ['balance'] })).toMatchObject({ parsed: 6, provider: { spans: [{ account: '1234' }, { account: '5678' }] } })
     expect(result({ rows: two }, { proves: ['balance'] })).not.toHaveProperty('balances')
   })
+  test('an account in another currency needs a provider that declares it', () => {
+    const one = (currency: string, more: Partial<Provider> = {}) => result({ rows: [entry(1, '2026-01-01', -1, { currency })] }, more)
+    for (const more of [{}, { currencies: ['USD'] }, { product: 'credit' }, { product: 'credit', currencies: ['CAD'] }] as Partial<Provider>[]) expect(one('HKD', more)).toBe('第 1 行：暂不支持这种币种的账户')
+    for (const product of ['debit', 'credit'] as const) expect(one('HKD', { product, currencies: ['HKD'] })).toMatchObject({ rows: [{ card: { currency: 'HKD' } }] })
+    expect(one('USD')).toBe('第 1 行：暂不支持这种币种的账户')
+    for (const currency of ['CNY', 'USD']) expect(one(currency, { product: 'credit', currencies: ['HKD'] })).toMatchObject({ parsed: 1 })
+  })
+  test('two currencies under one card have rows, days and balances of their own', () => {
+    const two = rows.flatMap((row, i) => [{ ...row, line: i * 2 + 1 }, { ...row, line: i * 2 + 2, currency: 'HKD', balance: row.balance! + 7 }])
+    const parsed = { rows: two, period: { from: '2026-01-01', to: '2026-01-02' }, exportedAt: '2026-01-03' }
+    const more: Partial<Provider> = { proves: ['balance'], currencies: ['HKD'] }
+    const both = result(parsed, more) as Statement
+    expect(both.provider!.spans.map(span => [span.account, span.currency])).toEqual([['1234', 'CNY'], ['1234', 'HKD']])
+    // The yuan account says the same as a file with it alone, and keeps the ids of its rows.
+    const alone = result({ ...parsed, rows }, { proves: ['balance'] }) as Statement
+    expect([both.balances, both.rows.filter(row => row.card!.currency === 'CNY').map(row => row.providerId)]).toEqual([alone.balances, alone.rows.map(row => row.providerId)])
+    expect(alone).not.toHaveProperty('foreignBalances')
+    expect(both.foreignBalances).toEqual([{ ...alone.balances, currency: 'HKD', opening: 1007, closing: alone.balances!.closing.map(day => ({ ...day, cents: day.cents + 7 })) }])
+    // Each account has to continue by itself.
+    expect(result({ ...parsed, rows: two.map(row => row.line === 4 ? { ...row, balance: row.balance! - 7 } : row) }, more)).toMatch('余额和上一笔对不上')
+  })
   test('totals are equal in both directions and for every currency', () => {
     const totals = [{ currency: 'CNY', in: 500, out: 500 }]
     expect(result({ rows, totals }, { proves: ['totals'] })).toMatchObject({ parsed: 3 })
@@ -197,7 +218,7 @@ test('values', () => {
 describe('mails and PDFs', () => {
   const html = '<style>td{}</style><table><tr><td>示例&nbsp;银行<table><tr><td>日期</td><td>金额</td></tr><tr><td>2026-01-02</td><td>-3.00<br></td></tr></table></td></tr></table>'
   const mail = (body: string) => Buffer.from(`Subject: bill\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${body}`)
-  const budget = { remaining: 1e6, entries: 0 }
+  const open = (bytes: Buffer, list: Provider[]) => readMail('a.eml', bytes, { remaining: 1e6, entries: 0 }, undefined, list)
   const provider = tableProvider({
     id: 'x-credit-mail', code: 'x', bank: '示例银行', product: 'credit', kind: 'mail', proves: [], columns: ['日期', '金额'], title: /示例 银行/,
     row: (cell, _, line) => entry(line, day(cell('日期')), money(cell('金额'))), identity: () => [], role: () => 'purchase',
@@ -206,14 +227,14 @@ describe('mails and PDFs', () => {
   test('the tables inside a table have rows of their own', () => {
     expect(mailDoc('bill', html)).toEqual({ kind: 'mail', subject: 'bill', text: '示例 银行\n日期\n金额\n2026-01-02\n-3.00', rows: [['日期', '金额'], ['2026-01-02', '-3.00'], ['示例 银行']] })
   })
-  test('a mail is read by the folder that knows it, and any other one is left alone', () => {
+  test('a mail is read by the folder that knows it, and any other one by the older importers', async () => {
     const own = { ...provider, parse: (doc: Parameters<Provider['parse']>[0]) => provider.parse({ ...doc, rows: (doc as Table).rows.slice(0, 2) } as never) }
-    expect(() => readMail(mail(html), budget, [provider])).toThrow('第 3 行')
-    expect(readMail(mail(html.replace('示例&nbsp;银行', '').replace('</td></tr></table>', '</td></tr></table>')), budget, [provider])).toBeUndefined()
+    await expect(open(mail(html), [provider])).rejects.toThrow('第 3 行')
+    await expect(open(mail(html.replace('示例&nbsp;银行', '')), [provider])).rejects.toThrow('Unrecognized CMB statement')
+    expect(await open(mail(html.replace('示例&nbsp;银行', '招商银行2026年1月')), [provider])).toMatchObject({ source: 'cmb_credit', exportedAt: '2026-01-31' })
     expect(own.parse(mailDoc('', html)).rows).toHaveLength(1)
-    expect(readMail(Buffer.from('broken'), budget, [provider])).toBeUndefined()
-    expect(readMail(mail(html), budget, [])).toBeUndefined()
-    expect(budget).toEqual({ remaining: 1e6, entries: 0 })
+    await expect(open(Buffer.from('broken'), [provider])).rejects.toThrow('Invalid mail headers')
+    await expect(open(mail(html), [])).rejects.toThrow('Unrecognized CMB statement')
   })
   // Jest cannot load the reader for PDFs, so the built code runs in a thread of Node.
   test('a PDF goes to the importers of 招商银行 and 广发银行 first, then to the folders', async () => {

@@ -1,11 +1,9 @@
 import { basename, extname } from 'node:path'
 import { createHash } from 'node:crypto'
 import { ERR_ENCRYPTED, ERR_INVALID_PASSWORD, Uint8ArrayReader, ZipReader, type FileEntry } from '@zip.js/zip.js'
-import { IntakeError, parseRows, PasswordRequired, type Statement } from './parser'
-
-import { parseCmbCredit } from './parsers/cmb-credit'
+import { IntakeError, PasswordRequired, type Statement } from './parser'
 import { parseDebitPdf } from './parsers/debit-pdf'
-import { find, read } from './providers/engine'
+import { find, findStored, read, readStored } from './providers/engine'
 import { readMail } from './providers/mail'
 import { readCsv, readXls, readXlsx, rowLimit } from './readers'
 
@@ -90,6 +88,15 @@ async function readZip(bytes: Buffer, workbook: boolean, password: string | unde
   }
 }
 
+async function readTable(rows: string[][], csv: boolean, card?: string) {
+  const doc = { kind: 'table' as const, rows }
+  const provider = find(doc)
+  if (provider) return read(provider, doc, card)
+  const known = findStored({ ...doc, csv })
+  if (!known) throw new IntakeError('Unrecognized WeChat or Alipay statement header')
+  return readStored(known, { ...doc, csv })
+}
+
 /** The last four digits of the cards that the owner named, by the hash of the file. */
 export type Cards = Record<string, string>
 
@@ -116,12 +123,10 @@ export async function unpack(filename: string, bytes: Buffer, password?: string,
     let statement: Statement
     try {
       if (ext === '.pdf') statement = await parseDebitPdf(file.bytes, password, cards[hash])
-      else if (ext === '.eml') statement = readMail(file.bytes, budget, undefined, cards[hash]) ?? parseCmbCredit(file.name, file.bytes, budget)
+      else if (ext === '.eml') statement = await readMail(file.name, file.bytes, budget, cards[hash])
       else {
         const rows = workbook ? await readXlsx(file.bytes) : ext === '.csv' ? readCsv(file.bytes) : await readXls(file.bytes)
-        const doc = { kind: 'table' as const, rows }
-        const provider = find(doc)
-        statement = provider ? read(provider, doc, cards[hash]) : parseRows(rows, ext === '.csv' ? 'csv' : 'xlsx')
+        statement = await readTable(rows, ext === '.csv', cards[hash])
       }
     } catch (error) {
       if (!archive || !(error instanceof PasswordRequired)) throw error

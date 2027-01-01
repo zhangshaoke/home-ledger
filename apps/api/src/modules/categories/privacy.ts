@@ -1,6 +1,5 @@
 import { Prisma } from '../../generated/client'
-import { isDebit } from '../../ingest/parsers/debit'
-import { type BankSource, isCredit } from '../../ingest/providers/index'
+import { type BankSource, isCredit, isDebit } from '../../ingest/providers/index'
 import { personName, withoutPrefix } from './person-name'
 
 export const isCard = (source: string | undefined): source is BankSource => isCredit(source) || isDebit(source)

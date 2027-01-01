@@ -2,8 +2,9 @@ import { Prisma, type Posting, type Transaction } from '../../generated/client'
 import { digest } from '../../ingest/archive'
 import { unconfirmedReason } from '../../ingest/daily'
 import { isAlipayWallet, isWallet, sharedWallets } from '../../ingest/login-accounts'
-import { bookedKind, debitBanks, debitSources, isDebit, quickPayment, quickRefund, walletMove } from '../../ingest/parsers/debit'
-import { isCredit } from '../../ingest/providers/index'
+import { quickPayment, quickRefund, walletMove } from '../../ingest/parsers/debit'
+import { bookedKind } from '../../ingest/providers/booking'
+import { bankOf, debitSources, isCredit, isDebit } from '../../ingest/providers/index'
 import { isCard } from '../categories/privacy'
 import { merchant, sameMerchant } from './names'
 
@@ -88,7 +89,7 @@ const kindOf = (bank: Event, leg: Posting) => bookedKind({ ...bank, out: leg.amo
 /** The card's own leg of a debit card row that moves money to or from another account of the holder. */
 function ownLeg(event: Event) {
   if (!isDebit(event.source) || event.kind !== 'transfer' || event.state !== 'posted') return undefined
-  const card = `bank:${debitBanks[event.source]}:`
+  const card = `bank:${bankOf(event.source)!.bank}:`
   const legs = realLegs(event).filter(leg => leg.accountId.startsWith(card))
   return legs.length === 1 && kindOf(event, legs[0]) === 'self' ? legs[0] : undefined
 }

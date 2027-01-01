@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 import { IntakeError, type BillRow, type Statement } from '../parser'
 import { compact } from '../parsers/pdf'
 import { Reject, type Doc, type Parsed, type Provider, type Role, type Row } from './contract'
-import { providers, sourceOf } from './index'
+import { type BankSource, providers, sourceOf, stored } from './index'
 import type { Span } from './overlap'
+import type { StoredFile, StoredProvider } from './stored'
 import { addDays, isDay, maskNumbers } from './values'
 
 /** The one provider that knows a file, or undefined. Two of them are a mistake in the code, and nothing is imported. */
@@ -11,6 +12,33 @@ export function find(doc: Doc, list = providers) {
   const found = list.filter(provider => provider.kind === doc.kind && provider.detect(doc))
   if (found.length > 1) throw new IntakeError(`这份账单同时符合多种格式：${found.map(item => item.id).join('、')}`)
   return found[0] as Provider | undefined
+}
+
+/** The same for the older formats, which are asked last, because the bill of a card is known by little more than the name of its bank. */
+export const findStored = (file: StoredFile) => stored.find(item => item.kind === file.kind && item.detect(file))
+
+/** The statement of an older format, with the days that it covers. A mail of one day covers none: its rows wait for the bill. */
+export async function readStored(known: StoredProvider, file: StoredFile): Promise<Statement> {
+  const statement = await known.read(file)
+  if (known.product === 'wallet' || known.daily) return statement
+  const source = known.source as BankSource
+  return { ...statement, provider: { id: known.id, source, spans: storedSpans(source, statement.rows, statement.exportedAt) } }
+}
+
+/**
+ * The days that a file of an older format covers, by its rows and the day until which it goes. So it is also known for files that
+ * were stored before there were folders.
+ */
+export function storedSpans(source: BankSource, rows: BillRow[], exportedAt: string | null): Span[] {
+  const credit = source.endsWith('_credit')
+  const dayOf = (row: BillRow) => credit ? row.card!.postedAt : row.date.slice(0, 10)
+  const days = rows.map(dayOf).sort()
+  return [...grouped(rows, row => JSON.stringify([row.method, row.card?.currency ?? 'CNY'])).values()].map(([{ method, card }]) => {
+    const from = days[0]
+    // A bill is complete between its first and last day of booking. Its closing day can be a guess. A debit statement goes until the day it was made.
+    const to = credit || !exportedAt ? days[days.length - 1] : exportedAt.slice(0, 10)
+    return { account: method, currency: card?.currency ?? 'CNY', by: credit ? 'posted' : 'paid', from, to, wholeFrom: from, wholeTo: credit ? to : addDays(to, -1) }
+  })
 }
 
 /** Whether a file prints no card number for some of its rows and nobody has said which card it is. */
@@ -58,7 +86,8 @@ function checkLines({ rows, excluded, frame }: Parsed, doc: Doc) {
   if (seen.size > doc.rows.length) throw new Reject('读出的行比文件里多')
 }
 
-function checkRows({ rows, period, exportedAt }: Parsed, { product }: Provider) {
+function checkRows({ rows, period, exportedAt }: Parsed, { product, currencies = [] }: Provider) {
+  const accounts = new Set(['CNY', ...(product === 'credit' ? ['USD'] : []), ...currencies])
   if (period && (!isDay(period.from) || !isDay(period.to) || period.from > period.to)) throw new Reject('账单的起止日期无法读取')
   if (exportedAt !== undefined && !isDay(exportedAt)) throw new Reject('账单的导出日期无法读取')
   for (const row of rows) {
@@ -68,7 +97,7 @@ function checkRows({ rows, period, exportedAt }: Parsed, { product }: Provider) 
     if (!Number.isSafeInteger(row.cents) || !row.cents || row.balance !== undefined && !Number.isSafeInteger(row.balance) ||
       row.original && !Number.isSafeInteger(row.original.cents)) throw wrong('金额无法读取')
     if (!/^(?:\d{4})?$/.test(row.account) || row.peer !== undefined && !/^\d{4}$/.test(row.peer)) throw wrong('卡号无法读取')
-    if (row.currency !== 'CNY' && !(product === 'credit' && row.currency === 'USD')) throw wrong('暂不支持这种币种的账户')
+    if (!accounts.has(row.currency)) throw wrong('暂不支持这种币种的账户')
     // A bill counts by the day of the booking. A payment in it can be older.
     const counted = product === 'credit' ? row.postedAt : row.date
     if (period && ((counted ?? period.from) < period.from || (counted ?? row.date) > period.to)) throw wrong('日期不在账单的起止日期内')
@@ -132,15 +161,19 @@ function spansOf({ rows, period, exportedAt }: Parsed, by: Span['by']): Span[] {
   })
 }
 
-/** The printed balances at the end of every complete day. */
-function balancesOf(rows: Row[], [span, ...others]: Span[]): Pick<Statement, 'balances'> | undefined {
-  if (others.length || !span.account || span.currency !== 'CNY') return
-  const whole = rows.filter(row => row.date >= span.wholeFrom && row.date <= span.wholeTo)
-  if (!whole.length) return
-  return { balances: {
-    last4: span.account, from: span.wholeFrom, to: addDays(span.wholeTo, 1), opening: whole[0].balance! - whole[0].cents,
-    closing: whole.map(row => ({ date: row.date, cents: row.balance! })),
-  } }
+/** The printed balances at the end of every complete day, for one account in yuan and for every account in another currency. */
+function balancesOf(rows: Row[], spans: Span[]): Pick<Statement, 'balances' | 'foreignBalances'> {
+  const own = (span: Span) => {
+    const whole = rows.filter(row => row.account === span.account && row.currency === span.currency && row.date >= span.wholeFrom && row.date <= span.wholeTo)
+    return span.account && whole.length ? [{
+      last4: span.account, from: span.wholeFrom, to: addDays(span.wholeTo, 1), opening: whole[0].balance! - whole[0].cents,
+      closing: whole.map(row => ({ date: row.date, cents: row.balance! })),
+    }] : []
+  }
+  const yuan = spans.filter(span => span.currency === 'CNY')
+  const [balances] = yuan.length === 1 ? own(yuan[0]) : []
+  const foreignBalances = spans.filter(span => span.currency !== 'CNY').flatMap(span => own(span).map(item => ({ ...item, currency: span.currency })))
+  return { ...(balances && { balances }), ...(foreignBalances.length && { foreignBalances }) }
 }
 
 const incoming = new Set<Role>(['salary', 'interest', 'housing-fund', 'reward', 'refund'])

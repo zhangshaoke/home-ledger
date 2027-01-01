@@ -1,6 +1,8 @@
 import type { Prisma } from '../../generated/client'
 import { merchant, sameMerchant } from '../../modules/matching/names'
 import type { BillRow, Statement } from '../parser'
+import { hadBalance } from '../parsers/debit'
+import { isDebit, storedFormat } from './index'
 import { addDays } from './values'
 
 /** The days of one account in one file. The days from wholeFrom to wholeTo are complete, the others perhaps not. */
@@ -38,8 +40,13 @@ function cover(span: Span, row: BillRow, byPosting: boolean, credit: boolean) {
 }
 
 const nameOf = (row: BillRow) => merchant(row.counterparty || row.description)
-function relation(a: BillRow, b: BillRow) {
-  if (a.balance !== undefined && b.balance !== undefined) return a.balance === b.balance ? 'same' : 'other'
+/** An older debit row has no balance, but its id proves one. */
+const sameBalance = (source: string, a: BillRow, b: BillRow) => a.balance !== undefined && b.balance !== undefined ? a.balance === b.balance
+  : !isDebit(source) || a.balance === undefined && b.balance === undefined ? undefined
+    : a.balance === undefined ? hadBalance(source, a, b.balance!) : hadBalance(source, b, a.balance)
+function relation(source: string, a: BillRow, b: BillRow) {
+  const proven = sameBalance(source, a, b)
+  if (proven !== undefined) return proven ? 'same' : 'other'
   return sameMerchant(nameOf(a), nameOf(b)) ? 'same' : 'unclear'
 }
 
@@ -48,14 +55,13 @@ function relation(a: BillRow, b: BillRow) {
  * booked. On any other of its days each row looks for its equal in the books, and is booked if there is none.
  * Rows that are in the books under their own id are left alone. Call it before the rows are stored.
  */
-export async function withholdCovered(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], idOf: (row: BillRow) => string): Promise<{ rows: BillRow[]; overlap?: Overlap }> {
+export async function withholdCovered(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<{ rows: BillRow[]; overlap?: Overlap }> {
   const { provider, rows } = statement
   if (!provider) return { rows }
   const spans = earlier.filter(item => item.source === provider.source && item.provider !== provider.id).flatMap(item => item.spans)
   if (!spans.length) return { rows }
   const byPosting = provider.spans.every(span => span.by === 'posted')
   const credit = provider.source.endsWith('_credit')
-  const ids = new Map(rows.map(row => [row, idOf(row)]))
   const own = new Set(ids.values())
   const first = rows.map(row => row.date.slice(0, 10)).sort()[0]
   const stored = await db.$queryRaw<{ id: string; payload: string }[]>`
@@ -66,10 +72,12 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
   const known = new Map<string, { row: BillRow; unclear: boolean; sameFormat: boolean }>()
   for (const { id, payload } of stored) {
     const row = JSON.parse(payload) as BillRow
+    // The mail of a day is no other format of the bill. The bill confirms it.
+    if (row.card?.daily) continue
     const item = known.get(id) ?? { row, unclear: false, sameFormat: false }
     known.set(id, item)
     item.unclear ||= row.unclear === true
-    item.sameFormat ||= row.origin?.provider === provider.id
+    item.sameFormat ||= (row.origin?.provider ?? storedFormat(provider.source)) === provider.id
   }
   const free = new Map<string, BillRow[]>()
   for (const [id, { row, sameFormat }] of known) {
@@ -91,7 +99,7 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
   for (const wanted of ['same', 'unclear'] as const) for (const item of open) {
     if (item.found) continue
     const equal = free.get(key(item.row)) ?? []
-    const at = equal.findIndex(booked => relation(item.row, booked) === wanted)
+    const at = equal.findIndex(booked => relation(provider.source, item.row, booked) === wanted)
     if (at < 0) continue
     equal.splice(at, 1)
     item.found = wanted

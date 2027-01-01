@@ -4,7 +4,7 @@ import { Writable } from 'node:stream'
 import { basename } from 'node:path'
 import { parseInWorker } from '../imports'
 import { needsCard } from './engine'
-import { productName, providerById } from './index'
+import { productName, providerById, sourceName } from './index'
 
 /** The first line of the input. A terminal does not show what is typed. */
 async function readPassword() {
@@ -40,7 +40,7 @@ async function main([file]: string[]) {
   for (const { statement } of result.files) {
     const { provider, source, rows, parsed, skipped, rejected } = statement
     const format = providerById(provider?.id)
-    console.log(format ? `${format.id} (${productName(format)})` : `${source}, read by an importer without a folder`)
+    console.log(format ? `${format.id} (${productName(format)})` : `${sourceName(source)}, a format of version 1.0`)
     console.log(`  rows ${parsed}, no payment ${skipped}, unreadable ${rejected}`)
     if (!format) continue
     console.log(`  checked against: ${format.proves.join(', ') || 'nothing, the file prints no balance, total or count'}`)

@@ -1,6 +1,9 @@
+import { creditCard } from '../cards'
+import type { Account } from '../login-accounts'
 import type { BillRow } from '../parser'
+import { type DebitKind, debitKind } from '../parsers/debit'
 import type { Role } from './contract'
-import { bankOf } from './index'
+import { bankOf, oneBill, storedFormat } from './index'
 
 /** An equal payment is in the books from another format of this account, and nothing tells whether it is the same one. */
 export const possiblySameReason = 'possible_same_payment'
@@ -32,12 +35,27 @@ export function walletOf({ role, direction, counterparty, description }: BillRow
   return /支付宝/.test(text) ? '支付宝' : /财付通|微信支付/.test(text) ? '财付通' : null
 }
 
-/** The account of a card. The wallets name it the same way: 工商银行储蓄卡(9876). */
-export function accountOf(source: string, row: Pick<BillRow, 'method' | 'card'>) {
+/** The account of a card in one currency. The wallets name the one in yuan the same way: 工商银行储蓄卡(9876). */
+export function accountOf(source: string, digits: string, currency: string): Account {
+  if (source === oneBill.source) return creditCard(digits, currency !== 'CNY')
   const { bank, product } = bankOf(source)!
-  const foreign = row.card?.currency === 'CNY' ? '' : row.card!.currency
+  const foreign = currency === 'CNY' ? '' : currency
   return {
-    id: `bank:${bank}:${row.method}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
-    name: `${bank} ${row.method}${foreign && ` ${foreign}`}`,
+    id: `bank:${bank}:${digits}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
+    name: `${bank} ${digits}${foreign && ` ${foreign}`}`, ...(foreign && { currency }),
   }
+}
+
+const storedKinds: Record<string, DebitKind> = { [cardTransfer]: 'self', [deposit]: 'deposit', [cardRepayment]: 'repayment' }
+/** The same as debitKind for a booked row. The older importers say it with the text, the others with the category. */
+export function bookedKind({ source, kind, category, description, counterparty, out }: {
+  source: string; kind: string; category: string | null; description: string; counterparty: string; out: boolean
+}): DebitKind {
+  if (storedFormat(source)) {
+    const printed = debitKind({ type: description, counterparty, direction: out ? '支出' : '收入' })
+    if (printed !== 'other' || !category) return printed
+  }
+  if (kind === 'transfer') return storedKinds[category ?? ''] ?? 'other'
+  // Whatever else the bank names is no move between two accounts of the owner.
+  return kind === 'refund' ? 'refund' : category === cardTransfer ? 'person' : category ? 'insurance' : 'other'
 }

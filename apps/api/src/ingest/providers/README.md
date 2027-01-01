@@ -20,7 +20,7 @@ node --experimental-vm-modules node_modules/jest/bin/jest.js src/ingest/provider
 
 1. **No real data**, not even redacted, and no sample file of another project. Names like 示例商户 and 测试甲, card numbers like `1234****9876`.
 2. **All or nothing.** What you do not know is an error: throw `new Reject('…')` from `contract.ts`, in simple Chinese. Never skip a row silently, never guess a currency or a sign. `tableProvider` adds the line. A message never repeats an amount, name or number.
-3. **Import only** `../contract`, `../table` and `../values`. A provider has no disk, network, database, password, clock or account of the owner.
+3. **Import only** `../contract`, `../pages`, `../table` and `../values`. A provider has no disk, network, database, password, clock or account of the owner.
 4. **Names taken from another project:** keep its notice. For double-entry-generator, copy the two lines at the top of `icbc-debit-csv-2/provider.ts`, with your `pkg/provider/…`. Write the code yourself. Another project needs a file in `third-party/`, which `scripts/notices.mjs` adds to the notices.
 
 ## Names
@@ -33,8 +33,9 @@ The folder is `<code>-<product>-<file>`, with `-2` and so on for a later format:
 | `ccb` | 建设银行 | `bocom` | 交通银行 | `cib` | 兴业银行 |
 | `abc` | 农业银行 | `citic` | 中信银行 | `cgb` | 广发银行 |
 | `cmb` | 招商银行 | `cmbc` | 民生银行 | `ceb` | 光大银行 |
+| `hsbchk` | 香港汇丰银行 | `bmo` | 蒙特利尔银行 | `td` | 道明银行 |
 
-`cmb_credit`, `cmb_debit` and `cgb_debit` still belong to the older importers. The test refuses them until those have moved.
+Six folders have a `stored.ts` instead of `provider.ts`: WeChat, Alipay and the formats of 招商银行 and 广发银行 that version 1.0 read. Their rows are in books that exist, so they make them by themselves as before (see [`stored.ts`](stored.ts)), and `identity.test.ts` compares them with the rows of 1.0.0. Do not copy from them. A new format of these banks is a normal folder with their `code`.
 
 Products: `debit` and `credit` are booked. `wallet`, `shop`, `broker` and `exchange` have their name in the contract, but a file of them is refused until their step is built.
 
@@ -62,10 +63,21 @@ For a layout with several tables, or for pages, write `kind`, `detect` and `pars
 
 `values.ts` has `money`, `inOut` (two columns), `day` and `moment` (name the order if it is not year, month, day), `clock`, `currency`, `lastFour`, `maskNumbers`, `addDays`. All of them throw when they are not sure. Do not write your own.
 
+## Tables in a PDF
+
+[`pages.ts`](pages.ts) puts the pieces of text into rows and columns. `Layout` says how the bank draws: the names of the columns, whether cells stand below the beginning or the middle of them, whether a cell with several lines stands around its row or begins there, and what the first cell of a row looks like.
+
+- `titled(doc, title)` is enough for `detect`.
+- `readTables(doc, layout)` reads a table that goes on over all pages, `readTable(items, layout, names)` one part of a page. Both give `rows`, what stands `top`, and what you called `outside`.
+- `rowsOf(rows, layout, row)` works like `row` of `tableProvider()` and adds the numbers of the rows.
+- `printedAt(top, /户名[:：](.+)/)` finds what stands behind a label, without spaces.
+
+Every piece of text has to find its place, or the file is refused. So list in `outside` and `heading` only what the bank really prints there. Rows are told apart by the order in which the file draws them, and the place of each cell has to agree with it.
+
 ## A row
 
 - `cents`: **above zero when the account has more or owes less.** Most card bills print it the other way round.
-- `currency` is that of the account. What the shop charged abroad goes into `original`, with the same sign. Today an account has to be in `CNY`, or on a credit card in `USD`. Anything else is refused.
+- `currency` is that of the account. What the shop charged abroad goes into `original`, with the same sign. An account can be in `CNY`, and a credit card in `USD`. For any other currency, list it in `currencies`, and only if the file proves it. Anything else is refused. Each currency of a card becomes an account of its own, such as `bank:兴业银行:1357:HKD`. If the file prints no currency at all, say in the README of the folder as what it is read.
 - `date` is the day of the payment. `postedAt` is the day on which a card bill counts it. Fill it whenever it is printed.
 - `account`: the last four digits of this card, `''` if the file prints none. Never take them from somewhere else, such as the name of the file. The upload then waits with the question 「这是哪张卡的账单？」, books nothing, and is read again with the answer, so that `account` is in the identity as in every other format.
 - `balance`: after this row, a debt below zero. In all rows or in none.
@@ -112,9 +124,9 @@ Two formats often share too little. Then their rows have different identities, a
 
 A file without a card number needs nothing special: the common test answers the question.
 
-`cells(from, to)` builds the file for the payments of these days. Balances continue and totals fit, as if somebody had downloaded two periods. Include two equal payments on one day, money back, every sign, a foreign payment, and each role that the format can have. Use the order, the empty lines, the dashes and the padding of the real format. `amounts` are the columns that the proofs protect. `write` draws the cells for a PDF or a mail: [`pdf()`](../parsers/cmb-debit.test-helper.ts) makes one from text and places. There, the rows have to follow the column names directly. `rejects` are broken files that only your format can have.
+`cells(from, to)` builds the file for the payments of these days. Balances continue and totals fit, as if somebody had downloaded two periods. Include two equal payments on one day, money back, every sign, a foreign payment, and each role that the format can have. Use the order, the empty lines, the dashes and the padding of the real format. `amounts` are the columns that the proofs protect. If the file prints no column names, `columns` says what stands where. `write` draws the cells for a PDF or a mail: [`pdf()`](../parsers/cmb-debit.test-helper.ts) makes one from text and places. There, the rows have to follow the column names directly. `rejects` are broken files that only your format can have.
 
-The common test then checks by itself: exactly one provider knows the file, `expected.json`, a further title line, a column renamed, missing or added, every row removed, repeated, cut, unreadable or changed by one digit, that you import only the three files, no long numbers, the books to the cent, and overlapping files in both orders.
+The common test then checks by itself: exactly one provider knows the file, `expected.json`, a further title line, a column renamed, missing or added, every row removed, repeated, cut, unreadable or changed by one digit, that you import only these files, no long numbers, the books to the cent, and overlapping files in both orders.
 
 Break your own code once (swap a sign, drop a check, leave a field out of the identity) and see that a test fails.
 
@@ -128,6 +140,15 @@ pnpm --filter @ledger/api check-statement ~/Downloads/statement.csv
 ```
 
 If the counts are right, set `confirmed: '2027-02'` and write in the README of the folder which kind of account it was. Nobody sends the file to anybody.
+
+## A change in the engine or in a `stored.ts`
+
+The owner of books can see on their own machine that a new version reads every file as the old one did. It reads the stored originals with both and prints counts only. `DATA_DIR` has `ledger.db` and `originals`, so a copy from a backup is enough. Files with a password are counted as not checked.
+
+```sh
+pnpm build                                        # in both checkouts
+pnpm --filter @ledger/api compare-originals DATA_DIR OLD_CHECKOUT
+```
 
 ## Before you hand it over
 

@@ -1,15 +1,8 @@
 import { createHash } from 'node:crypto'
 import { cents, IntakeError, type BillRow, type Statement } from '../parser'
-import { deposit, cardRepayment, cardTransfer } from '../providers/booking'
-import { bankOf, type DebitSource, sourcesOf } from '../providers/index'
+import type { DebitSource } from '../providers/index'
 import { maskNumbers } from '../providers/values'
 import { compact } from './pdf'
-
-/** The bank of every source that is the statement of a debit card. */
-export const debitBanks: Record<DebitSource, string> = { cmb_debit: '招商银行', cgb_debit: '广发银行',
-  ...Object.fromEntries(sourcesOf('debit').map(source => [source, bankOf(source)!.bank])) }
-export const debitSources = Object.keys(debitBanks) as DebitSource[]
-export const isDebit = (source: string | undefined): source is DebitSource => debitSources.some(item => item === source)
 
 const walletNames = { alipay: /支付宝|余额宝|天弘/, wechat: /财付通|微信|零钱/ }
 const walletMoveText = /^(?:提现|转出|充值|转入|余额宝|零钱通?)+$/
@@ -68,23 +61,26 @@ export function debitKind({ type, direction, counterparty }: Pick<BillRow, 'type
   return 'other'
 }
 
-const storedKinds: Record<string, DebitKind> = { [cardTransfer]: 'self', [deposit]: 'deposit', [cardRepayment]: 'repayment' }
-/** The same for a booked row. The folders in providers say it with the category, the older importers with the text. */
-export function bookedKind({ source, kind, category, description, counterparty, out }: {
-  source: string; kind: string; category: string | null; description: string; counterparty: string; out: boolean
-}): DebitKind {
-  if (!bankOf(source)) return debitKind({ type: description, counterparty, direction: out ? '支出' : '收入' })
-  if (kind === 'transfer') return storedKinds[category ?? ''] ?? 'other'
-  // Whatever else the bank names is no move between two accounts of the owner.
-  return kind === 'refund' ? 'refund' : category === cardTransfer ? 'person' : category ? 'insurance' : 'other'
-}
-
 const amountPattern = /^[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}$/
 export const isAmount = (text: string) => amountPattern.test(text)
 export const signedCents = (text: string) => (text.startsWith('-') ? -1 : 1) * cents(text.replace(/[-+,]/g, ''))
 
 export const realDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && Number.isFinite(Date.parse(text)) &&
   new Date(text).toISOString().slice(0, 10) === text
+
+/**
+ * What tells a row of the older importers from every other one. It contains the balance, which the row itself does not have.
+ * CGB columns move between files, so a Latin name can wrap at another place. CMB ids were stored with the name as printed.
+ */
+const idOf = (source: DebitSource, { date, amount, balance, type, counterparty }: { date: string; amount: number; balance: number; type: string; counterparty: string }) => {
+  const identity = JSON.stringify([date, amount, balance, type, source === 'cmb_debit' ? counterparty : compact(counterparty)])
+  return { identity, id: (occurrence: number) => createHash('sha256').update(`${identity}${occurrence}`).digest('hex') }
+}
+/** Whether the statement printed this balance behind a stored row. */
+export function hadBalance(source: DebitSource, { date, type, counterparty, direction, cents, providerId }: BillRow, balance: number) {
+  const { id } = idOf(source, { date, amount: direction === '支出' ? -cents : cents, balance, type, counterparty })
+  return Array.from({ length: 9 }, (_, i) => id(i + 1)).includes(providerId)
+}
 
 export type DebitLine = { date: string; amount: number; balance: number; summary: string; party: string; account?: string }
 
@@ -107,15 +103,14 @@ export function debitStatement({ source, last4, holder, from, to, lines, broken 
     const type = scrub(summary)
     const counterparty = isHolder(party) ? '本人' : scrub(party)
     const direction = amount < 0 ? '支出' : '收入'
-    // CGB columns move between files, so a Latin name can wrap at another place. CMB ids were stored with the name as printed.
-    const identity = JSON.stringify([date, amount, balance, type, source === 'cmb_debit' ? counterparty : compact(counterparty)])
+    const { identity, id } = idOf(source, { date, amount, balance, type, counterparty })
     const occurrence = (occurrences.get(identity) ?? 0) + 1
     occurrences.set(identity, occurrence)
     const kind = debitKind({ type, direction, counterparty })
     const plainType = type.normalize('NFKC').replace(/\s/g, '')
     const peer = kind === 'self' ? /[\d*]{3,}\d{4}$/.exec(compact((account ?? party).normalize('NFKC')))?.[0].slice(-4) : undefined
     rows.push({
-      providerId: createHash('sha256').update(`${identity}${occurrence}`).digest('hex'), originalId: '', merchantRef: '',
+      providerId: id(occurrence), originalId: '', merchantRef: '',
       date, type, status: 'posted', method: last4, counterparty, description: type, direction, cents: Math.abs(amount), fee: 0,
       // Rows that may name a person stay on this device. The mark is part of the stored row, so it must not change for
       // CMB: a statement uploaded again would then conflict with its own earlier rows.

@@ -1,7 +1,8 @@
 import type { Prisma } from '../generated/client'
 import { cardAccounts } from './cards'
 
-export type Account = { id: string; name: string; kind: string }
+/** currency: only if it is not yuan */
+export type Account = { id: string; name: string; kind: string; currency?: string }
 /** The sourceAccount of every row of one Alipay or WeChat login: 'alipay' for the first one, then 'alipay:2'. */
 export type Login = string
 export const isWallet = (source: string | undefined): source is 'wechat' | 'alipay' => source === 'wechat' || source === 'alipay'
@@ -46,6 +47,8 @@ export function bankName(printed: string) {
   return bankNames[short] ?? short
 }
 export const bankCard = /^bank:([^:]+):(\d{4})$/
+/** The same for an account in another currency under the card, such as bank:兴业银行:1357:HKD. */
+export const anyBankCard = /^bank:([^:]+):(\d{4})(?::([A-Z]{3}))?$/
 /** The same for two accounts of one card: the bank under any of its names, the last four digits, and the type of the card. */
 export function cardKey({ id, kind }: Pick<Account, 'id' | 'kind'>) {
   const [, bank, digits] = bankCard.exec(id) ?? []

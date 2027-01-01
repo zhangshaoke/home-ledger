@@ -215,7 +215,9 @@ it('rejects a broken balance chain, a foreign PDF and a damaged PDF', async () =
   expect(broken).toMatchObject({ status: 'rejected' })
   expect(broken.error).toContain('第 10 条的余额与前一条对不上')
   const foreign = await upload('invoice.pdf', pdf([[[36, 800, '示例发票'], [36, 780, '2026-03-01']]]))
-  expect(foreign.error).toBe('暂不支持这种 PDF。目前 PDF 支持招行储蓄卡和广发储蓄卡流水。')
+  // The whole list is checked in pdf-supported.test.ts.
+  expect(foreign.error).toMatch(/^暂不支持这种 PDF。目前 PDF 支持/)
+  for (const name of ['广发储蓄卡', '招行储蓄卡']) expect(foreign.error).toContain(name)
   const damaged = await upload('damaged.pdf', Buffer.from('%PDF-1.7\nnot a document'))
   expect(damaged.error).toBe('PDF 文件损坏或无法读取。')
   const renamed = await upload('renamed.pdf', Buffer.from('plain text'))

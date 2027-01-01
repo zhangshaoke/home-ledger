@@ -9,15 +9,16 @@ import { replaceFile, syncPath } from '../files'
 import { type Cards, compressedLimit, digest, parseTimeoutMs, type LockedPdf, type ParsedFile } from './archive'
 import type { Coverage } from '@ledger/shared'
 import type { EventPipeline, Intake } from '../ports'
-import { applyProviders, applyStatements } from './ledger'
-import { needsCard } from './providers/engine'
-import { productName, providerById } from './providers/index'
+import { applyBanks } from './ledger'
+import type { BillRow } from './parser'
+import { needsCard, storedSpans } from './providers/engine'
+import { type BankSource, dailyPrefix, providerById, sourceName, storedFormat } from './providers/index'
 import type { Earlier } from './providers/overlap'
 import { isWallet } from './login-accounts'
 import { loginPeople, shownPeople } from './people'
 import { MarkerKey, settleLogins, splitLogins, type StoredCoverage, undecided } from './logins'
 import { withImportLock } from './mailbox-import-lock'
-import { dailyFile } from './parsers/cmb-daily'
+import { dailyFile } from './providers/cmb-credit-daily/stored'
 
 type ParseResult = { files: ParsedFile[]; locked?: LockedPdf[] } | { error: string; passwordRequired: boolean }
 
@@ -52,14 +53,35 @@ const publicBatch = ({ id, filename, status, createdAt, completedAt, error, day,
     const person = item.login === undecided ? null : item.login && nameOf(item.login)
     const { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, owed, provider, overlap } = item
     const format = providerById(provider)
-    return { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(owed && { owed }), ...(person !== undefined && { person }),
-      ...(format && { name: productName(format), unconfirmed: !format.confirmed, unproven: !format.proves.length }), ...(overlap && { overlap }) }
+    const name = sourceName(source)
+    return { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(name && { name }), ...(owed && { owed }), ...(person !== undefined && { person }),
+      ...(format && { unconfirmed: !format.confirmed, unproven: !format.proves.length }), ...(overlap && { overlap }) }
   }),
 })
-/** What the files of the folders in providers already cover. */
-async function coveredDays(tx: Prisma.TransactionClient): Promise<Earlier[]> {
+/** What the files of the same banks in the books already cover. */
+async function coveredDays(tx: Prisma.TransactionClient, files: ParsedFile[]): Promise<Earlier[]> {
+  const providers = files.flatMap(({ statement }) => statement.provider ?? [])
   const batches = await tx.importBatch.findMany({ where: { status: { in: ['completed', 'waiting_login'] }, coverage: { contains: '"spans":' } }, select: { coverage: true } })
-  return batches.flatMap(coverageOf).flatMap(({ source, provider, spans }) => provider && spans ? [{ source, provider, spans }] : [])
+  const known: (Earlier & { hash: string })[] = batches.flatMap(coverageOf).flatMap(({ hash, source, provider, spans }) => provider && spans && providers.some(item => item.source === source) ? [{ hash, source, provider, spans }] : [])
+  const others = new Set(providers.flatMap(({ id, source }) => id === storedFormat(source) ? [] : [source]))
+  for (const source of others) known.push(...await storedBefore(tx, source, new Set(known.map(item => item.hash))))
+  return known
+}
+/** The same for files from before there were folders, by their stored rows. */
+async function storedBefore(tx: Prisma.TransactionClient, source: BankSource, known: Set<string>): Promise<(Earlier & { hash: string })[]> {
+  const provider = storedFormat(source)
+  if (!provider) return []
+  const rows = await tx.$queryRaw<{ hash: string; exportedAt: string | null; payload: string }[]>`
+    SELECT o.statementHash AS hash, o.exportedAt, o.payload FROM observations o JOIN source_records r ON r.id = o.sourceRecordId
+    WHERE r.source = ${source} AND substr(r.sourceAccount, 1, ${dailyPrefix.length}) <> ${dailyPrefix}`
+  const files = new Map<string, { exportedAt: string | null; rows: BillRow[] }>()
+  for (const { hash, exportedAt, payload } of rows) {
+    if (known.has(hash)) continue
+    const file = files.get(hash) ?? { exportedAt, rows: [] }
+    files.set(hash, file)
+    file.rows.push(JSON.parse(payload) as BillRow)
+  }
+  return [...files].map(([hash, file]) => ({ hash, source, provider, spans: storedSpans(source, file.rows, file.exportedAt) }))
 }
 
 type PublicBatch = ReturnType<typeof publicBatch>
@@ -202,13 +224,9 @@ export class Imports implements Intake {
       const fresh = await tx.importBatch.findUniqueOrThrow({ where: { id: batch.id } })
       if (fresh.status === 'completed') return fresh
       const wallets = parsed.files.filter(file => isWallet(file.statement.source))
-      const provided = parsed.files.filter(file => file.statement.provider)
-      const changed = await applyStatements(tx, batch.id, parsed.files.filter(file => !wallets.includes(file) && !provided.includes(file)))
-      if (provided.length) {
-        const banks = await applyProviders(tx, batch.id, provided, await coveredDays(tx))
-        changed.push(...banks.changed)
-        for (const item of coverage) if (banks.overlaps.has(item.hash)) item.overlap = banks.overlaps.get(item.hash)
-      }
+      const banks = parsed.files.filter(file => !wallets.includes(file))
+      const { changed, overlaps } = await applyBanks(tx, batch.id, banks, await coveredDays(tx, banks))
+      for (const item of coverage) if (overlaps.has(item.hash)) item.overlap = overlaps.get(item.hash)
       const data = { error: null, coverage: JSON.stringify(coverage), day }
       if (wallets.length) {
         // The files wait until it is known whose they are, which most of them prove at once.

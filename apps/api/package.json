@@ -13,6 +13,7 @@
     "build": "tsc -p tsconfig.build.json",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "check-statement": "node dist/ingest/providers/check.js",
+    "compare-originals": "node dist/ingest/compare.js",
     "start": "node dist/main.js",
     "password": "node scripts/password.cjs"
   },

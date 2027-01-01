@@ -46,7 +46,7 @@ export interface Coverage {
   owed?: { currency: string; cents: number }[]
   /** whose Alipay or WeChat file it is, once the accounts belong to two people. null while nobody has said. */
   person?: string | null
-  /** the bank and the kind of card, for a source that the page has no name for */
+  /** the wallet, or the bank and the kind of card */
   name?: string
   /** no real statement of this format was read yet */
   unconfirmed?: boolean

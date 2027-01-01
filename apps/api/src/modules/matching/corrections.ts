@@ -9,6 +9,7 @@ import { possiblySameReason } from '../../ingest/providers/booking'
 import { isCard } from '../categories/privacy'
 import { hiddenIds } from '../hidden/hidden'
 import { outsideReason, transitId, unknownReason } from './candidates'
+import { applyExchange, exchangeField } from './exchange'
 
 const states = new Map([['captured', 'posted'], ['not_charged', 'voided']])
 
@@ -63,6 +64,8 @@ export async function applyCorrections(tx: Prisma.TransactionClient, id: string)
   })
   if (!fields.length) return
   const values = new Map(fields.map(item => [item.field, item.value]))
+  const exchanged = values.get(exchangeField)
+  if (exchanged) return applyExchange(tx, id, exchanged)
   const row = await tx.transaction.findUnique({ where: { id }, include: { postings: true, sourceRecord: true } })
   if (!row) return
   const fundable = ['unknown_funding_account', 'unproven_split_funding', paidByOtherReason].includes(row.reason ?? '')
@@ -88,7 +91,7 @@ export async function applyCorrections(tx: Prisma.TransactionClient, id: string)
   if (!accountId && (values.has('state') || parentId) && row.postings.length === 0 && row.kind !== 'transfer') {
     const parent = parentId && await tx.posting.findFirst({ where: { transactionId: typeof data.parentId === 'string' ? data.parentId : parentId } })
     accountId = parent ? parent.accountId : undefined
-    if (!accountId && row.sourceRecord && row.sourceRecord.source !== 'cmb_credit') {
+    if (!accountId && row.sourceRecord) {
       const observation = await tx.observation.findFirst({
         where: { sourceRecordId: row.sourceRecord.id }, orderBy: [{ exportedAt: 'desc' }, { id: 'asc' }],
       })

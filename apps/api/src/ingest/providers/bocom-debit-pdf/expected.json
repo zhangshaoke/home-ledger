@@ -1,0 +1,363 @@
+{
+  "source": "bocom_debit",
+  "exportedAt": "2026-01-31",
+  "rows": [
+    {
+      "providerId": "f8fa489fce0a2e4f17e249ef1a2fef6965a5b1c9b22e3d6624f8b075c7f4ac99",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02 09:00:01",
+      "type": "代发工资",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "示例科技有限公司",
+      "description": "代发工资 工资 批处理",
+      "direction": "收入",
+      "cents": 800000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "peer": "0001",
+      "balance": 1300000,
+      "role": "salary",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 1
+      }
+    },
+    {
+      "providerId": "23e7b26e7d8b72ebd086a0f32435026bab97fbd77af69d54968f387204efe2f3",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03 12:30:05",
+      "type": "网上支付",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "支付宝（中国）网络技术有限公司",
+      "description": "网上支付 网上支付 示例面包店 交易流水号 ****0001 网络支付",
+      "direction": "支出",
+      "cents": 2580,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "peer": "0002",
+      "balance": 1297420,
+      "role": "wallet",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 2
+      }
+    },
+    {
+      "providerId": "1961716ae6429f9c43a9446ba31a6447eb93ff72fd1994da6164b1b6219e18ab",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03 12:30:05",
+      "type": "网上支付",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "支付宝（中国）网络技术有限公司",
+      "description": "网上支付 网上支付 示例面包店 交易流水号 ****0001 网络支付",
+      "direction": "支出",
+      "cents": 2580,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "peer": "0002",
+      "balance": 1294840,
+      "role": "wallet",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "e01ea8464af0213963aa407bf6262c2b7e980aebbb9bde04c22eccccfb2b121c",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05 10:29:34",
+      "type": "信用卡转账还款",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "本人",
+      "description": "信用卡转账还款 其他",
+      "direction": "支出",
+      "cents": 50000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "peer": "0003",
+      "balance": 1244840,
+      "role": "other-repayment",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "b91dde451181068d90b9eb69e054e58938018d564c4915746a7a7299f58757c1",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-07 18:00:00",
+      "type": "异地跨行消费",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "示例商场",
+      "description": "异地跨行消费 示例商场",
+      "direction": "支出",
+      "cents": 6575,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-07"
+      },
+      "peer": "0004",
+      "balance": 1238265,
+      "role": "purchase",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "e942caaab7878148534981f58a71fb186bb7f07bbc74772be0b76d1f398c1eae",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-09 08:10:00",
+      "type": "网上支付退货",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "支付宝（中国）网络技术有限公司",
+      "description": "网上支付退货 退货 网络支付",
+      "direction": "收入",
+      "cents": 2580,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-09"
+      },
+      "peer": "0002",
+      "balance": 1240845,
+      "role": "refund",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "77285fbdfcc45113cbb176648826c1cebb4c9c0baaeee2d926615a52eb157bb6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12 11:46:44",
+      "type": "其他交易",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "本人",
+      "description": "其他交易 银联入账(本人/其它)转账 网络支付",
+      "direction": "收入",
+      "cents": 10000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-12"
+      },
+      "peer": "1234",
+      "balance": 1250845,
+      "role": "own-transfer",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "203b75a6fa03467fc698797de2ea1c75a6643d01e3ab0816da7132bb06d926ce",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15 20:00:00",
+      "type": "手机银行转账",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "测试乙",
+      "description": "手机银行转账 示例附言 手机银行",
+      "direction": "支出",
+      "cents": 260000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-15"
+      },
+      "peer": "0005",
+      "balance": 990845,
+      "role": "person",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "99df63eb3ca7e0ac7bca3aa469fa205812c664304490c04d64d7a4195cb225cc",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-19 11:30:54",
+      "type": "网上支付",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "示例基金销售有限公司",
+      "description": "网上支付 网上支付 基金理财产品申购 订单编号****0002 示例科技有限公司",
+      "direction": "支出",
+      "cents": 10079,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-19"
+      },
+      "peer": "0006",
+      "balance": 980766,
+      "role": "investment",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "0571e0a716ceda55bcabbeee2f6c3ea43d80003508820b79f6826c3debc7213a",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21 04:25:57",
+      "type": "存款利息",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "应付个人活期储蓄存款利息",
+      "description": "存款利息 批处理",
+      "direction": "收入",
+      "cents": 367,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21"
+      },
+      "peer": "0007",
+      "balance": 981133,
+      "role": "interest",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "0fa3b97a6d90255bca76cde5ad0bd34b95d49c1373609ea034f6246cce3f6e9b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-26 03:00:00",
+      "type": "短信服务费",
+      "status": "posted",
+      "method": "9876",
+      "counterparty": "批处理",
+      "description": "短信服务费",
+      "direction": "支出",
+      "cents": 200,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-26"
+      },
+      "balance": 980933,
+      "role": "fee",
+      "origin": {
+        "provider": "bocom-debit-pdf",
+        "line": 11
+      }
+    }
+  ],
+  "parsed": 11,
+  "skipped": 0,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "bocom-debit-pdf",
+    "source": "bocom_debit",
+    "spans": [
+      {
+        "account": "9876",
+        "currency": "CNY",
+        "by": "paid",
+        "from": "2026-01-01",
+        "to": "2026-01-31",
+        "wholeFrom": "2026-01-01",
+        "wholeTo": "2026-01-31"
+      }
+    ]
+  },
+  "balances": {
+    "last4": "9876",
+    "from": "2026-01-01",
+    "to": "2026-02-01",
+    "opening": 500000,
+    "closing": [
+      {
+        "date": "2026-01-02",
+        "cents": 1300000
+      },
+      {
+        "date": "2026-01-03",
+        "cents": 1297420
+      },
+      {
+        "date": "2026-01-03",
+        "cents": 1294840
+      },
+      {
+        "date": "2026-01-05",
+        "cents": 1244840
+      },
+      {
+        "date": "2026-01-07",
+        "cents": 1238265
+      },
+      {
+        "date": "2026-01-09",
+        "cents": 1240845
+      },
+      {
+        "date": "2026-01-12",
+        "cents": 1250845
+      },
+      {
+        "date": "2026-01-15",
+        "cents": 990845
+      },
+      {
+        "date": "2026-01-19",
+        "cents": 980766
+      },
+      {
+        "date": "2026-01-21",
+        "cents": 981133
+      },
+      {
+        "date": "2026-01-26",
+        "cents": 980933
+      }
+    ]
+  }
+}

@@ -1,8 +1,8 @@
 import type { AccountGroupKey, AdviceDistribution, AdvicePartKey, HoldingView } from '@ledger/shared'
 import type { PrismaClient } from '../../generated/client'
 import { isWallet } from '../../ingest/login-accounts'
-import { debitBanks, depositText, isDebit } from '../../ingest/parsers/debit'
-import { bankOf, isCredit, productName } from '../../ingest/providers/index'
+import { depositText } from '../../ingest/parsers/debit'
+import { bankOf, isCredit, oneBill, productName } from '../../ingest/providers/index'
 import { accountLabel, loginNames } from '../../ingest/people'
 import { nodes } from '../categories/taxonomy'
 import { cents } from '../categories/transaction-view'
@@ -84,7 +84,6 @@ export async function distributionAt(ledger: LedgerMetrics, investments: Investm
 const lastMonths = (today: string) => Array.from({ length: limits.window }, (_, i) => monthOffset(today.slice(0, 7), i - limits.window))
 
 type SourceRow = { key: string; source: string; month: string; count: bigint; first: string; last: string }
-const sourceNames: Record<string, string> = { cmb_credit: '招商银行信用卡' }
 
 const rootOf = (category: string | null) => nodes.get(category ?? '')?.root.id ?? ''
 export const recordedCharge = ({ id, name, categoryId, amountCents, currency, cycle }: { id: string; name: string; categoryId: string | null; amountCents: number | bigint; currency: string; cycle: string }): RecordedCharge =>
@@ -94,12 +93,12 @@ export const recordedCharge = ({ id, name, categoryId, amountCents, currency, cy
 async function readSources(db: PrismaClient, today: string) {
   const [rows, exports] = await Promise.all([
     db.$queryRaw<SourceRow[]>`
-      SELECT CASE WHEN s.source = 'cmb_credit' THEN s.source ELSE s.sourceAccount END AS key, s.source AS source,
+      SELECT CASE WHEN s.source = ${oneBill.source} THEN s.source ELSE s.sourceAccount END AS key, s.source AS source,
         substr(t.effectiveAt, 1, 7) AS month, count(*) AS count,
         min(substr(t.effectiveAt, 1, 10)) AS first, max(substr(t.effectiveAt, 1, 10)) AS last
       FROM source_records s JOIN transactions t ON t.sourceRecordId = s.id GROUP BY 1, 2, 3 ORDER BY 1, 3`,
     db.$queryRaw<{ key: string; until: string | null }[]>`
-      SELECT CASE WHEN s.source = 'cmb_credit' THEN s.source ELSE s.sourceAccount END AS key, max(substr(o.exportedAt, 1, 10)) AS until
+      SELECT CASE WHEN s.source = ${oneBill.source} THEN s.source ELSE s.sourceAccount END AS key, max(substr(o.exportedAt, 1, 10)) AS until
       FROM observations o JOIN source_records s ON s.id = o.sourceRecordId GROUP BY 1`,
   ])
   const logins = await loginNames(db, rows.flatMap(row => isWallet(row.source) ? row.key : []))
@@ -119,7 +118,7 @@ async function readSources(db: PrismaClient, today: string) {
       Math.min(counts.get(monthOffset(month, -1)) ?? 0, counts.get(monthOffset(month, 1)) ?? 0) >= limits.holeRows
     const missing = candidates.filter(hole)
     return {
-      name: bankOf(source) ? `${productName(bankOf(source)!)} ${key.split(':')[1]}`.trim() : isDebit(source) ? `${debitBanks[source]}储蓄卡 ${key.slice(-4)}` : isWallet(source) ? logins.get(key)! : sourceNames[source] ?? source, to, missing,
+      name: bankOf(source) ? `${productName(bankOf(source)!)} ${key.split(':')[1] ?? ''}`.trim() : isWallet(source) ? logins.get(key)! : source, to, missing,
       card: isCredit(source), behind: covered < monthEnd(monthOffset(current, -1)),
       ended: covered < monthEnd(monthOffset(current, -limits.endedMonths)),
       covers: (month: string) => first <= month + '-05' && covered >= monthEnd(month) && !hole(month),

@@ -185,6 +185,8 @@ Names are recognised by rules, which can miss some. If nothing may leave your de
 | China Construction Bank and SPDB debit card | XLS, *not yet checked with a real statement* |
 | China Industrial Bank (CIB) debit card | XLSX, XLS, *not yet checked with a real statement* |
 | China CITIC Bank credit card | XLS, *not yet checked with a real statement* |
+| HSBC Hong Kong and BMO debit and credit card, TD debit card | CSV, *not yet checked with a real statement* |
+| Bank of China debit and credit card, also in other currencies | PDF, *not yet checked with a real statement* |
 | China Guangfa Bank credit card | CSV that the tool bill-file-converter makes from the PDF of the bank, *not yet checked with a real statement* |
 
 [How to export each of them](docs/statements.md#how-to-export). For any other account, enter the balance by hand.
