@@ -8,12 +8,14 @@ import { connect } from '../../database'
 import { backup } from '../../jobs/backup'
 import { migrate } from '../../migrate'
 
-jest.setTimeout(30_000)
+jest.setTimeout(60_000)
 let root: string
 let file: string
+let temporary: string
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'ledger-check-books-'))
   file = join(root, 'ledger.db')
+  temporary = await mkdtemp(join(tmpdir(), 'ledger-check-temporary-'))
   migrate(file)
   const db = await connect('file:' + file)
   try {
@@ -22,7 +24,12 @@ beforeEach(async () => {
     await pay(db, 'fixture-good', 98765n)
   } finally { await db.$disconnect() }
 })
-afterEach(async () => { await rm(root, { recursive: true, force: true }) })
+afterEach(async () => {
+  // Nothing of the books may stay behind, whatever happened.
+  const left = await readdir(temporary)
+  for (const folder of [root, temporary]) await rm(folder, { recursive: true, force: true })
+  expect(left).toEqual([])
+})
 
 async function pay(db: Awaited<ReturnType<typeof connect>>, id: string, arrived: bigint) {
   await db.transaction.create({ data: { id, effectiveAt: '2026-01-10', amountCents: 98765n, kind: 'transfer', state: 'posted', currency: 'CNY', counterparty: '合成商户', description: '合成备注' } })
@@ -32,7 +39,7 @@ async function pay(db: Awaited<ReturnType<typeof connect>>, id: string, arrived:
 const noNetwork = '--import=data:text/javascript,' + encodeURIComponent(`import net from 'node:net'
   net.Socket.prototype.connect = () => { console.log('CONNECTED'); throw new Error('no network') }`)
 const run = (...args: string[]) => new Promise<{ code: number; out: string }>(done => {
-  execFile(process.execPath, ['dist/modules/journal/check-books.js', ...args], { env: { ...process.env, NODE_OPTIONS: noNetwork, DATABASE_URL: '' } },
+  execFile(process.execPath, ['dist/modules/journal/check-books.js', ...args], { env: { ...process.env, NODE_OPTIONS: noNetwork, DATABASE_URL: '', TMPDIR: temporary, TEMP: temporary, TMP: temporary } },
     (error, stdout, stderr) => done({ code: Number(error?.code ?? 0), out: stdout + stderr }))
 })
 const state = async (folder: string) => Object.fromEntries(await Promise.all((await readdir(folder)).sort().map(async name => [name, createHash('sha256').update(await readFile(join(folder, name))).digest('hex')])))
@@ -47,6 +54,41 @@ it('compares a daily backup and leaves no trace', async () => {
   expect(code).toBe(0)
   expect(await state(folder)).toEqual(before)
   for (const secret of secrets) expect([secret, out.includes(secret)]).toEqual([secret, false])
+})
+
+it('compares the books without their loans, and says how many it left out', async () => {
+  const before = (await run(await backup(file, join(root, 'without')))).out
+  const db = await connect('file:' + file)
+  try {
+    await db.account.createMany({ data: [{ id: 'made', name: '合成房贷', kind: 'liability', dashboardGroup: 'loan', mode: 'manual' }, { id: 'kept', name: '合成旧房贷', kind: 'liability', dashboardGroup: 'loan', mode: 'manual' }] })
+    await db.balanceSnapshot.createMany({ data: ['made', 'kept'].map(accountId => ({ id: accountId, accountId, effectiveAt: '2026-01-05 23:59:59.999', balanceCents: -98765n })) })
+    await db.loan.createMany({ data: [{ accountId: 'made', converted: false }, { accountId: 'kept', converted: true, previousGroup: 'credit' }] })
+    await db.loanRate.create({ data: { loanId: 'made', from: '', rate: 3600 } })
+    await db.loanPayment.create({ data: { id: 'outside', loanId: 'made', date: '2026-01-20', amountCents: 98764n } })
+  } finally { await db.$disconnect() }
+  const { code, out } = await run(await backup(file, join(root, 'copies')))
+  expect(code).toBe(0)
+  expect(out).toContain('Left out: 2 loans\n')
+  expect(out).toMatch(/Other differences: 0\n$/)
+  expect(before).not.toContain('Left out')
+  for (const secret of secrets) expect([secret, out.includes(secret)]).toEqual([secret, false])
+})
+
+it('compares a backup from before the loans on a copy of it, and leaves the file as it was', async () => {
+  const folder = join(root, 'copies')
+  const copy = await backup(file, folder)
+  const now = (await run(copy)).out
+  const db = new Database(copy)
+  db.exec(`DROP TABLE loans; DROP TABLE loan_rates; DROP TABLE loan_rules; DROP TABLE loan_choices; DROP TABLE loan_payments;
+    DELETE FROM _prisma_migrations WHERE migration_name = '20270101000000_loans'`)
+  db.close()
+  const before = await state(folder)
+  const { code, out } = await run(copy)
+  const time = /Time: .*/
+  expect(out.replace(time, '')).toBe(now.replace(time, '').replace('\nRead:', '\nNew tables, on a temporary copy only: 1 step\nRead:'))
+  expect(code).toBe(0)
+  expect(await state(folder)).toEqual(before)
+  expect(await readdir(temporary)).toEqual([])
 })
 
 it('refuses a running ledger and a copy of one, and does not touch them', async () => {
@@ -79,7 +121,7 @@ it('refuses what it cannot read without telling what is in it', async () => {
   expect(broken.code).toBe(2)
   for (const secret of secrets) expect([secret, broken.out.includes(secret)]).toEqual([secret, false])
   const db = new Database(file)
-  db.exec("DELETE FROM _prisma_migrations WHERE migration_name = '20261224120000_open_source'")
+  db.exec("INSERT INTO _prisma_migrations (id, checksum, migration_name, finished_at, applied_steps_count) VALUES ('later', '', '20990101000000_later', 4070908800000, 1)")
   db.pragma('journal_mode = DELETE')
   db.close()
   expect(await run(file)).toEqual({ code: 2, out: 'Unexpected ledger schema version\n' })

@@ -111,6 +111,28 @@ export function returnSincePurchase(position: Position, to: string) {
   return { total, cost, holding, realized: total === null || holding === null ? null : total - holding }
 }
 
+/** What a holding is worth, did cost and earned. The journal gives the same from its entries. null: a price is missing. */
+export interface HoldingFigures {
+  shares: bigint
+  value: bigint | null
+  /** what it was worth when the period began */
+  opening: bigint | null
+  /** in the period */
+  earned: bigint | null
+  cost: bigint | null
+  holding: bigint | null
+  realized: bigint | null
+  total: bigint | null
+  /** what was put in since it was opened, without what came back */
+  paid: bigint
+}
+
+export function figuresOf(position: Position, from: string, to: string): HoldingFigures {
+  const { opening, closing, result } = periodResult(position, from, to)
+  return { shares: sharesAt(position.trades, to), value: closing, opening, earned: result, ...returnSincePurchase(position, to),
+    paid: position.trades.reduce((total, trade) => trade.date <= to ? total + netBought(trade) : total, 0n) }
+}
+
 /** The day from which the return of a period counts when nothing was held before it, and whether a price came after that day. */
 function countedFrom(position: Position, from: string, to: string) {
   if (sharesAt(position.trades, shiftDay(from, -1)) !== 0n) return { day: null, waiting: false }
@@ -120,9 +142,7 @@ function countedFrom(position: Position, from: string, to: string) {
   return { day, waiting: day !== null && sharesAt(position.trades, to) !== 0n && (!price || price.date <= day) }
 }
 
-export function holdingView(position: Position, from: string, to: string): HoldingView {
-  const { closing, result } = periodResult(position, from, to)
-  const { cost, holding, realized } = returnSincePurchase(position, to)
+export function holdingView(position: Position, from: string, to: string, { shares, value, earned, cost, holding, realized } = figuresOf(position, from, to)): HoldingView {
   const { day: monthReturnFrom, waiting } = countedFrom(position, from, to)
   const price = priceAt(position.security.prices, to)
   const issueDate = position.security.priceCurrencyUnverifiedAt
@@ -132,14 +152,14 @@ export function holdingView(position: Position, from: string, to: string): Holdi
     id: position.id, accountId: position.accountId, accountName: position.account.name,
     ...(position.account.person !== undefined && { accountPerson: position.account.person }),
     code: position.security.code, name: position.security.name, type: position.security.type as SecurityType,
-    shares: decimal(sharesAt(position.trades, to)), price: price ? decimal(price.price) : null, priceDate: price?.date ?? null,
-    marketValue: closing === null ? amount(null, 'missing_price') : amount(closing),
-    monthReturn: result === null ? amount(null, 'missing_price') : amount(result),
-    monthReturnFrom, monthReturnWaiting: waiting && !result,
+    shares: decimal(shares), price: price ? decimal(price.price) : null, priceDate: price?.date ?? null,
+    marketValue: value === null ? amount(null, 'missing_price') : amount(value),
+    monthReturn: earned === null ? amount(null, 'missing_price') : amount(earned),
+    monthReturnFrom, monthReturnWaiting: waiting && !earned,
     cost: priceAmount([cost]), holdingReturn: priceAmount([holding]), holdingReturnRate: rate(holding, cost),
     realizedReturn: priceAmount([realized]),
     priceIssue: diagnostic,
-    estimated: isAutomatic(position.id) && sharesAt(position.trades, to) !== 0n
+    estimated: isAutomatic(position.id) && shares !== 0n
       && position.trades.some(trade => isAutomatic(trade.id) && trade.shares !== 0n && trade.date <= to && trade.date > confirmed),
     mayMissShares: position.mayMissShares,
   }

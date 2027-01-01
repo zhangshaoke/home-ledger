@@ -37,7 +37,7 @@ const schema = (file: string) => {
 
 it('builds the same schema and history as Prisma', async () => {
   const [own, reference] = [join(root, 'own.db'), join(root, 'prisma.db')]
-  expect(migrate(own)).toHaveLength(25)
+  expect(migrate(own)).toHaveLength(26)
   expect(migrate(own)).toEqual([])
   prisma(reference)
   expect(schema(own)).toEqual(schema(reference))
@@ -54,7 +54,7 @@ it('updates the previous version while the worker has the database open', async 
   const worker = await connect('file:' + file)
   try {
     expect(await worker.jobRun.count()).toBe(0)
-    expect(migrate(file, undefined, 1000)).toEqual(['20261223090000_auto_category', '20261223100000_net_worth', '20261223110000_one_alipay', '20261223120000_money_advice', '20261223130000_private_names', '20261223140000_chat', '20261223150000_delete_transactions', '20261223160000_family_login', '20261223170000_hide_transactions', '20261223180000_daily_card_mail', '20261223190000_card_payments', '20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source'])
+    expect(migrate(file, undefined, 1000)).toEqual(['20261223090000_auto_category', '20261223100000_net_worth', '20261223110000_one_alipay', '20261223120000_money_advice', '20261223130000_private_names', '20261223140000_chat', '20261223150000_delete_transactions', '20261223160000_family_login', '20261223170000_hide_transactions', '20261223180000_daily_card_mail', '20261223190000_card_payments', '20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans'])
     await worker.jobRun.create({ data: { name: 'still-running', startedAt: new Date(), result: 'ok' } })
     await checkSchema(worker)
   } finally { await worker.$disconnect() }

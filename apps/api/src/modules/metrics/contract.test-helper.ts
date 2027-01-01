@@ -1,6 +1,6 @@
 import type {
   Account, AccountDetail, AccountsOverview, AccountSummary, Amount, CategoryDetail, CategoryNode, CategorySummary,
-  InboxItem, Overview, Person, Rule, Settings, SnapshotResult, TransactionsPage, TransactionView,
+  InboxItem, LoanNote, Overview, PaymentFlow, Person, Rule, Settings, SnapshotResult, TransactionsPage, TransactionView,
 } from '@ledger/shared'
 
 type Check<T> = (value: unknown) => T
@@ -34,13 +34,13 @@ const maybeCents = nullable(int)
 const text = nullable(str)
 const amount = shape<Amount>({
   cents: maybeCents, partial: bool, reasons: list(oneOf('unresolved_rows', 'unmatched_candidates', 'unverified_account',
-    'missing_price', 'foreign_liability', 'foreign_unbilled', 'investments_missing', 'unlinked_trade')),
+    'missing_price', 'foreign_liability', 'foreign_unbilled', 'investments_missing', 'unlinked_trade', 'open_entry', 'loan_not_counted')),
 })
 const point = shape<{ month: string; value: Amount }>({ month: str, value: amount })
 const kpi = { value: amount, changeRate: rate, series: list(point) }
 const channel = oneOf('wechat', 'alipay', 'cmb_credit', 'manual')
 const account = shape<Account>({ id: str, name: str, kind: str, mode: str })
-const transaction = shape<TransactionView>({
+const row = shape<Omit<TransactionView, 'flow'>>({
   id: str, effectiveAt: str, kind: str, state: str, reason: text, counterparty: str, description: str,
   category: text, amountCents: int, currency: str,
   postings: list(shape({ accountId: str, account, amountCents: int, currency: str, effectiveAt: str })),
@@ -49,11 +49,20 @@ const transaction = shape<TransactionView>({
   originalCurrency: text, originalAmountCents: maybeCents,
   mergedCopies: list(shape({ id: str, channel, counterparty: str, effectiveAt: str, amountCents: int })),
 })
-const group = oneOf('bank', 'platform', 'credit', 'invest')
-const accountSummary = shape<AccountSummary>({
+const transaction: Check<TransactionView> = value => {
+  const { flow, ...rest } = value as TransactionView
+  return { ...row(rest), ...(flow !== undefined && { flow: shape<PaymentFlow>({ from: list(str), to: list(str) })(flow) }) }
+}
+const group = oneOf('bank', 'platform', 'credit', 'loan', 'invest')
+const loan = nullable(shape<LoanNote>({ cents: int, date: str, estimated: bool, waiting: bool, home: bool }))
+const plainSummary = shape<Omit<AccountSummary, 'loan'>>({
   id: str, name: str, personId: oneOf(1, 2), group, institution: text, last4: text, mode: oneOf('auto', 'semi', 'manual'),
   currency: str, balance: amount, updatedAt: text, repaymentDay: maybeCents, toVerify: bool, balanceSince: text,
 })
+const accountSummary: Check<AccountSummary> = value => {
+  const { loan: note, ...rest } = value as AccountSummary
+  return { ...plainSummary(rest), ...(note !== undefined && { loan: loan(note)! }) }
+}
 const kind = oneOf('expense', 'income', 'transfer')
 function node(value: unknown): CategoryNode {
   return shape<CategoryNode>({ id: str, name: str, kind, fixed: bool, children: list(node) })(value)
@@ -66,7 +75,7 @@ const pacePoint = shape<{ day: number; cents: number }>({ day: int, cents: int }
 
 export const contract = {
   accounts: shape<AccountsOverview>({
-    assets: shape(kpi), liabilities: shape(kpi), netWorth: shape({ ...kpi, change: amount, accountsCents: maybeCents, onTheWayCents: int, unfilledCents: int }),
+    loan, assets: shape(kpi), liabilities: shape(kpi), netWorth: shape({ ...kpi, change: amount, accountsCents: maybeCents, onTheWayCents: int, unfilledCents: int }),
     toVerify: shape({ count: int, names: list(str), dueDate: str }),
     groups: list(shape({ group, name: str, total: amount, accounts: list(accountSummary) })),
   }),
@@ -98,12 +107,12 @@ export const contract = {
   overview: shape<Overview>({
     period: oneOf('month', 'quarter', 'year'), month: str, from: str, to: str, lastImportAt: text, inboxCount: int,
     netWorth: shape({
-      total: amount, change: amount, changeRate: rate, yearChange: amount, assets: amount, liabilities: amount,
+      total: amount, change: amount, changeRate: rate, yearChange: amount, loan, assets: amount, liabilities: amount,
       cash: amount, investments: amount, series: list(point), bridge: shape({
-        opening: amount, income: amount, expense: amount, investmentReturn: amount, adjustments: amount, unrecorded: amount, unexplained: amount, closing: amount,
+        opening: amount, income: amount, expense: amount, investmentReturn: amount, adjustments: amount, unrecorded: amount, named: list(shape({ key: oneOf('timing', 'unknown_account', 'by_hand', 'not_yet', 'loan_repaid', 'loan_start', 'loan_open', 'open'), value: amount })), unexplained: amount, closing: amount,
       }),
     }),
-    income: shape({ ...kpi, reimbursementCents: int }), expense: shape({ ...kpi, count: int, dailyAverageCents: maybeCents }),
+    income: shape({ ...kpi, reimbursementCents: int }), expense: shape({ ...kpi, count: int, dailyAverageCents: maybeCents, repaid: nullable(shape({ cents: maybeCents, estimated: bool })) }),
     surplus: shape({ ...kpi, yearToDate: amount }), investmentReturn: shape({ ...kpi, marketValue: amount }),
     allocation: list(shape({ key: str, name: str, cents: int, rate, changeRate: rate })),
     savings: shape({ rate, target: num, aboveTargetCents: maybeCents, averageRate: rate, monthsMet: int, series: list(shape({ month: str, rate })) }),

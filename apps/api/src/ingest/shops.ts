@@ -26,6 +26,8 @@ export function shopAccount(source: ShopSource, method: string) {
 }
 /** What is owed to the shop. */
 export const shopCredit = (source: ShopSource) => shops[source].credit.account
+/** Whether the account is one that a shop keeps. */
+export const isShopAccount = (id: string) => Object.values(shops).some(({ credit, others }) => [credit, ...others].some(({ account }) => account.id === id))
 /** Whether a bank or a wallet names this shop. */
 export const namesShop = (source: ShopSource, text: string) => shops[source].name.test(text.normalize('NFKC'))
 /** Somebody else paid. */

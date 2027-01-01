@@ -2,9 +2,10 @@ import type { BalanceSnapshot } from '../../generated/client'
 import { fundTransitReason, isFundTransitDescription } from '../../ingest/ledger'
 import { shiftDay } from '../investments/dates'
 import type { Holdings } from '../investments/source'
+import { followLoans, type Loans, type LoanState } from '../loans/books'
 import { marked, netBought, signedShares } from '../investments/valuation'
 import { depositPrefix } from '../matching/counterparts'
-import { effectiveTime, groupOf, isTransit, outside, transitDays, type Account, type Entry as Row, type Leg } from '../metrics/metrics.service'
+import { effectiveTime, groupOf, isTransit, outside, transitDays, type Account, type Entry as Row, type Leg } from '../metrics/ledger'
 
 /** Everything the journal is worked out from. Nothing else may change a figure, and nothing here is changed by it. */
 export interface Books extends Holdings {
@@ -12,6 +13,7 @@ export interface Books extends Holdings {
   legs: Leg[]
   accounts: Account[]
   snapshots: BalanceSnapshot[]
+  loans: Loans
   today: string
 }
 
@@ -30,6 +32,8 @@ export type Equity =
   /** One payment with two dates, from the first to the second. */
   | 'timing'
   | 'loan_principal'
+  /** What a loan fell. A payment that is no spending stands against it, so spending and this line say the whole change. */
+  | 'loan_repaid' | 'loan_start' | 'loan_open'
   /** Shares the owner corrected, and trades whose money is in no row. */
   | 'shares' | 'unlinked_trade'
   /** Fund money that no trade explains. */
@@ -50,8 +54,9 @@ export type Line = Place & { cents: bigint; currency: string; at: string; shares
 export interface Entry {
   id: string
   kind: 'income' | 'expense' | 'refund' | 'fee' | 'transfer' | 'loan_principal' | 'left' | 'trade_cash' | 'trade' | 'funds' | 'opening' | 'difference'
+    | 'loan_start' | 'loan_payment' | 'loan_correction'
   /** What it was worked out from, exactly one. */
-  origin: { type: 'transaction' | 'trade' | 'balance'; id: string }
+  origin: { type: 'transaction' | 'trade' | 'balance' | 'loan'; id: string }
   day: string
   lines: Line[]
   /** The cost of the holding is unknown from here on, because shares were added on a day without a price. */
@@ -100,16 +105,17 @@ class Writer {
  * The books as balanced entries. Always the same for the same books, whatever the order of the imports was.
  * Nothing is stored, and nobody edits an entry: a correction changes what the entries are worked out from.
  */
-export function journal(books: Books): Entry[] {
+export function journal(books: Books, loans = followLoans(books)): Entry[] {
   const writer = new Writer()
-  const moved = payments(books, writer)
+  const moved = payments(books, loans.counted, writer)
   balances(books, moved, writer)
+  for (const state of loans.states) debt(state, writer)
   for (const position of books.positions) trades(position, books.links, writer)
   return writer.entries
 }
 
 /** All payments. Returns the lines that move the balances of the accounts. */
-function payments({ rows, legs, accounts, links, funds, today }: Books, writer: Writer) {
+function payments({ rows, legs, accounts, links, funds, today }: Books, ofLoans: Map<string, string>, writer: Writer) {
   const accountOf = new Map(accounts.map(account => [account.id, account]))
   const moved = new Map<string, Line[]>()
   const legsOf = new Map<string, Leg[]>()
@@ -137,7 +143,8 @@ function payments({ rows, legs, accounts, links, funds, today }: Books, writer: 
         if (dayOf(money.at) > until) until = dayOf(money.at)
         continue
       }
-      if (account.mode === 'manual') lines.push({ book: 'equity', id: row.kind === 'transfer' ? 'by_hand_transfer' : 'by_hand', of: accountId, ...money })
+      if (ofLoans.has(row.id) && groupOf(account) === 'loan') lines.push({ book: 'equity', id: 'loan_repaid', of: accountId, ...money })
+      else if (account.mode === 'manual') lines.push({ book: 'equity', id: row.kind === 'transfer' ? 'by_hand_transfer' : 'by_hand', of: accountId, ...money })
       else {
         const line: Line = { book: 'account', id: accountId, ...money }
         lines.push(line)
@@ -146,7 +153,7 @@ function payments({ rows, legs, accounts, links, funds, today }: Books, writer: 
         else moved.set(accountId, [line])
       }
       if (linked.has(row.id)) lines.push({ book: 'transit', id: '', ...money, cents: -cents })
-      else if (row.principal) lines.push({ book: 'equity', id: 'loan_principal', ...money, cents: -cents })
+      else if (row.principal) lines.push({ book: 'equity', ...ofLoans.has(row.id) ? { id: 'loan_repaid', of: ofLoans.get(row.id) } : { id: 'loan_principal' }, ...money, cents: -cents })
     }
     if (linked.has(row.id)) {
       writer.post({ kind: 'trade_cash', origin, lines })
@@ -196,7 +203,7 @@ function balances({ accounts, snapshots }: Books, moved: Map<string, Line[]>, wr
   const known = new Map<string, BalanceSnapshot[]>()
   for (const snapshot of snapshots) known.set(snapshot.accountId, [...known.get(snapshot.accountId) ?? [], snapshot])
   for (const account of accounts) {
-    if (isTransit(account) || groupOf(account) === 'invest') continue
+    if (isTransit(account) || ['invest', 'loan'].includes(groupOf(account))) continue
     const own = known.get(account.id) ?? []
     const lines = (moved.get(account.id) ?? []).filter(line => line.currency === account.currency).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)
     let sum = 0n
@@ -222,6 +229,19 @@ function balances({ accounts, snapshots }: Books, moved: Map<string, Line[]>, wr
       opened = true
     }
   }
+}
+
+/** A loan: what the owner typed, and between two figures what the payments did by the estimate. */
+function debt({ loan: { id }, course }: LoanState, writer: Writer) {
+  if (!course) return
+  const { start, paid, stretches } = course
+  const post = (kind: Entry['kind'], origin: string, day: string, cents: bigint, sides: { id: Equity; cents: bigint }[]) => {
+    const money = { currency: 'CNY', at: endOf(day) }
+    writer.post({ kind, origin: { type: 'loan', id: origin }, lines: [{ book: 'account', id, cents, ...money }, ...sides.map(side => ({ book: 'equity' as const, of: id, ...side, ...money }))] })
+  }
+  post('loan_start', start.id, start.day, -start.cents, [{ id: 'loan_start', cents: start.cents }])
+  for (const { payment, fall } of paid) post('loan_payment', payment.id, payment.day, fall, [{ id: 'loan_repaid', cents: -fall }])
+  for (const { to, correction, open } of stretches) post('loan_correction', to.id, to.day, correction, [{ id: 'loan_repaid', cents: open - correction }, { id: 'loan_open', cents: -open }])
 }
 
 /** A holding at its moving average cost. What a sale brings above it is gain. */

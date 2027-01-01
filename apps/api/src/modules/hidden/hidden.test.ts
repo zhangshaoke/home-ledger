@@ -15,6 +15,7 @@ import { cardRow, mail, section } from '../../ingest/parsers/cmb-credit.test-hel
 import { migrate } from '../../migrate'
 import { freePort } from '../../port.test-helper'
 import { calls as toolCalls, fakeDeepSeek, says } from '../chat/deepseek.test-helper'
+import { readBack } from '../export/beancount.test-helper'
 import { shiftDay } from '../investments/dates'
 import { monthOffset, shanghaiToday } from '../metrics/metrics.service'
 import { csvBytes } from '../../ingest/providers/sample.test-helper'
@@ -147,7 +148,7 @@ async function pages(more: string[] = []) {
   const { funds, stocks } = await api<Investments>('/investments?month=2026-03')
   const visible = (await all()).entries
   const imports = await api<ImportBatch[]>('/imports')
-  const paths = ['/health', '/imports', '/imports/daily', '/categories', '/transactions?pageSize=100', '/transactions?category=none', '/transactions?category=guessed', '/inbox', '/recurring', '/utilities', '/advice',
+  const paths = ['/health', '/imports', '/imports/daily', '/categories', '/transactions?pageSize=100', '/transactions?category=none', '/transactions?category=guessed', '/inbox', '/recurring', '/utilities', '/advice', '/loans/new',
     '/settings', '/settings/family', '/settings/mailbox', '/settings/mcp', '/settings/mcp/changes', '/settings/ai-progress', '/settings/books', '/overview?period=month&month=' + shanghaiToday().slice(0, 7), '/transactions?q=' + encodeURIComponent('合成'), ...more,
     ...imports.flatMap(({ id, coverage }) => coverage.flatMap(({ hash, overlap }) => overlap ? [`/imports/${id}/replacement/${hash}`] : [])),
     ...visible.filter(row => !['fee', 'income'].includes(row.kind)).map(row => `/transactions/${row.id}/merge-candidates`), ...[...funds, ...stocks].map(item => `/holdings/${encodeURIComponent(item.id)}/trades`),
@@ -226,9 +227,26 @@ it('compares the journal with the page at the start and after each import', asyn
   expect(second.figures).toBeGreaterThan(first.figures)
 })
 
+it('gives the books as a file, which stays nowhere else', async () => {
+  await household()
+  // The comparison of the books may still be writing its result.
+  const files = async () => (await readdir(data, { recursive: true })).filter(name => !name.startsWith('ledger.db') && !name.startsWith('books-check.json')).sort()
+  const before = await files()
+  const response = await send('/export')
+  expect([response.status, response.headers.get('content-type'), response.headers.get('content-disposition'), response.headers.get('cache-control')])
+    .toEqual([200, 'text/plain; charset=utf-8', `attachment; filename="home-ledger-${shanghaiToday()}.beancount"`, 'no-store'])
+  const { faults, postings, names } = readBack(await response.text())
+  expect(faults).toEqual([])
+  expect(postings.length).toBeGreaterThan(20)
+  expect([...names.values()]).toContain('合成甲混合A')
+  expect(await files()).toEqual(before)
+  expect((await fetch(origin + '/api/export')).status).toBe(401)
+})
+
 it('walks every GET route of the application', async () => {
   await household()
-  const visited = Object.keys(await pages()).map(path => '/api' + path.split('?')[0])
+  // The export is no JSON and has a test of its own.
+  const visited = [...Object.keys(await pages()), '/export'].map(path => '/api' + path.split('?')[0])
   const routes: string[] = []
   for (const file of await readdir('src', { recursive: true })) {
     if (!file.endsWith('.ts') || file.includes('.test') || file.startsWith('generated')) continue
@@ -240,7 +258,7 @@ it('walks every GET route of the application', async () => {
   }
   expect(routes.length).toBeGreaterThan(18)
   const missing = routes.filter(route => !visited.some(path => new RegExp('^' + route.replace(/:\w+/g, '[^/]+') + '$').test(path)))
-  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/session', '/api/settings/password', '/api/setup'])
+  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/loans/:id/principals/:principal/removal', '/api/loans/:id/removal', '/api/session', '/api/settings/password', '/api/setup'])
 })
 
 it('hides each kind of row everywhere and changes no figure', async () => {
@@ -291,6 +309,7 @@ it('hides each kind of row everywhere and changes no figure', async () => {
     const words = Object.entries(kinds).flatMap(([kind, item]) => [item.find, `合成备注${kind}`, ids.get(kind)!])
     const now = await pages()
     free(now, words)
+    free({ export: await (await send('/export')).text() }, words)
     expect(figures(now)).toEqual(numbers)
     expect(figures(await ask())).toEqual(facts)
     await stop()
@@ -542,6 +561,7 @@ it.each(['20261223160000_family_login', '20261223150000_delete_transactions', '2
   const db = new Database(file)
   db.exec(dropTwoLogins)
   db.exec("ALTER TABLE transactions DROP COLUMN card; ALTER TABLE transactions DROP COLUMN method; ALTER TABLE import_batches DROP COLUMN day; ALTER TABLE source_records DROP COLUMN confirmedById; DROP TABLE ai_changes; DROP TABLE utility_tariffs; DROP TABLE utility_readings; DROP TABLE utility_known; DROP TABLE petrol_prices; DROP TABLE hidden_transactions; DROP TABLE hidden_merchants; CREATE TABLE \"deletion_marks\" (\n    \"mark\" TEXT NOT NULL PRIMARY KEY\n); INSERT INTO deletion_marks VALUES ('x')")
+  db.exec('DROP TABLE loans; DROP TABLE loan_rates; DROP TABLE loan_rules; DROP TABLE loan_choices; DROP TABLE loan_payments')
   if (version < '20261223160000') db.exec('ALTER TABLE sessions DROP COLUMN role')
   if (version < '20261223150000') db.exec('DROP TABLE deletion_marks; ALTER TABLE dashboard_settings DROP COLUMN chatEnabled')
   db.prepare('DELETE FROM _prisma_migrations WHERE migration_name > ?').run(version)
@@ -554,7 +574,7 @@ it.each(['20261223160000_family_login', '20261223150000_delete_transactions', '2
   expect(shape(db)).toEqual(shape(old))
   old.close()
   db.close()
-  expect(migrate(file).at(-1)).toBe('20261224120000_open_source')
+  expect(migrate(file).at(-1)).toBe('20270101000000_loans')
   const now = new Database(file, { readonly: true })
   expect(shape(now).join()).not.toContain('deletion_marks')
   now.close()

@@ -1,7 +1,7 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
 import { PrismaClient } from './generated/client'
 
-export const schemaVersion = '20261224120000_open_source'
+export const schemaVersion = '20270101000000_loans'
 
 export async function connect(url = process.env.DATABASE_URL ?? 'file:./dev.db') {
   const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) })

@@ -1,3 +1,4 @@
+import { snapshotTime } from '../modules/metrics/ledger'
 import { digest } from './archive'
 import type { File } from './identity.test-helper'
 import { cardRow, dailyMail, mail, section } from './parsers/cmb-credit.test-helper'
@@ -316,6 +317,43 @@ describe('the days of one format from another one', () => {
     await it.inbox.act((await question())[0].id, { action: 'not_charged' })
     expect((await own()).mergedIntoId).not.toBeNull()
     expect(await it.payments()).toHaveLength(all.length - 1)
+  })
+
+  test('an answer about a loan holds when the days come from a file that names the shop, and the question goes when they come back', async () => {
+    const shop: File = ['京东.csv', csvBytes(jd.file([{ day: '2026-01-07', shop: '京东金融', goods: '白条还款', cents: 1_300, way: '不计收支', paid: '招商银行信用卡(8848)', order: '300000000001' }]))]
+    const paid = (name: string): Row => ['01/07', '01/08', name, 1_300]
+    const [first, later] = [bill([...one, paid('示例支付公司')]), csv([before, ...one, paid('京东支付-京东商城'), after])]
+    const it = await books()
+    await it.upload(first)
+    const transactionId = (await find(it, '2026-01-07'))[0].id
+    await it.db.account.create({ data: { id: 'loan', name: '示例车贷', kind: 'liability', dashboardGroup: 'loan', mode: 'manual', personId: 1 } })
+    await it.db.loan.create({ data: { accountId: 'loan', dueDay: 7, converted: false } })
+    await it.db.balanceSnapshot.create({ data: { id: 'loan', accountId: 'loan', balanceCents: -1_000_000n, effectiveAt: snapshotTime('2026-01-01') } })
+    await it.db.loanChoice.create({ data: { transactionId, loanId: 'loan' } })
+    await it.upload(shop)
+    const question = async () => (await it.inbox.list()).filter(item => item.detail.startsWith('你回答过这是')).map(item => [item.id, item.detail])
+    const own = async () => (await it.db.transaction.findFirstOrThrow({ where: { sourceRecord: { source: 'jd_shop' } } }))
+    const loan = () => it.db.loanChoice.findMany()
+    const state = async () => [(await own()).state, (await own()).reason, await loan(), await it.payments()]
+    await it.upload(later)
+    const [start, said] = [await state(), await loan()]
+    expect([await question(), start.slice(0, 2), said]).toEqual([[], ['unresolved', 'possible_same_payment'], [{ transactionId, loanId: 'loan' }]])
+    for (let round = 0; round < 2; round++) {
+      await it.replace(later)
+      expect([(await question()).map(([, detail]) => detail), (await own()).reason, await loan()]).toEqual([['你回答过这是「示例车贷」的还款。但「京东.csv」里，同样金额的一笔写着是还京东白条，看来是同一笔钱。现在仍按还「示例车贷」记。'], 'loan_contradicted', said])
+      await it.replace(first)
+      expect([await question(), await state()]).toEqual([[], start])
+      await whole(it)
+    }
+    await it.replace(later)
+    await it.inbox.act((await question())[0][0], { action: 'loan' })
+    const settled = await state()
+    expect(settled.slice(0, 3)).toEqual(['voided', 'loan_kept', said])
+    for (const file of [first, later, first]) {
+      await it.replace(file)
+      expect([await question(), await state()]).toEqual([[], settled])
+      await whole(it)
+    }
   })
 
   test.each(['wechat.csv', '京东.csv'])('an answer about an exchange holds when the days come from another file, and the question goes when that file has the payment of %s too', async which => {

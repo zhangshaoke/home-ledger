@@ -4,7 +4,8 @@
  *   pnpm build && node scripts/rehearse-update.mjs OLD_IMAGE NEW_IMAGE [DIR]
  *
  * It fills a ledger with the old version, updates it as docs/docker.md says and compares every figure. Then it adds what only the new
- * version reads, and goes back twice: with the same data, and with the backup from before the update. What is different is listed in
+ * version reads, and goes back twice: with the same data, and with the backup from before the update. If the update changes the database,
+ * the old version has to refuse the same data and leave it as it is. What is different is listed in
  * DIR/report.md, with pictures of the pages. It needs Docker and Chrome. rehearsal.yml runs it on GitHub.
  */
 import { execFileSync } from 'node:child_process'
@@ -101,7 +102,10 @@ export function differences(before, after, path = '') {
   return Object.keys(before).flatMap(key => differences(before[key], after[key], `${path}${Array.isArray(before) ? `[${key}]` : `${path && ' '}${key}`}`))
 }
 
-/** ledger: starts a version on the same data, stops it, and makes and restores a backup. */
+/**
+ * ledger: starts a version on the same data, stops it, makes and restores a backup, and names the last migration of a version.
+ * ownBackup: the one that the app made by itself at the update, if it does that.
+ */
 export async function rehearse(ledger, output) {
   mkdirSync(output, { recursive: true })
   const { first, second, banks, card, shop, asked } = await samples()
@@ -124,6 +128,13 @@ export async function rehearse(ledger, output) {
       const { status, error, coverage } = await it.upload(file)
       say(`- ${file[0]}: ${status}${error ? `, ${error}` : ''}, ${coverage.map(item => `${item.name ?? item.source} ${item.parsed}${item.overlap ? ` (${JSON.stringify(item.overlap)})` : ''}`).join(', ')}`)
     }
+  }
+  const migrations = ['old', 'new'].map(version => ledger.migration(version))
+  const changed = migrations[0] !== migrations[1]
+  /** An old version must not open a database that a newer one changed. */
+  const refused = async () => {
+    const started = await ledger.start('old').then(() => true, error => void say(`The old version does not start: ${error.message.split('\n')[0]}`))
+    if (started) problems.push('The old version opened the changed database')
   }
   const browser = process.env.REHEARSAL_PICTURES === 'false' ? undefined : await openChrome()
   const pictures = async (it, stage) => {
@@ -157,6 +168,9 @@ export async function rehearse(ledger, output) {
 
     say('\n## Updated')
     it = await ledger.start('new')
+    const own = await ledger.ownBackup?.()
+    if (own) say('The app made a backup by itself before the update')
+    else if (changed && ledger.ownBackup) problems.push('No backup before the update')
     same('Every page after the update', before, await it.pages())
     await pictures(it, '2-updated')
 
@@ -167,6 +181,8 @@ export async function rehearse(ledger, output) {
     const { plan, ...effect } = await it.api(replacement)
     say(`- card.csv instead of the mail: ${JSON.stringify(effect)}`)
     await it.api(replacement, 'POST', { plan })
+    const { payments } = await it.api('/loans/new')
+    await it.api('/loans', 'POST', { name: '示例房贷', principalCents: 30_000_000, date: '2026-01-01', rate: 3.6, payments: payments.slice(0, 1).map(({ payee, cents }) => ({ payee, cents })) })
     const now = Date.now()
     let check
     for (let i = 0; i < 100 && !(check && Date.parse(check.checkedAt) >= now - 5_000); i++) {
@@ -179,35 +195,45 @@ export async function rehearse(ledger, output) {
     say(`${after['/transactions'].length} payments, ${after['/inbox'].length} questions`)
     await pictures(it, '3-new-statements')
 
-    say('\n## Back to the old version with the same data')
-    it = await ledger.start('old')
-    const back = await it.pages()
-    const lost = differences(after, back)
-    const count = new Map()
-    for (const [path] of lost) count.set(path.split(/[ [.]/)[0], (count.get(path.split(/[ [.]/)[0]) ?? 0) + 1)
-    say(`${lost.length} values are not shown as before: ${[...count].map(([path, count]) => `${path} ${count}`).join(', ') || 'none'}`)
-    list(lost)
-    // The old version can ask about the same payments in another question.
-    const payments = ({ type, transactions }) => transactions.map(({ id }) => `${type} ${id}`)
-    const kept = new Set(back['/inbox'].flatMap(item => [item.id, ...payments(item)]))
-    for (const item of after['/inbox']) {
-      const about = payments(item)
-      if (!kept.has(item.id)) say(`- question ${about.length && about.every(id => kept.has(id)) ? 'asked in other words' : 'not shown'}: ${item.title}`)
-    }
-    // The name of the bank, what a shop says about a payment and the number of questions are no figures.
-    const figures = lost.filter(([path]) => /^\/(transactions|overview|accounts|categories|investments)/.test(path) && !/ (channel|order|method|inboxCount)$/.test(path))
-    if (figures.length) problems.push(`${figures.length} figures after going back`)
-    await pictures(it, '4-back-same-data')
-    say('The old version can go on working:')
-    await upload(it, [['later.eml', Buffer.concat([second.find(([name]) => name.endsWith('.eml') && !name.includes('daily'))[1], Buffer.from('\r\n')])], asked])
-    say(`${(await it.payments()).length} payments afterwards, ${after['/transactions'].length} before. The mail of days that were booked from card.csv is booked once more.`)
+    if (changed) {
+      say('\n## The old version with the same data')
+      say(`The update changed the database: ${migrations.join(' → ')}`)
+      await refused()
+      say('\n## Forward again')
+      it = await ledger.start('new')
+      same('Every page after the old version was tried', after, await it.pages())
+      await refused()
+    } else {
+      say('\n## Back to the old version with the same data')
+      it = await ledger.start('old')
+      const back = await it.pages()
+      const lost = differences(after, back)
+      const count = new Map()
+      for (const [path] of lost) count.set(path.split(/[ [.]/)[0], (count.get(path.split(/[ [.]/)[0]) ?? 0) + 1)
+      say(`${lost.length} values are not shown as before: ${[...count].map(([path, count]) => `${path} ${count}`).join(', ') || 'none'}`)
+      list(lost)
+      // The old version can ask about the same payments in another question.
+      const payments = ({ type, transactions }) => transactions.map(({ id }) => `${type} ${id}`)
+      const kept = new Set(back['/inbox'].flatMap(item => [item.id, ...payments(item)]))
+      for (const item of after['/inbox']) {
+        const about = payments(item)
+        if (!kept.has(item.id)) say(`- question ${about.length && about.every(id => kept.has(id)) ? 'asked in other words' : 'not shown'}: ${item.title}`)
+      }
+      // The name of the bank, what a shop says about a payment and the number of questions are no figures.
+      const figures = lost.filter(([path]) => /^\/(transactions|overview|accounts|categories|investments)/.test(path) && !/ (channel|order|method|inboxCount)$/.test(path))
+      if (figures.length) problems.push(`${figures.length} figures after going back`)
+      await pictures(it, '4-back-same-data')
+      say('The old version can go on working:')
+      await upload(it, [['later.eml', Buffer.concat([second.find(([name]) => name.endsWith('.eml') && !name.includes('daily'))[1], Buffer.from('\r\n')])], asked])
+      say(`${(await it.payments()).length} payments afterwards, ${after['/transactions'].length} before. The mail of days that were booked from card.csv is booked once more.`)
 
-    say('\n## Forward again')
-    it = await ledger.start('new')
-    say(`${(await it.payments()).length} payments`)
+      say('\n## Forward again')
+      it = await ledger.start('new')
+      say(`${(await it.payments()).length} payments`)
+    }
 
     say('\n## Back to the old version with the backup from before the update')
-    await ledger.restore(backup)
+    await ledger.restore(own ?? backup)
     it = await ledger.start('old')
     same('Every page with the backup', before, await it.pages())
     await pictures(it, '5-back-backup')
@@ -234,6 +260,7 @@ function containers(images, port = '3199') {
       await it.enter()
       return it
     },
+    migration: version => execFileSync('docker', ['run', '--rm', '--entrypoint', 'ls', images[version], 'prisma/migrations'], { encoding: 'utf8' }).split('\n').filter(name => /^\d/.test(name)).sort().at(-1),
     backup: () => compose(['exec', '-T', 'worker', 'ledger-maintenance', 'backup'], 'pipe').trim(),
     restore(file) {
       compose(['stop'])

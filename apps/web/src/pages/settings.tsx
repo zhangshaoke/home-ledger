@@ -5,6 +5,7 @@ import { api, message } from '../api'
 import { chatNotice } from '../chat'
 import { Button, Card, Input, PageHeader } from '../components'
 import { ReadState } from '../display'
+import { ExportSettings } from '../export'
 import { FamilySettings } from '../family'
 import { field, SaveForm, Select } from '../forms'
 import { useRefresh } from '../hooks'
@@ -25,6 +26,7 @@ const allSections = [
   { id: 'family', title: '家人登录', about: '给家人一个只能查看的密码', Content: FamilySettings },
   { id: 'mcp', title: '连接 AI 工具（MCP）', about: '让 Claude、Codex 查账和改账', Content: McpSettings },
   { id: 'books', title: '记账核对', about: '用复式记账再算一遍', Content: BooksSettings },
+  { id: 'export', title: '导出账本', about: '存成别的记账软件能打开的文件', Content: ExportSettings },
 ]
 
 function show(id?: string) {
@@ -56,12 +58,14 @@ function BooksSettings() {
   const check = useQuery({ queryKey: ['books-check'], queryFn: api.booksCheck })
   const last = check.data?.last
   const count = last?.differences.reduce((sum, { count }) => sum + count, 0)
+  const journal = check.data?.source === 'journal'
   return <ReadState query={check}>{check.data && <>
-    <p className={styles.note}>启动时、每次导入后和每天夜里，账本会用复式记账把所有数字再算一遍，和页面上的数字比较。页面仍显示原来的数字。</p>
+    <p className={styles.note}>{journal ? '页面上的数字来自复式记账：每笔钱都记下从哪里到哪里。' : '页面上的数字现在按以前的算法计算。'}启动时、每次导入后和每天夜里，账本会用两种算法各算一遍，再比较所有数字。</p>
     <p>{!last ? '还没有核对过。' : last.failed ? `${when(last.checkedAt)} 没有核对成功，下次会再试。`
       : count ? `${when(last.checkedAt)} 核对了 ${last.figures} 个数字，${count} 个不一致：${last.differences.map(({ name, count }) => `${name} ${count}`).join('、')}。`
         : `${when(last.checkedAt)} 核对了 ${last.figures} 个数字，全部一致。`}</p>
     {last && <p className={styles.muted}>版本 {last.version}</p>}
+    <SaveForm secondary label={journal ? '改回以前的算法' : '改用复式记账'} save={() => api.chooseFigures(journal ? 'sums' : 'journal')} />
   </>}</ReadState>
 }
 

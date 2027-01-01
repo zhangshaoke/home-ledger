@@ -7,12 +7,13 @@ import { isWallet } from '../../ingest/login-accounts'
 import { accountLabel, loginNames } from '../../ingest/people'
 import type { BillRow } from '../../ingest/parser'
 import { dailyPrefix, oneBill, sourceName } from '../../ingest/providers/index'
-import { otherField } from '../../ingest/providers/booking'
+import { loanField, otherField } from '../../ingest/providers/booking'
 import { bankInterest, personName } from '../categories/person-name'
 import { nodes } from '../categories/taxonomy'
 import { transactionViews, visibleId } from '../categories/transaction-view'
 import { hiddenIds, isHidden, requireVisible } from '../hidden/hidden'
 import { isDay, shiftDay } from '../investments/dates'
+import { paymentFlows } from '../journal/flow'
 import { isAdded } from '../matching/added'
 import { groupOf, type LedgerMetrics, monthEnd, monthOffset, shanghaiToday } from '../metrics/metrics.service'
 import { names, paymentEvidence, periodGaps, plain, type Range, statementCoverage, uncovered, yuan } from './answers'
@@ -69,7 +70,9 @@ export async function paymentRows(db: LedgerServices['db'], ledger: LedgerMetric
   return new Map(entries.map(entry => [entry.id, { entry, row: paymentRow(entry, evidence.get(entry.id)!, own, ledger) }]))
 }
 
-type Line = 'purchases' | 'fees' | 'refunds' | 'income' | 'repayments' | 'transfers_in' | 'transfers_out'
+/** In the order of an answer. */
+const movementKinds = ['purchases', 'fees', 'refunds', 'income', 'repayments', 'transfers_in', 'transfers_out'] as const
+type Line = typeof movementKinds[number]
 
 /** What only facts can tell about balances, bills, files and single payments. No tool here says what is wrong. */
 export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices): LedgerTool[] {
@@ -88,6 +91,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
       if (groupOf(account) === 'invest') throw badRequest('The value of an investment account comes from its holdings. Use get_investments.')
       const { anchor, backwards, legs, balance } = ledger.explain(account, date)
       const credit = groupOf(account) === 'credit'
+      const loan = groupOf(account) === 'loan'
       const net = new Map<string, bigint>()
       for (const leg of legs) net.set(leg.transactionId, (net.get(leg.transactionId) ?? 0n) + leg.cents)
       const lines = new Map<Line, { rows: Set<string>; cents: bigint }>()
@@ -108,21 +112,22 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
         // A move between two pockets of the account is neither in nor out.
         if (net.get(leg.transactionId) === 0n) continue
         const kind = ledger.row(leg.transactionId)?.kind
-        add(lines, kind === 'expense' ? 'purchases' : kind === 'fee' ? 'fees' : kind === 'refund' ? 'refunds' : kind === 'income' ? 'income'
+        add(lines, loan ? 'repayments' : kind === 'expense' ? 'purchases' : kind === 'fee' ? 'fees' : kind === 'refund' ? 'refunds' : kind === 'income' ? 'income'
           : leg.cents < 0n ? 'transfers_out' : credit ? 'repayments' : 'transfers_in', leg.transactionId, leg.cents)
       }
       const typeOf = (id: string) => id.startsWith('opening:') ? 'worked_out' : id.startsWith(statementSnapshot) ? 'printed_on_statement' : 'typed_in'
       const known = ledger.snapshots.get(account.id) ?? []
-      if (account.mode === 'manual') gaps.add('manual_account', 'This account shows only the balances that were typed in. Its rows do not change it.', 'balance')
+      if (loan) gaps.add('loan', 'The balances of a loan were typed in from the bank. The repayments after them are an estimate of the principal in each payment.', 'balance')
+      else if (account.mode === 'manual') gaps.add('manual_account', 'This account shows only the balances that were typed in. Its rows do not change it.', 'balance')
       if (account.mode !== 'manual') periodGaps(gaps, await statementCoverage(db), { from: legs.map(leg => leg.date.slice(0, 10)).sort()[0] ?? date, to: date }, 'movements')
       return {
         ...head({ from: anchor && anchor.effectiveAt.slice(0, 10) < date ? anchor.effectiveAt.slice(0, 10) : date, to: date }, 'Money the owner has is positive, debt is negative. Movements into the account are positive.'),
         account: { id: account.id, name: plain(accountLabel(account)), currency: account.currency, mode: account.mode }, date,
         anchor: anchor && { type: typeOf(anchor.id), date: anchor.effectiveAt.slice(0, 10), balance: yuan(Number(anchor.balanceCents)) },
         direction: anchor ? backwards ? 'backwards' : 'forwards' : null,
-        movements: [...lines].map(([kind, { rows, cents }]) => ({ kind, count: rows.size, sum: yuan(Number(cents)) })),
+        movements: [...lines].sort(([a], [b]) => movementKinds.indexOf(a) - movementKinds.indexOf(b)).map(([kind, { rows, cents }]) => ({ kind, count: rows.size, sum: yuan(Number(cents)) })),
         sum_of_movements: yuan(Number(total)),
-        foreign_not_billed: [...foreign].map(([currency, { rows, cents }]) => ({ currency, count: rows.size, sum: yuan(Number(cents)) })),
+        foreign_not_billed: [...foreign].sort(([a], [b]) => a < b ? -1 : 1).map(([currency, { rows, cents }]) => ({ currency, count: rows.size, sum: yuan(Number(cents)) })),
         balance: gaps.amount('balance', balance),
         known_balances: known.slice(-maxBills).reverse().map(snapshot => {
           const { computedCents, differenceCents } = ledger.snapshotCheck(account, snapshot)
@@ -235,12 +240,12 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
             covered: source.covered, not_covered: uncovered(source, { from: source.covered[0].from, to: today }),
           }
         }),
-        accounts_without_any_file: ledger.accounts.filter(account => account.kind !== 'clearing' && groupOf(account) !== 'invest' && !reached.has(account.id)).map(account => ({ name: plain(accountLabel(account)), mode: account.mode })),
+        accounts_without_any_file: ledger.accounts.filter(account => account.kind !== 'clearing' && !['invest', 'loan'].includes(groupOf(account)) && !reached.has(account.id)).map(account => ({ name: plain(accountLabel(account)), mode: account.mode })),
       }
     })
 
   tool('get_transaction', 'Everything about one payment',
-    'One payment with every copy of it: which source and file each came from, what was merged and by whom, the accounts it moves, what was corrected and by whom, its category and note, its refunds, and what AI tools changed. Use it before correcting anything.',
+    'One payment with every copy of it: which source and file each came from, what was merged and by whom, the accounts it moves, from where to where the money went, what was corrected and by whom, its category and note, its refunds, and what AI tools changed. Use it before correcting anything.',
     { id: z.string().min(1).max(200).describe('id from list_transactions.') },
     async ({ id: reference }) => {
       const { root } = await findPayment(db, reference)
@@ -259,6 +264,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
       const byId = new Map(stored.map(item => [item.id, item]))
       const logins = await loginNames(db, stored.flatMap(({ sourceRecord }) => sourceRecord && isWallet(sourceRecord.source) ? sourceRecord.sourceAccount : []))
       const evidence = await paymentEvidence(db, ids)
+      const flow = (await paymentFlows(db, [root])).get(root)
       const own = ownNames(ledger)
       const by = (table: string, key: string) => changes.filter(change => !change.undoneAt && (JSON.parse(change.rows) as { table: string; key: string }[]).some(item => item.table === table && item.key === key)).at(-1)?.tokenName
       const parent = entry.kind === 'refund' ? byId.get(root)!.parentId : null
@@ -267,6 +273,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
         ...head({ from: row.date, to: row.date }, 'Money out is negative, money in is positive.'),
         payment: { ...row, note: entry.note === null ? null : plain(entry.note), open_question: entry.reason,
           category_from: entry.categorySource === 'user' ? by('transaction_annotations', root) ?? 'owner' : entry.categorySource },
+        ...(flow && { from: flow.from.map(plain), to: flow.to.map(plain) }),
         moves: entry.postings.map(leg => ({ account: plain(accountLabel(leg.account)), amount: yuan(leg.amountCents), currency: leg.currency, date: leg.effectiveAt.slice(0, 10) })),
         copies: ids.map(id => {
           const item = byId.get(id)!
@@ -278,7 +285,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
             ...(id === root ? { shown: true } : { shown: false, merged_by: decision?.status === 'confirmed' ? by('match_decisions', decision.id) ?? 'owner' : 'ledger' }),
           }
         }),
-        corrections: corrections.map(({ eventId, field, value }) => ({ copy: shortId(eventId), what: { state: 'charged or not', account: 'account', counterpart: 'other account', parent: 'refund of', exchange: 'exchange with' }[field] ?? (field.startsWith('no_exchange:') ? 'no exchange with' : field.startsWith(otherField) ? 'another payment than' : field),
+        corrections: corrections.map(({ eventId, field, value }) => ({ copy: shortId(eventId), what: { state: 'charged or not', account: 'account', counterpart: 'other account', parent: 'refund of', exchange: 'exchange with' }[field] ?? (field.startsWith('no_exchange:') ? 'no exchange with' : field.startsWith(otherField) ? 'another payment than' : field.startsWith(loanField) ? 'still the loan, as paid by' : field),
           value: field === 'state' ? value === 'posted' ? 'charged' : 'not charged' : field === 'account' ? plain(accountLabel(ledger.accounts.find(account => account.id === value) ?? { name: value }))
             : field === 'counterpart' ? 'not in the books' : hidden.has(value) ? null : shortId(value), by: by('owner_corrections', `${eventId} ${field}`) ?? 'owner' })),
         refund_of: parentRoot && !hidden.has(parentRoot) ? shortId(parentRoot) : null,
@@ -288,8 +295,8 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
     })
 
   tool('list_open_questions', 'Questions the page asks the owner',
-    'The entries of 待处理 that wait for an answer: possible duplicates, rows without an account, merchants without a category, balances that differ. A top_up only reminds of a prepaid balance that likely runs out (推算) and is no gap in the books. Each has a question_id, its payments and the possible actions. Files that wait for a password, a manual download or the name of their owner are only counted in get_data_status.',
-    { type: z.enum(['match', 'unresolved', 'uncategorized', 'balance_gap', 'foreign_liability', 'trade_link', 'top_up']).optional().describe('Only questions of this type.') },
+    'The entries of 待处理 that wait for an answer: possible duplicates, rows without an account, merchants without a category, balances that differ. A top_up only reminds of a prepaid balance that likely runs out (推算) and is no gap in the books. An open_entry names a payment whose two sides differ, and nobody can answer it. Each has a question_id, its payments and the possible actions. Files that wait for a password, a manual download or the name of their owner are only counted in get_data_status.',
+    { type: z.enum(['match', 'unresolved', 'uncategorized', 'balance_gap', 'foreign_liability', 'trade_link', 'top_up', 'open_entry']).optional().describe('Only questions of this type.') },
     async ({ type }) => {
       const items = (await Promise.all(inbox.map(part => part.list()))).flat().filter(item => !['password', 'mail_manual', 'login', 'card'].includes(item.type) && (!type || item.type === type))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))

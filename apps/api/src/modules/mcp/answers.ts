@@ -29,6 +29,8 @@ const reasonTexts: Record<PartialReason, string> = {
   foreign_unbilled: 'Card payments in a foreign currency are left out until the card statement brings their yuan amount.',
   investments_missing: 'No investment holdings are recorded.',
   unlinked_trade: 'An investment trade is not linked to the cash that paid for it.',
+  open_entry: 'The two sides of a payment do not add up to zero. list_open_questions names it.',
+  loan_not_counted: 'The owner typed what is left of a loan for a later day only. Before it the debt is not counted, so net worth looks higher.',
 }
 
 type Gap = { reason: string; detail: string; affects: string[] }

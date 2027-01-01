@@ -13,7 +13,7 @@ concurrency:
 jobs:
   workspace:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +30,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+      # A separate program for the tests of the export. It is not shipped.
+      - name: Install Beancount
+        run: |
+          python3 -m venv "$RUNNER_TEMP/beancount"
+          "$RUNNER_TEMP/beancount/bin/pip" install --quiet --no-deps --only-binary :all: --require-hashes -r scripts/beancount.txt
+          echo "BEAN_CHECK=$RUNNER_TEMP/beancount/bin/bean-check" >> "$GITHUB_ENV"
       - run: pnpm test
       - run: pnpm test:scripts
       # Without install scripts, so nothing downloads Electron. These tests do not start the app.

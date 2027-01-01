@@ -1,10 +1,11 @@
 import { BadRequestException, Body, Controller, type DynamicModule, Get, HttpCode, Module, NotFoundException, Param, Post } from '@nestjs/common'
 import type { InboxActionInput, InboxItem, InboxType } from '@ledger/shared'
 import type { InboxContributor } from '../../ports'
+import type { MetricsService } from '../metrics/metrics.service'
 
 @Module({})
 export class InboxModule {
-  static create(contributors: InboxContributor[], exclusive = <T>(run: () => Promise<T>) => run()): DynamicModule {
+  static create(contributors: InboxContributor[], exclusive: <T>(run: () => Promise<T>) => Promise<T>, metrics: MetricsService): DynamicModule {
     const routes = new Map<InboxType, InboxContributor>()
     for (const contributor of contributors) for (const type of contributor.types) {
       if (routes.has(type)) throw new Error(`Duplicate inbox contributor for ${type}`)
@@ -15,7 +16,8 @@ export class InboxModule {
     class InboxController {
       @Get()
       async list(): Promise<InboxItem[]> {
-        return (await Promise.all(contributors.map(part => part.list()))).flat()
+        const reading = metrics.read()
+        return (await Promise.all(contributors.map(part => part.list(reading)))).flat()
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
       }
 

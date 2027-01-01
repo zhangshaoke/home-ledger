@@ -6,7 +6,7 @@ import { type Account, accountPlacer, alipayId, bankName, huabei, isWallet, type
 import { payee } from '../modules/categories/person-name'
 import type { Balances, BillRow, Statement } from './parser'
 import { debitKind, depositText, fundCompany, quickRefund } from './parsers/debit'
-import { accountOf, bookingOf, otherField, possiblySameReason, walletOf } from './providers/booking'
+import { accountOf, bookingOf, loanField, otherField, possiblySameReason, walletOf } from './providers/booking'
 import { bankOf, dailyPrefix, debitSources, type DebitSource, isCredit, isDebit, isShop, oneBill, type ShopSource } from './providers/index'
 import { type Earlier, type Overlap, withholdCovered } from './providers/overlap'
 import { shopAccount, shopCredit, shopOtherPayer } from './shops'
@@ -488,7 +488,10 @@ async function dropRecord(db: Store, id: string, heir: string) {
     const note = await db.transactionAnnotation.findUnique({ where: { transactionId: row.id } })
     if (note && !await db.transactionAnnotation.findUnique({ where: { transactionId: heir } })) await db.transactionAnnotation.update({ where: { transactionId: row.id }, data: { transactionId: heir } })
     else if (note) await db.transactionAnnotation.delete({ where: { transactionId: row.id } })
-    await db.ownerCorrection.updateMany({ where: { OR: [{ field: 'parent' }, { field: { startsWith: otherField } }], value: row.id }, data: { value: heir } })
+    const loan = await db.loanChoice.findUnique({ where: { transactionId: row.id } })
+    if (loan && !await db.loanChoice.findUnique({ where: { transactionId: heir } })) await db.loanChoice.update({ where: { transactionId: row.id }, data: { transactionId: heir } })
+    else if (loan) await db.loanChoice.delete({ where: { transactionId: row.id } })
+    await db.ownerCorrection.updateMany({ where: { OR: [{ field: 'parent' }, { field: { startsWith: otherField } }, { field: { startsWith: loanField } }], value: row.id }, data: { value: heir } })
     await deleteTransaction(db, row.id)
   }
   await db.sourceRecord.delete({ where: { id } })

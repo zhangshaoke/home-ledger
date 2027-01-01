@@ -81,7 +81,14 @@ There is no automatic update. 「关于」 (About) in the menu can open the down
 - **Windows**: just run the new installer. You do not need to quit first. It ends the running ledger and replaces it with the new version.
 - **Mac**: first choose 「退出」 (Quit) in the menu of the menu bar icon. Then drag the new 「家庭账本」 (Home Ledger) into Applications and choose to replace the old one.
 
-The data is stored apart from the program and is kept. A database changed by a new version can no longer be opened with an old version.
+The data is stored apart from the program and is kept. A database changed by a new version can no longer be opened with an old version. Before such a change the app makes a backup by itself, in `data/backups`.
+
+To go back to an old version:
+
+1. Install the old version over the new one. It says 「账本没能启动」 (The ledger could not start), and your data is left alone.
+2. Click 「从备份恢复」 (Restore from a backup) there and choose the backup from the time of the update. Every start of another version can add a backup, so look at the time of the file. If you chose a later one, the message comes again, and you can choose another.
+
+What you entered after that backup is not in it. Backups are deleted after 30 days, so copy this one to another place if you may want it later.
 
 ## Uninstall
 

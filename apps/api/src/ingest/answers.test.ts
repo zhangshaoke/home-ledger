@@ -1,3 +1,4 @@
+import { snapshotTime } from '../modules/metrics/ledger'
 import { setHidden } from '../modules/hidden/hidden'
 import { MetricsService } from '../modules/metrics/metrics.service'
 import { csv, row } from './fixtures.test-helper'
@@ -106,12 +107,26 @@ const answers: Record<string, Answer> = {
     start: '3001 0', then: { 'other bank': '6001 0', bill: '6002 0', WeChat: '3001 0', Alipay: '3001 0', JD: '3001 0 possible_same_payment', Meituan: '3001 0 possible_same_payment', 'foreign account': '3001 0 possible_exchange unknown_transfer_counterpart' } },
   'added by hand': { files: [cibFile('CNY', ['2026-01-02', '示例店', -100])], give: self => self.addByHand(cibId, day, cents), later: { bank: bank(), ...payments('示例公司') },
     start: '3001 0', then: { bank: '3001 0', 'other bank': '6001 0', bill: '6002 0', WeChat: '3001 0', Alipay: '3001 0', JD: '3001 0', Meituan: '3001 0', 'foreign account': '3001 0 unknown_transfer_counterpart' } },
+  'an instalment of a loan': { files: [bank()], give: self => instalment(self, 'loan'), later: { ...payments('示例公司'), 'JD, an order': byJd(), JD: baitiao, Meituan: yuefu },
+    start: '3001 0', then: { 'other bank': '6001 0', bill: '6002 0', WeChat: '3001 0', Alipay: '3001 0', JD: '3001 0 possible_same_payment', Meituan: '3001 0 possible_same_payment', 'foreign account': '3001 0 possible_exchange unknown_transfer_counterpart', 'JD, an order': '3001 0 possible_same_payment' } },
+  'no instalment of a loan': { files: [bank()], give: self => instalment(self, null), later: { ...payments('示例公司'), 'JD, an order': byJd(), JD: baitiao, Meituan: yuefu },
+    start: '3001 0', then: { 'other bank': '6001 0', bill: '6002 0', WeChat: '3001 0', Alipay: '3001 0', JD: '3001 0 possible_same_payment', Meituan: '3001 0 possible_same_payment', 'foreign account': '3001 0 possible_exchange unknown_transfer_counterpart', 'JD, an order': '3001 0 possible_same_payment' } },
   'the account of a repayment on a bill': { files: [cibFile('CNY', ['2026-01-02', '示例店', -100]), bill('还款', cents)], give: choose(cibId), later: payers,
     start: '2 0', then: { 'the right bank': '3 0', 'other bank': '2 0 unknown_transfer_counterpart', bill: '2 0', WeChat: '2 0 answer', Alipay: '2 0 answer', JD: '2 0', Meituan: '2 0', 'foreign account': '2 0 unknown_transfer_counterpart' } },
   'a repayment on a bill, 不在账本里的账户': { files: [bill('还款', cents)], give: self => act(self, 'outside_account'), later: payers,
     start: '1 0', then: { 'the right bank': '3 0 answer', 'other bank': '1 0 answer', bill: '1 0', WeChat: '1 0 answer', Alipay: '1 0 answer', JD: '1 0', Meituan: '1 0', 'foreign account': '1 0 unknown_transfer_counterpart' } },
   '不在账本里的账户': { files: [bank('测试甲', '转账汇款')], give: self => act(self, 'outside_account'), later: moves,
     start: '1 0', then: { 'other bank': '3 3000 answer', bill: '2 0 unknown_transfer_counterpart', WeChat: '1 0 answer', Alipay: '1 0 answer', JD: '1 0 possible_same_payment', Meituan: '1 0 possible_same_payment', 'foreign account': '1 0 unknown_transfer_counterpart' } },
+}
+
+/** The owner says whether the payment is an instalment of the loan that the books have since 2026-01-01. */
+async function instalment(self: Books, loanId: string | null) {
+  const transactionId = await idOf(self, 'cib')
+  await self.db.account.create({ data: { id: 'loan', name: '示例车贷', kind: 'liability', dashboardGroup: 'loan', mode: 'manual', personId: 1 } })
+  await self.db.loan.create({ data: { accountId: 'loan', dueDay: 10, converted: false } })
+  await self.db.balanceSnapshot.create({ data: { id: 'loan', accountId: 'loan', balanceCents: -10_000_000n, effectiveAt: snapshotTime('2026-01-01') } })
+  await self.db.loanChoice.create({ data: { transactionId, loanId } })
+  await self.add(cibFile('CNY', ['2026-01-02', '示例店', -100]))
 }
 
 /** What counts, and the questions: "answer" for one that repeats what the owner answered. */
@@ -123,6 +138,7 @@ async function short(self: Books) {
 const said = async ({ db }: Books) => [
   ...(await db.ownerCorrection.findMany({ where: { NOT: { field: { startsWith: 'other_payment:' } } } })).map(item => `${item.eventId} ${item.field} ${item.value}`),
   ...(await db.matchDecision.findMany({ where: { status: { not: 'auto' } } })).map(item => `${item.status} ${item.loserId}`),
+  ...(await db.loanChoice.findMany()).map(item => `loan ${item.transactionId} ${item.loanId}`),
   ...(await db.hiddenTransaction.findMany({ where: { hiddenAt: { not: null } } })).map(item => `hidden ${item.transactionId}`),
 ]
 const partial = async ({ db }: Books) => (await new MetricsService(db).read()).totals({ from: '2026-01-01', to: '2026-01-31' }).expense.reasons

@@ -54,7 +54,7 @@ export function overviewOf(person?: string): AccountsOverview {
     people: [{ id: 1, name: '我' }, { id: 2, name: '小林' }],
     assets: kpi(assets / 100, .021, past(assets)), liabilities: kpi(liabilities / 100, -.045),
     netWorth: { ...kpi((assets + liabilities) / 100, .0219, past(assets + liabilities)), change: amount(person === '2' ? 252800 : 2752800), accountsCents: assets + liabilities - onTheWayCents, onTheWayCents, unfilledCents: 0 },
-    toVerify: { count: 3, names: accounts.slice(0, 3).map(a => a.name), dueDate: '12月31日' }, groups,
+    toVerify: { count: 3, names: accounts.slice(0, 3).map(a => a.name), dueDate: '12月31日' }, loan: null, groups,
   }
 }
 export const accountOverview = overviewOf()
@@ -98,17 +98,18 @@ export const rows: TransactionView[] = [
   kind: String(kind), state: 'posted', reason: null, amountCents: Math.abs(Number(signed)), currency: 'CNY',
   category: String(categoryName), categoryId: String(categoryId), categoryName: String(categoryName), parentCategoryName: null,
   categorySource: 'provider', note: null, categoryConfirmed: true, categoryGuessed: false, channel: 'wechat', originalAmountCents: null, originalCurrency: null,
-  card: null, method: null, mergedCopies: [], postings: [{ accountId: 'cmb', account: { id: 'cmb', name: '招商银行储蓄卡', person: '我', kind: 'bank', mode: 'manual' },
+  card: null, method: null, mergedCopies: [], flow: Number(signed) > 0 ? { from: [String(categoryName)], to: ['招商银行储蓄卡（我）'] } : { from: ['招商银行储蓄卡（我）'], to: [kind === 'transfer' ? '账本以外' : String(categoryName)] },
+  postings: [{ accountId: 'cmb', account: { id: 'cmb', name: '招商银行储蓄卡', person: '我', kind: 'bank', mode: 'manual' },
     amountCents: Number(signed), currency: 'CNY', effectiveAt: `2026-11-${day}` }],
 }))
 // A payment abroad with a second card, before the statement brings its amount in yuan.
 rows.splice(1, 0, { ...rows[1]!, id: 'txn-abroad', counterparty: 'EXAMPLE GROCER', description: 'EXAMPLE GROCER', currency: 'MYR', amountCents: 1200, reason: 'foreign_unbilled', card: '9999', method: 'Apple Pay', channel: 'cmb_credit',
-  postings: [{ accountId: 'cmb-credit', account: { id: 'cmb-credit', name: '招商银行信用卡 8848', person: '我', kind: 'liability', mode: 'auto' }, amountCents: -1200, currency: 'MYR', effectiveAt: rows[1]!.effectiveAt }] })
+  flow: { from: ['招商银行信用卡 8848（我）'], to: [rows[1]!.categoryName!] }, postings: [{ accountId: 'cmb-credit', account: { id: 'cmb-credit', name: '招商银行信用卡 8848', person: '我', kind: 'liability', mode: 'auto' }, amountCents: -1200, currency: 'MYR', effectiveAt: rows[1]!.effectiveAt }] })
 // One lunch from the Alipay of each person, and a payment that somebody else made.
 rows.splice(3, 0, ...([['alipay-balance', '我'], ['alipay-balance:2', '小林']] as const).map(([accountId, person], i) => ({ ...rows[2]!, id: 'txn-alipay-' + i, counterparty: '合成面馆', description: '合成午餐', amountCents: 1800 + i * 200, channel: 'alipay' as const,
-  postings: [{ accountId, account: { id: accountId, name: '余额宝', person, kind: 'wallet', mode: 'auto' }, amountCents: -1800 - i * 200, currency: 'CNY', effectiveAt: rows[2]!.effectiveAt }] })),
-{ ...rows[2]!, id: 'txn-paid-by-other', counterparty: '合成超市', description: '合成日用品', amountCents: 880, state: 'unresolved', reason: 'paid_by_other', method: '亲情卡', channel: 'alipay', postings: [] },
-{ ...rows[2]!, id: 'txn-between', kind: 'transfer', counterparty: '合成转账', description: '转账', amountCents: 6600, channel: 'alipay', postings: ([['alipay-balance', '我', -6600], ['alipay-balance:2', '小林', 6600]] as const).map(([accountId, person, amountCents]) =>
+  flow: { from: [`余额宝（${person}）`], to: [rows[2]!.categoryName!] }, postings: [{ accountId, account: { id: accountId, name: '余额宝', person, kind: 'wallet', mode: 'auto' }, amountCents: -1800 - i * 200, currency: 'CNY', effectiveAt: rows[2]!.effectiveAt }] })),
+{ ...rows[2]!, id: 'txn-paid-by-other', counterparty: '合成超市', description: '合成日用品', amountCents: 880, state: 'unresolved', reason: 'paid_by_other', method: '亲情卡', channel: 'alipay', postings: [], flow: undefined },
+{ ...rows[2]!, id: 'txn-between', kind: 'transfer', counterparty: '合成转账', description: '转账', amountCents: 6600, channel: 'alipay', flow: { from: ['余额宝（我）'], to: ['余额宝（小林）'] }, postings: ([['alipay-balance', '我', -6600], ['alipay-balance:2', '小林', 6600]] as const).map(([accountId, person, amountCents]) =>
   ({ accountId, account: { id: accountId, name: '余额宝', person, kind: 'wallet', mode: 'auto' }, amountCents, currency: 'CNY', effectiveAt: rows[2]!.effectiveAt })) })
 const allocation = ['居住缴费', '餐饮', '购物消费', '其他支出', '存下'].map((name, i) => {
   const cents = [420000, 382000, 296000, 330600, 2431400][i]!
@@ -116,12 +117,12 @@ const allocation = ['居住缴费', '餐饮', '购物消费', '其他支出', '�
 })
 export const overview: Overview = {
   period: 'month', month: '2026-11', from: '2026-11-01', to: '2026-11-30', lastImportAt: '2026-12-21T00:00:00Z', inboxCount: 3,
-  netWorth: { total: amount(128456000), change: amount(2752800), changeRate: .0219, yearChange: amount(27238000),
+  netWorth: { loan: null, total: amount(128456000), change: amount(2752800), changeRate: .0219, yearChange: amount(27238000),
     assets: amount(129484600), liabilities: amount(-1028600), cash: amount(85776000), investments: amount(42680000), series: series(worth),
     bridge: { opening: amount(125703200), income: amount(3860000), expense: amount(-1428600), investmentReturn: amount(321400),
-      adjustments: amount(0), unrecorded: amount(0), unexplained: amount(0), closing: amount(128456000) } },
+      adjustments: amount(0), unrecorded: amount(0), named: [{ key: 'timing', value: amount(-35600) }, { key: 'by_hand', value: amount(35600) }], unexplained: amount(0), closing: amount(128456000) } },
   income: { ...kpi(38600), reimbursementCents: 260000 },
-  expense: { ...kpi(14286, .091), dailyAverageCents: 47600, count: 126 },
+  expense: { ...kpi(14286, .091), dailyAverageCents: 47600, count: 126, repaid: null },
   surplus: { ...kpi(24314, .062), yearToDate: amount(25130000) },
   investmentReturn: { ...kpi(3214, .0076), marketValue: amount(42680000) },
   allocation, savings: { rate: .63, target: .5, aboveTargetCents: 501400, averageRate: .60, monthsMet: 11,
@@ -218,7 +219,7 @@ export const inbox: InboxItem[] = inboxExamples.map((item, i) => ({
   batchId: item.type === 'password' ? 'batch-locked' : null, accountId: null,
   actions: item.input ? [{ id: item.type, input: item.input, label: item.label!, suggestion: item.suggestion ?? null }, ...(item.type === 'login' ? ['小林'].map((label, n) => ({ id: 'login:' + n, input: 'none' as const, label, suggestion: null })) : [])] : [],
 }))
-export const booksCheck: BooksCheck = { last: { checkedAt: '2026-11-23T19:30:00Z', version: '1.0.1', failed: false, figures: 4210, differences: [] } }
+export const booksCheck: BooksCheck = { source: 'journal', last: { checkedAt: '2026-11-23T19:30:00Z', version: '1.0.1', failed: false, figures: 4210, differences: [] } }
 export const settings: Settings = { savingsTarget: .5, aiConfigured: true, aiKeySource: 'env', aiEnabled: false, chatEnabled: false, people: [{ id: 1, name: '我' }, { id: 2, name: '小林' }], province: '浙江', petrolProvince: null }
 
 const distributionAt = (month: string, ready: number): Advice['distribution'][number] => {

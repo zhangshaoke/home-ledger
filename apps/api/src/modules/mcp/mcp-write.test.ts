@@ -1,5 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import type { AccountsOverview, AiChanges, AiUndoResult, CategorySummary, InboxItem, McpAccess, McpToken, Overview, TransactionsPage } from '@ledger/shared'
+import type { AccountsOverview, AiChanges, AiUndoResult, CategorySummary, InboxItem, LoanProposal, McpAccess, McpToken, Overview, TransactionsPage } from '@ledger/shared'
 import Database from 'better-sqlite3'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { scryptSync } from 'node:crypto'
@@ -119,7 +119,7 @@ const write = (client: Client, name: string, input: Input, run?: string) => call
 function books(options: { withoutSecurities?: boolean } = {}) {
   const db = new Database(join(data, 'ledger.db'), { readonly: true })
   try {
-    return Object.fromEntries(['accounts', 'balance_snapshots', 'transactions', 'postings', 'transaction_annotations', 'classifications', 'category_rules', 'match_decisions', 'owner_corrections', 'hidden_transactions', 'holdings', 'holding_trades', 'recurring_charges', 'utility_known',
+    return Object.fromEntries(['accounts', 'balance_snapshots', 'transactions', 'postings', 'transaction_annotations', 'classifications', 'category_rules', 'match_decisions', 'owner_corrections', 'loan_choices', 'hidden_transactions', 'holdings', 'holding_trades', 'recurring_charges', 'utility_known',
       ...options.withoutSecurities ? [] : ['securities']]
       .map(table => [table, (db.prepare(`SELECT * FROM "${table}"`).all() as Record<string, unknown>[])
         .map(item => JSON.stringify(Object.fromEntries(Object.entries(item).filter(([name, value]) => !['createdAt', 'updatedAt', 'decidedAt'].includes(name) &&
@@ -357,6 +357,47 @@ it('refuses what the page refuses, in words a model can act on, and writes nothi
   expect((await log()).total).toBe(1)
 })
 
+it('shows a loan to every token, and lets none change it', async () => {
+  await household()
+  await upload(debit([{ date: '2026-02-20', cents: -500_000, summary: '贷款还款', party: '合成银行' }, { date: '2026-02-22', cents: -310_000, summary: '贷款还款', party: '合成银行' }], 1_470_000, ['2026-02-01', '2026-02-28']))
+  const mortgage = (await entries()).find(entry => Math.abs(entry.amountCents) === 500_000 && entry.effectiveAt.startsWith('2026-02'))!
+  await api(`/transactions/${mortgage.id}`, { categoryId: 'housing-1' }, 'PATCH')
+  const { payments } = await api<LoanProposal>('/loans/new')
+  const { payee, cents } = payments.find(payment => payment.cents === 500_000)!
+  const mcp = await connected('甲工具', 'write')
+  const without = await call(mcp, 'list_accounts', { month: '2026-02' })
+  expect([JSON.stringify(without).includes('left_to_repay'), (await call(mcp, 'get_overview', { month: '2026-02' })).net_worth.loans]).toEqual([false, undefined])
+  const { id } = await api<{ id: string }>('/loans', { name: '合成住房贷款', principalCents: 80_000_000, date: '2026-01-31', rate: 3.6, payments: [{ payee, cents }] })
+
+  const look = await connected('乙工具')
+  const accounts = await call(look, 'list_accounts', { month: '2026-02' })
+  const group = accounts.groups.find((group: Answer) => group.name === '贷款')
+  expect(group.accounts).toEqual([expect.objectContaining({ name: '合成住房贷款', balance: '-797400.00', loan: { left_to_repay: '797400.00', principal_typed_on: '2026-01-31', estimated_since: true, waiting_for_a_statement: false } })])
+  const overview = await call(look, 'get_overview', { month: '2026-02' })
+  expect(overview).toMatchObject({ loan_principal_in_spending: { amount: '2600.00', estimated: true }, net_worth: { loans: { left_to_repay: '797400.00', value_of_the_home_included: false } } })
+  expect(JSON.stringify(overview)).toContain('loan_principal_repaid')
+  // The month in which the loan appears has no change, and says why.
+  const start = await call(look, 'get_overview', { month: '2026-01' })
+  expect([start.net_worth.change, JSON.stringify(start).includes('loan_counted_from_here'), JSON.stringify(start.gaps)]).toEqual([null, true, expect.stringContaining('the debt is not counted')])
+  const explained = await call(look, 'explain_balance', { account: '合成住房贷款', date: '2026-02-28' })
+  expect(JSON.stringify(explained)).toMatch(/repayments.*2600\.00|2600\.00.*repayments/)
+  expect(JSON.stringify(await call(look, 'list_card_bills'))).not.toContain('合成住房贷款')
+  expect(JSON.stringify((await call(look, 'get_coverage')))).not.toContain('合成住房贷款')
+  const { questions } = await call(look, 'list_open_questions')
+  const asked = questions.find((item: Answer) => String(item.question_id ?? item.id).startsWith('loan_payment:'))
+  expect(asked).toBeDefined()
+
+  const before = books()
+  const base = { date: '2026-02-21', amount: '100.00', merchant: '合成银行' }
+  for (const [name, input] of [
+    ['enter_balance', { account: '合成住房贷款', date: '2026-02-28', balance: '-5.00' }], ['accept_difference', { account: id, date: '2026-01-31' }], ['change_account', { account: '合成住房贷款', name: '别的' }],
+    ['add_payment', { ...base, type: 'transfer', account: bank, to_account: '合成住房贷款' }], ['add_payment', { ...base, type: 'card_repayment', account: bank, to_account: '合成住房贷款' }], ['add_payment', { ...base, type: 'expense', account: '合成住房贷款' }],
+    ['answer_open_question', { question_id: asked.question_id ?? asked.id, action: 'none' }],
+  ] as [string, Input][]) await expect(write(mcp, name, input)).rejects.toThrow(/Only the user can/)
+  await expect(write(mcp, 'create_account', { name: '假贷款', group: 'loan' })).rejects.toThrow(/group/)
+  expect(books()).toEqual(before)
+})
+
 it('shows the write tools only to a token that was made for them', async () => {
   await household()
   const [reader, writer] = [await connected('只看的'), await connected('能改的', 'write')]
@@ -454,6 +495,27 @@ it.each(['wechat.csv', '京东.csv'].flatMap(name => [['exchange', '是两笔，
   const { change_id: id } = await call(mcp, 'answer_open_question', input)
   expect((await questions()).map(item => item.detail)).toEqual(action === 'exchange' ? [] : [expect.not.stringContaining('你回答过')])
   expect(await spent('2026-01')).toBe(90_000)
+  expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
+  expect([await questions(), books(), await figures()]).toEqual([asked, before, shown])
+})
+
+it.each([['loan', '是还「合成住房贷款」，以后不再问', 300_000], ['shop_debt', '是还京东白条', 0]] as const)('a second answer about a loan can be taken back, and then it is asked again: %s', async (action, label, cents) => {
+  await upload(debit([{ date: '2026-02-15', cents: -500_000, summary: '贷款还款', party: '合成银行' }, { date: '2026-02-20', cents: -300_000, summary: '贷款还款', party: '京东支付-白条还款' }], 1_470_000, ['2026-02-01', '2026-02-28']))
+  const { payments } = await api<LoanProposal>('/loans/new')
+  const { id: loanId } = await api<{ id: string }>('/loans', { name: '合成住房贷款', principalCents: 80_000_000, date: '2026-01-31', rate: 3.6, payments: payments.filter(({ cents }) => cents === 500_000).map(({ payee, cents }) => ({ payee, cents })) })
+  const [asking] = (await api<InboxItem[]>('/inbox')).filter(item => item.type === 'loan_payment')
+  await api(`/inbox/${encodeURIComponent(asking.id)}`, { action: 'loan:' + loanId })
+  const mcp = await connected('测试助手', 'write')
+  const questions = async () => (await call(mcp, 'list_open_questions', { type: 'unresolved' })).questions as Answer[]
+  expect([await questions(), await spent('2026-02')]).toEqual([[], 800_000])
+  await upload(['京东.csv', csvBytes(jd.file([{ day: '2026-02-20', shop: '京东金融', goods: '白条还款', cents: 300_000, way: '不计收支', paid: '招商银行储蓄卡(5500)', order: '300000000001' }], '2026-02-01', '2026-02-28'))])
+  const [asked, before, shown] = [await questions(), books(), await figures()]
+  expect(asked).toMatchObject([{ payment_count: 2, detail: expect.stringContaining('「京东.csv」') }])
+  const input = { ...common(), question_id: asked[0].question_id, action }
+  expect(await call(mcp, 'answer_open_question', { ...input, dry_run: true })).toMatchObject({ status: 'dry_run', title: expect.stringContaining(label) })
+  expect(books()).toEqual(before)
+  const { change_id: id } = await call(mcp, 'answer_open_question', input)
+  expect([await questions(), await spent('2026-02'), books().loan_choices.length]).toEqual([[], 500_000 + cents, cents ? 1 : 0])
   expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
   expect([await questions(), books(), await figures()]).toEqual([asked, before, shown])
 })
@@ -725,14 +787,14 @@ it('tries a change in 1,400 wallet and 600 card rows quickly', async () => {
   expect(time).toBeLessThan(5000)
 })
 
-it.each([['20261223190000_card_payments', ['20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source']], ['20261223200000_utilities', ['20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source']]])('takes over the ledger of version %s with the same figures', async (version, missing) => {
+it.each([['20261223190000_card_payments', ['20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans']], ['20261223200000_utilities', ['20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans']]])('takes over the ledger of version %s with the same figures', async (version, missing) => {
   await household()
   const [before, shown] = [books(), await figures()]
   await stop()
   const file = join(data, 'ledger.db')
   const db = new Database(file)
   db.exec(dropTwoLogins)
-  db.exec('DROP TABLE ai_changes')
+  db.exec('DROP TABLE ai_changes; DROP TABLE loans; DROP TABLE loan_rates; DROP TABLE loan_rules; DROP TABLE loan_choices; DROP TABLE loan_payments')
   if (missing.includes('20261223200000_utilities')) db.exec('DROP TABLE utility_tariffs; DROP TABLE utility_readings; DROP TABLE utility_known; DROP TABLE petrol_prices')
   db.prepare('DELETE FROM _prisma_migrations WHERE migration_name > ?').run(version)
   db.pragma('wal_checkpoint(TRUNCATE)')

@@ -29,6 +29,8 @@ const reasons: Record<string, string> = {
   answer_contradicted: '你回答过「是另一笔」，后来的账单看来是同一笔，先按你的回答记',
   account_contradicted: '和另一个账户里的一笔可能是同一笔钱，在「待处理」里等你确认',
   exchange_contradicted: '和你说的换汇可能是同一笔钱，在「待处理」里等你确认',
+  loan_contradicted: '和你说的还贷款可能是同一笔钱，在「待处理」里等你确认',
+  loan_kept: '你说这笔钱是还贷款，所以不另外记',
   possible_exchange: '同一时间两种币种一出一进，可能是自己换汇',
   foreign_unbilled: '人民币金额以月账单为准',
   unlinked_refund: '退款原单待核对',
@@ -48,6 +50,9 @@ export function EntryAccounts({ entry }: { entry: TransactionView }) {
   return accounts.size ? <>{[...accounts].map(([key, { name, person }], i) =>
     <Fragment key={key}>{i > 0 && (entry.kind === 'transfer' ? ' → ' : ' / ')}{name}<PersonTag person={person} /></Fragment>)}</> : <>—</>
 }
+
+/** From where to where the money went. Nothing while the figures come from the old sums. */
+export const flowText = ({ flow }: TransactionView) => flow && `${flow.from.join('、')} → ${flow.to.join('、')}`
 
 export function EntryAmount({ entry, account }: { entry: TransactionView; account?: string }) {
   const { postings, kind, state, amountCents, currency } = entry
@@ -96,6 +101,7 @@ export function TransactionRow({ entry, actions, hidden = false }: { entry: Tran
         <strong>{name}</strong><EntryAmount entry={entry} />
       </button>
       <strong className={styles.desktopEntry}>{name}</strong>
+      {entry.flow && flowText(entry) !== entryAccounts(entry) && <small className={`${styles.detail} ${styles.entryFlow}`}>{flowText(entry)}</small>}
       {entry.order ? <small className={`${styles.detail} ${styles.entryExtra}`}>{orderText(entry.order)}</small> : description && description !== counterparty && <small className={`${styles.detail} ${styles.entryExtra}`}>{description}</small>}
     </td>
     <td data-label="账户" className={styles.transactionAccount}><EntryAccounts entry={entry} />

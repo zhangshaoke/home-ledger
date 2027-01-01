@@ -54,6 +54,8 @@ Common ones are:
 - It is not known which account paid
 - The category of a merchant cannot be judged at all
 - A balance does not fit the transactions
+- A payment may belong to a loan, or the remaining principal you typed does not fit the payments. If you said that a payment repays the loan, and a later file of 京东 shows the same amount as a repayment of 白条, your answer still counts, and the ledger asks which of the two it is
+- The two sides of a transaction are not equal, called 「未平」. The figures it touches are marked as preliminary
 - The balance of electricity, gas or phone is about to run out
 
 Transfers, red packets and QR code payments to people are put together as one item. Choose the category once. If single ones are different, change them in 「流水」 (Transactions).
@@ -64,7 +66,7 @@ Transfers, red packets and QR code payments to people are put together as one it
 
 ![Overview: net worth, income, spending and what is left](images/overview-1440.png)
 
-- 「**净资产**」 (Net worth): everything you have minus what you owe, with a chart. 「净资产变动明细」 (Changes in net worth) explains why it changed.
+- 「**净资产**」 (Net worth): everything you have minus what you owe, with a chart. 「净资产变动明细」 (Changes in net worth) explains why it changed, for example by income, spending, investment gain, payments booked in another period, or spending from an unknown account.
 - 「**收入**」, 「**支出**」, 「**结余**」, 「**投资收益**」 (Income, spending, what is left, investment gain): how much in this period, and whether more or less than in the one before.
 - 「**储蓄率**」 (Savings rate): how much of your income you kept. You can set a goal in 「设置」 (Settings).
 - 「**支出节奏**」 (Pace of spending): whether the money of this period goes fast or slowly.
@@ -72,13 +74,15 @@ Transfers, red packets and QR code payments to people are put together as one it
 
 Transfers and credit card repayments are neither income nor spending. Refunds are taken off spending.
 
+An instalment of a [loan](#loans) is spending as a whole. The page shows next to it how much of it was principal.
+
 ## Transactions
 
 「流水」 (Transactions) has the record of every payment. Filter by month, account, category and person, or search for the other party or the description.
 
 ![Transactions: date, account, category and amount of each one](images/transactions-1440.png)
 
-- 「**编辑**」 (Edit): change the category or write a note.
+- 「**编辑**」 (Edit): see from where to where the money went, change the category or write a note. On a phone, opening a transaction shows it too.
 - 「**合并**」 (Merge): merge two transactions by hand if they are really the same one. You can undo this later.
 - 「**隐藏**」 (Hide): no longer show this transaction.
 
@@ -125,6 +129,26 @@ Some accounts are recorded differently than in the app:
 | China Merchants Bank credit cards | There is only one statement per person, so all cards of a person are in one account. Enter the total owed on all cards. Each transaction shows the last digits of its card |
 
 Money that has left one account and not arrived yet is 「在途」 (in transit) and also counts in net worth.
+
+## Loans
+
+A mortgage or another loan can be recorded as a debt, so that net worth also contains what you still owe. Without it nothing changes.
+
+Click 「记贷款」 (Record a loan) on the 「账户」 (Accounts) page. You need only the 「剩余本金」 (remaining principal) from the app of your bank and its date. The yearly rate may stay empty. The ledger proposes which payments in your books belong to the loan. Before you switch it on, it shows every figure that changes, before and after.
+
+For each of these payments you choose 「每月一样」 (The same every month) or 「每月递减」 (Less every month, when you repay the same principal each month). The ledger proposes it from your books. It then recognises the ordinary months by itself. After a new rate, 「待处理」 (To do) asks about the first payment. An early repayment, or another payment to the same bank, is asked about too.
+
+- **The number you type is right.** It means the end of that day. Until you type the next one, the ledger estimates with the rate how the debt falls, and says 「估算」 (estimated). Without a rate it stays as you typed it, and only payments of principal alone lower it. Type it again now and then.
+- **A wrong number or date**: click 「修改」 (Change) next to it on the page of the loan. You see every changed figure first. You can also delete it there, but not the only one.
+- 「**已还本金**」 and 「**利息**」 (Principal repaid, interest) count from the first day you typed.
+- 「**等账单**」 (Waiting for statements): the typed number and the payments do not fit yet, because statements are missing. If they still do not fit when all statements are there, 「待处理」 (To do) asks.
+- **Early repayment**: give it the category 「还贷款本金」 (Loan principal). It lowers the debt and is not spending.
+- 「**补记账本以外的还款**」 (Add a payment from outside the ledger): for example what a housing fund pays directly. It lowers the debt and is not spending.
+- **The value of the home** is not in net worth. To include it, add an account by hand, call it 「房子」 (Home) and enter its value.
+
+Months before the first day you typed do not contain the loan, and the page says so. Net worth is not compared across that day.
+
+「不再记这笔贷款」 (Stop recording this loan) shows the changed figures first as well. Your transactions stay as they are.
 
 ## Accounts of two people
 
@@ -253,7 +277,8 @@ The desktop app can only be opened on its own computer. If your family should lo
 | 「修改登录密码」 (Change the login password) | Asks for the old password first. Afterwards you must log in again on your other devices, and your family is not affected |
 | 「家人登录」 (Family login) | Set, change or remove the password of your family |
 | 「连接 AI 工具（MCP）」 (Connect AI tools) | Create and revoke tokens, view and undo changes by AI |
-| 「记账核对」 (Check of the books) | Calculates the figures of the pages a second time with double entry, and shows when that was and the result. It runs at the start, after each import and every night, and changes no figure |
+| 「记账核对」 (Check of the books) | The figures on the pages come from double entry. Every day the ledger calculates them again in the old way. Here you see whether both agree, and you can go back to the old way |
+| 「导出账本」 (Export) | Saves all entries as one text file that accounting programs such as Beancount and Fava can open. Names, amounts and descriptions are in it as plain text, so keep it safe. Hidden transactions keep their amount and lose their name. It is no backup and cannot be read back |
 
 「退出」 (Log out) at the top right of the page ends the current login.
 

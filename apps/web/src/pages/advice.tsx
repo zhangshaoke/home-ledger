@@ -12,7 +12,7 @@ import styles from '../styles/ui.module.css'
 
 const partColors: Record<AdvicePartKey, string> = {
   ready: 'var(--ink)', broker: 'var(--orange-4)', deposit: 'var(--muted)', money: 'var(--blue-4)', bond: 'var(--blue-2)', broad_index: 'var(--blue)', mixed: 'var(--orange-3)',
-  qdii: 'var(--blue-3)', stock: 'var(--orange)', transit: 'var(--prior-month)', unfilled: 'var(--border)', debt: 'var(--orange-2)',
+  qdii: 'var(--blue-3)', stock: 'var(--orange)', transit: 'var(--prior-month)', unfilled: 'var(--border)', debt: 'var(--orange-2)', loan: 'var(--orange-ink)',
 }
 const nothing = '目前没有需要特别调整的地方。'
 const disclaimer = '仅供参考，不构成投资建议'

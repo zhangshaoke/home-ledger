@@ -5,7 +5,7 @@ import { unconfirmedReason } from '../../ingest/daily'
 import { funding, fundTransitReason, paidByOtherReason } from '../../ingest/ledger'
 import { accountPlacer, alipayId, isWallet, ownId } from '../../ingest/login-accounts'
 import type { BillRow, Statement } from '../../ingest/parser'
-import { contradictedReason, possiblySameReason } from '../../ingest/providers/booking'
+import { contradictedReason, loanContradicted, loanKept, possiblySameReason } from '../../ingest/providers/booking'
 import { isShop } from '../../ingest/providers/index'
 import { isCard } from '../categories/privacy'
 import { hiddenIds } from '../hidden/hidden'
@@ -27,6 +27,8 @@ export async function saveCorrection(tx: Prisma.TransactionClient, id: string, i
   const answer = async (value: ShopAnswer) => { await tx.ownerCorrection.upsert({ where: { eventId_field: { eventId: id, field: answerField } }, update: { value }, create: { eventId: id, field: answerField, value } }) }
   // The first answer stays what it is. This one decides only whether the two are joined.
   if (state && entry.reason === contradictedReason) return answer(state === 'posted' ? 'apart' : 'same')
+  if (state === 'posted' && [loanContradicted, loanKept].includes(entry.reason ?? '')) return answer('apart')
+  if (entry.reason === loanContradicted && ['loan', 'shop_debt'].includes(input.action)) return answer(input.action === 'loan' ? 'loan' : 'same')
   const inTransit = async () => (await tx.posting.findMany({ where: { transactionId: id, accountId: transitId }, select: { id: true } }))
     .some(leg => !leg.id.startsWith('match:'))
   if (state) {
@@ -38,7 +40,8 @@ export async function saveCorrection(tx: Prisma.TransactionClient, id: string, i
     if (isShop(entry.sourceRecord?.source) && state === 'posted' && entry.reason === possiblySameReason) await answer('other')
   } else if (input.action === 'funding_account' && input.value) {
     const account = await tx.account.findUnique({ where: { id: input.value } })
-    if (!account || account.id === transitId) throw new BadRequestException('Invalid funding account')
+    // What is left of a loan follows from its payments. A payment cannot be booked into it.
+    if (!account || account.id === transitId || account.dashboardGroup === 'loan') throw new BadRequestException('Invalid funding account')
     if (entry.kind === 'transfer') {
       if (!await inTransit() || !isPocket(entry.sourceRecord, account.id) && await tx.posting.findFirst({ where: { transactionId: id, accountId: account.id } })) throw new BadRequestException('Invalid transfer counterpart')
     }
@@ -87,7 +90,8 @@ export async function applyCorrections(tx: Prisma.TransactionClient, id: string)
     }
   }
 
-  if (state === 'voided') {
+  // A row that only makes way for a loan is no row that the owner crossed out. It can come back.
+  if (state === 'voided' && (values.has('state') || row.reason !== loanKept)) {
     await tx.posting.deleteMany({ where: { transactionId: { in: [row.id, `${row.id}:fee`] } } })
     await tx.transaction.updateMany({ where: { id: { in: [row.id, `${row.id}:fee`] } }, data: { ...data, state, reason: null } })
     return

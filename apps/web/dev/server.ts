@@ -12,6 +12,7 @@ export function fixtureServer() {
   const queue = structuredClone(inbox)
   const currentBatches = structuredClone(batches)
   let expired = false
+  let figures = booksCheck.source
   return function handle(req: IncomingMessage, response: ServerResponse, next: () => void) {
     const url = new URL(req.url ?? '/', 'http://localhost')
     if (!url.pathname.startsWith('/api/')) return next()
@@ -42,6 +43,10 @@ export function fixtureServer() {
       }
       if (path === '/logout') { expired = true; return ok }
       if (path.startsWith('/settings/mailbox')) return path.endsWith('/test') ? ok : { body: mailbox }
+      if (path === '/settings/books') {
+        figures = input.source
+        return { body: { ...booksCheck, source: figures } }
+      }
       if (path === '/settings/family') return { body: { active: req.method === 'PUT' } }
       if (path === '/_fixture/expire') { expired = true; return ok }
       if (expired) return { status: 401, body: { message: '请登录' } }
@@ -102,8 +107,9 @@ export function fixtureServer() {
     if (path === '/setup') return { body: { needed: scenario === 'setup' } }
     if (expired) return { status: 401, body: { message: '请登录' } }
     if (scenario === 'error' && !path.startsWith('/imports')) return { status: 503, body: { message: '示例服务暂不可用' } }
+    if (path === '/loans/new') return { body: { available: true, accounts: [], payments: [] } }
     if (path === '/session') return { body: { role: 'owner' } }
-    if (path === '/settings/books') return { body: booksCheck }
+    if (path === '/settings/books') return { body: { ...booksCheck, source: figures } }
     if (path === '/settings/family') return { body: { active: false } }
     if (path === '/settings/password') return { body: { changeable: true } }
     if (path === '/settings/mailbox') return { body: mailbox }

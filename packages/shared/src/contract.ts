@@ -11,7 +11,17 @@ export interface Amount {
 }
 export type PartialReason =
   | 'unresolved_rows' | 'unmatched_candidates' | 'unverified_account'
-  | 'missing_price' | 'foreign_liability' | 'foreign_unbilled' | 'investments_missing' | 'unlinked_trade'
+  | 'missing_price' | 'foreign_liability' | 'foreign_unbilled' | 'investments_missing' | 'unlinked_trade' | 'open_entry'
+  /** before the first typed principal of a loan */
+  | 'loan_not_counted'
+
+/**
+ * timing: a payment whose two dates lie in two periods. unknown_account: its own account is unknown.
+ * by_hand: rows of an account that only shows what the owner enters. not_yet: a transfer of a later day. open: what an entry lacks.
+ * loan_repaid: what a debt fell, without payments marked as principal. loan_start: the debt on the day the books begin to know it.
+ * loan_open: what no payment in the books explains yet. It comes back with a minus sign.
+ */
+export type BridgePart = 'timing' | 'unknown_account' | 'by_hand' | 'not_yet' | 'loan_repaid' | 'loan_start' | 'loan_open' | 'open'
 
 /** month is YYYY-MM, date is YYYY-MM-DD, both in Asia/Shanghai. Rates are fractions: 0.63 is 63%. */
 export interface MonthPoint { month: string; value: Amount }
@@ -39,7 +49,11 @@ export interface TransactionView extends LedgerEntry {
   mergedCopies: { id: string; channel: Channel; counterparty: string; effectiveAt: string; amountCents: number }[]
   /** what the file of a shop says about this payment. Missing if no shop has it. */
   order?: { shop: string; seller: string; goods: string; number: string | null }
+  /** only in the list of payments, and only while the figures come from the journal. Missing when nothing moved. */
+  flow?: PaymentFlow
 }
+/** Names of accounts and categories, and words such as 在途 and 账本以外. */
+export interface PaymentFlow { from: string[]; to: string[] }
 export type Channel = 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | `${string}_shop` | 'manual'
 /** One of the two people of the books. Not a login: both see the same page. */
 export type PersonId = 1 | 2
@@ -98,6 +112,8 @@ export interface Overview {
     change: Amount
     changeRate: number | null
     yearChange: Amount
+    /** null: no loan is known at the end of the period */
+    loan: LoanNote | null
     assets: Amount
     liabilities: Amount
     cash: Amount
@@ -112,12 +128,15 @@ export interface Overview {
       adjustments: Amount
       /** transfers to and from accounts that are not in the books */
       unrecorded: Amount
+      /** what moved net worth beside all of these, by its name. Empty while the figures come from the old sums. */
+      named: { key: BridgePart; value: Amount }[]
       unexplained: Amount
       closing: Amount
     }
   }
   income: Kpi & { reimbursementCents: number }
-  expense: Kpi & { count: number; dailyAverageCents: number | null }
+  /** repaid: how much of it was principal of loans. null: nothing was paid */
+  expense: Kpi & { count: number; dailyAverageCents: number | null; repaid: RepaidPart | null }
   surplus: Kpi & { yearToDate: Amount }
   investmentReturn: Kpi & { marketValue: Amount }
   /** top three expense categories, then other, then saved. rate is the share of income. */
@@ -145,6 +164,19 @@ export interface Overview {
   recent: TransactionView[]
   transactionCount: number
 }
+/** What is left of the loans, as a positive number. date: when the owner typed the principal, the oldest of several. */
+export interface LoanNote {
+  cents: number
+  date: string
+  /** paid since then, so the rest is an estimate */
+  estimated: boolean
+  /** a payment is not in the books yet */
+  waiting: boolean
+  /** an account holds the value of a home */
+  home: boolean
+}
+/** cents is null while only the next typed principal can tell. */
+export interface RepaidPart { cents: number | null; estimated: boolean }
 export interface UpcomingItem {
   id: string
   date: string
@@ -159,7 +191,7 @@ export interface UpcomingItem {
   originalCents: number | null
 }
 
-export type AccountGroupKey = 'bank' | 'platform' | 'credit' | 'invest'
+export type AccountGroupKey = 'bank' | 'platform' | 'credit' | 'loan' | 'invest'
 export type AccountMode = 'auto' | 'semi' | 'manual'
 export interface AccountSummary {
   id: string
@@ -181,6 +213,8 @@ export interface AccountSummary {
   /** date of the first real balance. null: none yet, so `balance` only adds up imported rows. Always null for investments.
    * Earlier balances follow from it and the imported rows, except for manual and foreign currency accounts. */
   balanceSince: string | null
+  /** only for a loan, from its first typed principal on */
+  loan?: LoanNote
   /** funds still held at the end of the month, only for 支付宝基金 in GET /api/accounts */
   fundCount?: number
 }
@@ -188,6 +222,8 @@ export interface AccountSummary {
 export interface AccountsOverview {
   /** missing while every account belongs to one person */
   people?: Person[]
+  /** null: no loan is known at the end of the month */
+  loan: LoanNote | null
   assets: Kpi
   liabilities: Kpi
   /** value is accountsCents, the sum of the group totals, plus onTheWayCents plus unfilledCents,
@@ -221,6 +257,59 @@ export interface AccountInput {
 /** date: YYYY-MM-DD is the end of that day. YYYY-MM-DDTHH:mm is that minute and replaces other balances of the day. */
 export interface SnapshotInput { date: string; balanceCents: number }
 export interface SnapshotResult { computedCents: number | null; differenceCents: number | null }
+
+/** GET /api/loans/new . What the books know before a loan is set up. */
+export interface LoanProposal {
+  /** false while the figures come from the old sums, which know no loan */
+  available: boolean
+  /** kept by hand, so one of them can be this loan already */
+  accounts: { id: string; name: string; cents: number | null; date: string | null }[]
+  payments: LoanPayee[]
+}
+/** Payments to one payee, all of one amount or with one that falls by about fallCents every month. cents: the last one. day: the usual day of the month. */
+export interface LoanPayee { payee: string; name: string; cents: number; count: number; last: string; day: number; fallCents: number | null }
+/** POST /api/loans/preview and POST /api/loans */
+export interface LoanInput {
+  name: string
+  /** an account that becomes the loan. Its typed balances stay. */
+  accountId?: string | null
+  /** what is left, at the end of the day. null: the last balance of accountId says it. */
+  principalCents: number | null
+  date: string | null
+  /** percent a year, up to three places */
+  rate: number | null
+  /** falling: the payment falls a little every month. cents is one that the books know. */
+  payments: { payee: string; cents: number; falling?: boolean }[]
+}
+/** Every figure that a loan changes. month is null for today. */
+export interface LoanPreview { start: string; changes: { month: string | null; name: string; before: number | null; after: number | null }[] }
+/** GET /api/loans/:id */
+export interface LoanView extends LoanNote {
+  id: string
+  name: string
+  converted: boolean
+  rate: number | null
+  /** falling: cents is the last payment */
+  payees: { payee: string; cents: number; falling: boolean }[]
+  /** since the first typed principal. null: only the next one can tell. */
+  repaidCents: number | null
+  interestCents: number | null
+  /** what no payment explains yet */
+  openCents: number
+  /** newest first */
+  principals: { id: string; date: string; cents: number; interestCents: number | null; correctionCents: number; state: 'first' | 'clear' | 'waiting' | 'question' }[]
+  payments: LoanPaymentView[]
+}
+export interface LoanPaymentView {
+  id: string; date: string; name: string; cents: number; repaidCents: number | null; interestCents: number | null
+  kind: 'instalment' | 'principal' | 'outside' | 'refund'
+}
+/** POST /api/loans/:id/rate . from: the first day of the new rate. */
+export interface LoanRateInput { rate: number; from: string }
+/** POST /api/loans/:id/principals/:principal/preview , and PUT without the last part. What is left at the end of the day. */
+export interface LoanPrincipalInput { date: string; cents: number }
+/** POST /api/loans/:id/payments . Paid from outside the books. */
+export interface LoanPaymentInput { date: string; cents: number }
 
 export type CategoryKind = 'expense' | 'income' | 'transfer'
 export interface CategoryNode { id: string; name: string; kind: CategoryKind; fixed: boolean; children: CategoryNode[] }
@@ -351,7 +440,7 @@ export interface Trade extends Omit<TradeInput, 'type'> { id: string; type: Trad
 
 export type InboxType =
   | 'password' | 'match' | 'unresolved' | 'uncategorized' | 'balance_gap' | 'foreign_liability'
-  | 'mail_manual' | 'trade_link' | 'top_up' | 'login' | 'card'
+  | 'mail_manual' | 'trade_link' | 'top_up' | 'login' | 'card' | 'open_entry' | 'loan_payment' | 'loan_check'
 export interface InboxItem {
   /** always `${type}:${key}` */
   id: string
@@ -489,8 +578,11 @@ export interface Utilities {
   needsProvince: boolean
 }
 
-/** The last comparison of the journal with the figures of the page. It holds counts, no amounts. */
+/** journal: from double entry. sums: as in 1.0, until it is removed. */
+export type FigureSource = 'journal' | 'sums'
+/** Where the figures come from, and the last comparison of the two ways to calculate them. It holds counts, no amounts. */
 export interface BooksCheck {
+  source: FigureSource
   /** null: not compared yet */
   last: {
     checkedAt: string
@@ -622,7 +714,7 @@ export interface AdvicePoint {
   links: AdviceLink[]
   notes: string[]
 }
-export type AdvicePartKey = 'ready' | 'broker' | 'deposit' | SecurityType | 'transit' | 'unfilled' | 'debt'
+export type AdvicePartKey = 'ready' | 'broker' | 'deposit' | SecurityType | 'transit' | 'unfilled' | 'debt' | 'loan'
 /** share is the part of all assets. The shares of the assets add up to 1, the amounts with the debt to totalCents. */
 export interface AdvicePart { key: AdvicePartKey; name: string; cents: number; share: number | null }
 /** totalCents is the net worth shown on the accounts page, null when nothing is known */
@@ -682,7 +774,8 @@ export interface Advice {
  * POST /api/utilities/readings, DELETE /:id       Utilities. The same kind, type and date replaces the earlier entry
  * GET|PATCH /api/settings                         Settings
  * GET /api/settings/ai-progress                   AiProgress
- * GET /api/settings/books                         BooksCheck
+ * GET /api/settings/books, PUT { source }         BooksCheck
+ * GET /api/export                                 all entries as a text for Beancount, as a download
  * PUT|DELETE /api/settings/deepseek-key            Settings (key metadata only)
  * GET|DELETE /api/settings/mailbox, PUT MailboxInput   MailboxSettings
  * POST /api/settings/mailbox/test MailboxInput    { ok: true }
