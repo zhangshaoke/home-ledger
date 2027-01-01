@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { connect } from '../../database'
 import type { Prisma } from '../../generated/client'
+import { CategoriesService } from '../categories/categories.service'
+import { dashboardInbox } from '../categories/inbox'
 import { InvestmentsService } from '../investments/service'
 import { assignCounterparts } from '../matching/counterparts'
 import { ledgerTools, type LedgerServices } from '../mcp/tools'
@@ -28,7 +30,8 @@ beforeEach(async () => {
   await db.account.createMany({ data: [{ id: 'bank', name: 'Bank', kind: 'bank' }, { id: 'in-transit', name: 'Transit', kind: 'clearing' }, { id: 'broker', name: 'Broker', kind: 'invest' }] })
 })
 afterEach(async () => {
-  try { await expectSameBooks(db) } finally {
+  // The last block has a payment that lacks a cent.
+  try { if (!expect.getState().currentTestName!.includes('未平')) await expectSameBooks(db) } finally {
     jest.restoreAllMocks()
     await db.$disconnect()
   }
@@ -297,5 +300,53 @@ describe.each<FigureSource>(['sums', 'journal'])('what the page does beside its 
       const { bridge } = (await service().overview('month', '2026-04')).netWorth
       expect(bridge).toMatchObject(named ? { named: [{ key: 'not_yet', value: amount(-600) }], unexplained: { cents: 0 } } : { named: [], unexplained: { cents: -600 } })
     })
+  })
+})
+
+describe('a payment that does not balance, 未平', () => {
+  const from = (source: FigureSource) => new MetricsService(db, { source: async () => source, investments: new InvestmentsService(db, now, async () => source) })
+  const journal = () => from('journal')
+  const march = () => journal().overview('month', '2026-03')
+  const inbox = (source: FigureSource = 'journal') => dashboardInbox(db, new CategoriesService(db), from(source))
+  const open = async () => (await inbox().list()).filter(item => item.type === 'open_entry')
+  const accountsAt = async (day: string) => {
+    const ledger = await journal().read()
+    return Object.fromEntries(await Promise.all(ledger.shownAccounts().filter(({ kind }) => kind !== 'invest').map(async account => [account.id, await ledger.balanceAt(account, day)] as const)))
+  }
+  beforeEach(async () => {
+    await db.account.createMany({ data: [{ id: 'card', name: 'Card', kind: 'liability' }, { id: 'other', name: 'Other', kind: 'bank' }] })
+    for (const id of ['bank', 'card', 'other']) await known(id, '2026-02-28', 5000)
+    await pay('fine', '2026-02-10', 'expense', 50)
+    await pay('short', '2026-03-10', 'transfer', 900, { legs: [['bank', -900], ['card', 899]] })
+  })
+
+  it('stands in the bridge, makes only what it touches partial, and is named once', async () => {
+    const view = await march()
+    expect(view.netWorth.bridge).toMatchObject({ named: [{ key: 'open', value: amount(-1) }], unexplained: { cents: 0 } })
+    for (const value of [view.netWorth.total, view.income.value, view.expense.value]) expect(value).toMatchObject({ partial: true, reasons: ['open_entry'] })
+    const february = await journal().overview('month', '2026-02')
+    for (const value of [february.netWorth.total, february.expense.value]) expect(value.partial).toBe(false)
+    expect(await accountsAt('2026-03-31')).toEqual({ bank: amount(4100, 'open_entry'), card: amount(5899, 'open_entry'), other: amount(5000) })
+    expect(await accountsAt('2026-03-09')).toMatchObject({ bank: amount(5000), card: amount(5000) })
+    expect(await open()).toMatchObject([{ id: 'open_entry:short', title: 'short', detail: '两边相差 1 分', month: '2026-03', actions: [], transactions: [{ id: 'short' }] }])
+  })
+
+  it('no longer makes an account partial after its next known balance', async () => {
+    await known('card', '2026-03-20', 5899)
+    expect(await accountsAt('2026-03-31')).toMatchObject({ bank: amount(4100, 'open_entry'), card: amount(5899) })
+    expect(await accountsAt('2026-03-15')).toMatchObject({ card: amount(5899, 'open_entry') })
+  })
+
+  it('tells nothing about a hidden payment but that there is one', async () => {
+    await db.hiddenTransaction.create({ data: { transactionId: 'short', hiddenAt: new Date() } })
+    const items = await open()
+    expect(items).toMatchObject([{ id: 'open_entry:hidden-1', title: '一笔已隐藏的流水', detail: '两边相差 1 分', transactions: [] }])
+    expect(JSON.stringify(items)).not.toContain('short')
+  })
+
+  it('cannot be answered, and the old sums do not know it', async () => {
+    await expect(inbox().act('open_entry:short', { action: 'acknowledge' })).rejects.toThrow()
+    expect((await inbox('sums').list()).filter(item => item.type === 'open_entry')).toEqual([])
+    expect((await from('sums').overview('month', '2026-03')).netWorth.bridge).toMatchObject({ named: [], unexplained: { cents: -1 } })
   })
 })

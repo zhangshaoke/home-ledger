@@ -34,7 +34,7 @@ const maybeCents = nullable(int)
 const text = nullable(str)
 const amount = shape<Amount>({
   cents: maybeCents, partial: bool, reasons: list(oneOf('unresolved_rows', 'unmatched_candidates', 'unverified_account',
-    'missing_price', 'foreign_liability', 'foreign_unbilled', 'investments_missing', 'unlinked_trade')),
+    'missing_price', 'foreign_liability', 'foreign_unbilled', 'investments_missing', 'unlinked_trade', 'open_entry')),
 })
 const point = shape<{ month: string; value: Amount }>({ month: str, value: amount })
 const kpi = { value: amount, changeRate: rate, series: list(point) }

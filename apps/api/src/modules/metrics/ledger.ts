@@ -112,6 +112,8 @@ export class LedgerMetrics {
   /** Money between accounts. What nothing explains leaves again after a few days. */
   private readonly transit: { date: string; cents: bigint }[] = []
   private readonly left: { date: string; cents: bigint }[] = []
+  /** What moved an account by an amount that cannot be right. Only the journal knows. */
+  protected readonly doubts: Pick<Leg, 'accountId' | 'date'>[] = []
   private readonly values = new Map<string, Promise<Amount>>()
   private readonly worth = new Map<string, ReturnType<LedgerMetrics['computeNetWorth']>>()
 
@@ -420,10 +422,11 @@ export class LedgerMetrics {
 
   private balance(account: Account, date: string, inCny: boolean) {
     const { cutoff, snapshot, first } = this.anchor(account, date)
-    if (first) return amount(cents(this.held(account, date)), ...(this.uncertain(account, first) ? ['unverified_account' as const] : []))
-    const since = snapshot?.effectiveAt ?? ''
+    const since = first ? cutoff : snapshot?.effectiveAt ?? ''
+    const until = first?.effectiveAt ?? cutoff
+    const reasons: PartialReason[] = this.doubts.some(item => item.accountId === account.id && item.date > since && item.date <= until) ? ['open_entry'] : []
+    if (first) return amount(cents(this.held(account, date)), ...(this.uncertain(account, first) ? ['unverified_account' as const] : []), ...reasons)
     const observed = (currency: string) => this.movements(account).some(leg => leg.currency === currency && leg.date > since && leg.date <= cutoff)
-    const reasons: PartialReason[] = []
     if (!snapshot || this.uncertain(account, snapshot)) reasons.push('unverified_account')
     if (inCny && account.currency !== 'CNY') {
       const delta = this.postingDelta(account, since, cutoff, 'CNY')

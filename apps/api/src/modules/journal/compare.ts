@@ -58,7 +58,8 @@ export async function compare(books: Moment, entries: Entry[] = journal(books)):
   for (const entry of entries) check('entry', `${entry.kind} ${entry.id}`, '', lackOf(entry.lines).map(([currency, cents]) => `${cents} ${currency}`).join())
 
   const old = sumsOf(books)
-  const now = new JournalLedger(books, { entries })
+  // An entry that lacks something is one difference, not one in every figure that it touches.
+  const now = new JournalLedger(books, { entries, mark: false })
   const holdings = new JournalHoldings(entries, books)
   const people = [...new Set(books.accounts.flatMap(({ person, personId }) => person === undefined ? [] : personId as PersonId))]
   const months = old.months(books.today.slice(0, 7))

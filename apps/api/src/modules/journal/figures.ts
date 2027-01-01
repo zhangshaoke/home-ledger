@@ -1,4 +1,4 @@
-import type { BridgePart, CategoryKind } from '@ledger/shared'
+import type { BridgePart, CategoryKind, PartialReason } from '@ledger/shared'
 import type { BalanceSnapshot } from '../../generated/client'
 import type { InvestmentSource } from '../../ports'
 import { shiftDay } from '../investments/dates'
@@ -150,6 +150,8 @@ type Name = Equity | 'not_yet'
 /** Where a bridge of net worth stands that is neither income, spending, return, balance nor a transfer out of the books. */
 export const named = ['timing', 'unknown_account', 'by_hand', 'not_yet'] as const satisfies BridgePart[]
 
+interface OpenEntry { origin: Entry['origin']; day: string; lacks: { currency: string; cents: bigint }[]; lines: Line[] }
+
 /** The figures of the page, read from the journal. What is unknown, hidden or partial is said as before, above the journal. */
 export class JournalLedger extends LedgerMetrics {
   readonly entries: Entry[]
@@ -159,8 +161,11 @@ export class JournalLedger extends LedgerMetrics {
   private readonly gaps = new Map<string, bigint>()
   private readonly categories: Record<'income' | 'expense', Counted[]> = { income: [], expense: [] }
 
-  constructor(private readonly books: Books, { unmatchedMonths = [], investments = true, entries = journal(books) }:
-    { unmatchedMonths?: string[]; investments?: boolean; entries?: Entry[] } = {}) {
+  /** 未平: where an entry lacks something. Only a fault of the program puts something here. */
+  readonly open: OpenEntry[] = []
+
+  constructor(private readonly books: Books, { unmatchedMonths = [], investments = true, entries = journal(books), mark = true }:
+    { unmatchedMonths?: string[]; investments?: boolean; entries?: Entry[]; mark?: boolean } = {}) {
     super(books.rows, books.legs, books.accounts, books.snapshots, new Set(linkedOf(books.links)), clearingOf(books),
       investments ? new JournalHoldings(entries, books) : undefined, unmatchedMonths)
     this.entries = entries
@@ -182,6 +187,17 @@ export class JournalLedger extends LedgerMetrics {
       }
     }
     this.sums.set('transit', new Running(transit))
+    if (!mark) return
+    const lacking = new Map<string, OpenEntry>()
+    for (const { origin, lines, day } of entries) for (const line of lines) if (line.book === 'equity' && line.id === 'open') {
+      const item = lacking.get(origin.id) ?? { origin, day, lacks: [], lines: [] }
+      item.lacks.push({ currency: line.currency, cents: line.cents })
+      lacking.set(origin.id, item)
+    }
+    // All days of the payment, since nobody knows which side is wrong.
+    if (lacking.size) for (const { origin, lines } of entries) lacking.get(origin.id)?.lines.push(...lines)
+    this.open = [...lacking.values()]
+    for (const { lines } of this.open) for (const line of lines) if (line.book === 'account') this.doubts.push({ accountId: line.id, date: line.at })
   }
 
   private until(key: string, moment: string) {
@@ -194,6 +210,10 @@ export class JournalLedger extends LedgerMetrics {
   other(range: Range, ids: readonly Name[], today = '9999') {
     return -ids.reduce((total, id) => total + (this.lines.get(`equity ${id} CNY`) ?? [])
       .reduce((sum, line) => within(line.at, range) && line.at.slice(0, 10) <= today ? sum + line.cents : sum, 0n), 0n)
+  }
+
+  override reasons(range: Range): PartialReason[] {
+    return [...super.reasons(range), ...this.open.some(({ lines }) => lines.some(line => within(line.at, range))) ? ['open_entry' as const] : []]
   }
 
   /** The parts of a bridge that the old sums call unexplained. */

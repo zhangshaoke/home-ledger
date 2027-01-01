@@ -287,8 +287,8 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
     })
 
   tool('list_open_questions', 'Questions the page asks the owner',
-    'The entries of 待处理 that wait for an answer: possible duplicates, rows without an account, merchants without a category, balances that differ. A top_up only reminds of a prepaid balance that likely runs out (推算) and is no gap in the books. Each has a question_id, its payments and the possible actions. Files that wait for a password, a manual download or the name of their owner are only counted in get_data_status.',
-    { type: z.enum(['match', 'unresolved', 'uncategorized', 'balance_gap', 'foreign_liability', 'trade_link', 'top_up']).optional().describe('Only questions of this type.') },
+    'The entries of 待处理 that wait for an answer: possible duplicates, rows without an account, merchants without a category, balances that differ. A top_up only reminds of a prepaid balance that likely runs out (推算) and is no gap in the books. An open_entry names a payment whose two sides differ, and nobody can answer it. Each has a question_id, its payments and the possible actions. Files that wait for a password, a manual download or the name of their owner are only counted in get_data_status.',
+    { type: z.enum(['match', 'unresolved', 'uncategorized', 'balance_gap', 'foreign_liability', 'trade_link', 'top_up', 'open_entry']).optional().describe('Only questions of this type.') },
     async ({ type }) => {
       const items = (await Promise.all(inbox.map(part => part.list()))).flat().filter(item => !['password', 'mail_manual', 'login'].includes(item.type) && (!type || item.type === type))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))

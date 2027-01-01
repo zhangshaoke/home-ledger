@@ -11,7 +11,7 @@ export interface Amount {
 }
 export type PartialReason =
   | 'unresolved_rows' | 'unmatched_candidates' | 'unverified_account'
-  | 'missing_price' | 'foreign_liability' | 'foreign_unbilled' | 'investments_missing' | 'unlinked_trade'
+  | 'missing_price' | 'foreign_liability' | 'foreign_unbilled' | 'investments_missing' | 'unlinked_trade' | 'open_entry'
 
 /**
  * timing: a payment whose two dates lie in two periods. unknown_account: its own account is unknown.
@@ -357,7 +357,7 @@ export interface Trade extends Omit<TradeInput, 'type'> { id: string; type: Trad
 
 export type InboxType =
   | 'password' | 'match' | 'unresolved' | 'uncategorized' | 'balance_gap' | 'foreign_liability'
-  | 'mail_manual' | 'trade_link' | 'top_up' | 'login'
+  | 'mail_manual' | 'trade_link' | 'top_up' | 'login' | 'open_entry'
 export interface InboxItem {
   /** always `${type}:${key}` */
   id: string
