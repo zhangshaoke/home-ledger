@@ -1,17 +1,30 @@
 import { pdf } from '../../parsers/cmb-debit.test-helper'
 import { twoFormats } from '../abc-debit-pdf/two-formats.test-helper'
 import csv from '../boc-credit-csv/sample.test-helper'
-import sample, { draw } from './sample.test-helper'
+import { csvBytes } from '../sample.test-helper'
+import sample, { draw, yuanCells } from './sample.test-helper'
 
 jest.setTimeout(60_000)
-const { unpack, read, rowsOf } = twoFormats(sample, csv, '9876', { early: '2026-01-09', late: '2026-01-19' })
+// The CSV is only read for a card without an account in another currency.
+const yuan = { ...sample, cells: yuanCells }
+const { unpack, read, rowsOf } = twoFormats(yuan, csv, '9876', { early: '2026-01-09', late: '2026-01-19' })
 const statementOf = async (...given: Parameters<typeof draw>) => (await unpack('a.pdf', pdf(draw(...given))))[0].statement
 const shared = (rows: Awaited<ReturnType<typeof rowsOf>>) => rows.map(({ providerId, date, direction, cents, card, method, role, type, counterparty }) =>
   ({ providerId, date, direction, cents, card, method, role, type, counterparty }))
 const moved = (from: string | RegExp, to: string) => sample.cells().map(row => row.map(cell => cell.replace(from, to)))
 
 test('both formats give every payment the same', async () => {
-  expect(shared(await rowsOf(csv))).toEqual(shared(await rowsOf(sample)))
+  expect(shared(await rowsOf(csv))).toEqual(shared(await rowsOf(yuan)))
+  expect(shared(await rowsOf(yuan))).toEqual(shared(await rowsOf(sample)).filter(row => row.card!.currency === 'CNY'))
+})
+
+test('a CSV with rows in a foreign currency is refused as a whole, and the message says what to do', async () => {
+  const [title, names, ...rows] = csv.cells()
+  for (const code of ['USD', 'HKD']) {
+    const at = rows.length + 3
+    const cells = [title, names, ...rows, ['2026-01-09', '2026-01-11', '9876', 'EXAMPLE SHOP', '', '6.64', code]]
+    await expect(unpack('a.csv', csvBytes(cells))).rejects.toThrow(`第 ${at} 行：这个 CSV 把所有外币都写成美元，看不出是哪种外币。请导入中国银行原来的 PDF 账单`)
+  }
 })
 
 test('a bill that was ordered again gives the same rows, and opens with its password', async () => {
@@ -35,7 +48,7 @@ test('a day without a year is in the year before when its month comes after that
   // bill-parser writes the year of the bill before the first day, and none before the second.
   const exported = csv.cells().map(row => row.map((cell, i) => cell.replace(/^2026-01-(\d\d)$/, (_, day) => `${i ? '' : '2026-'}${Number(day) < 10 ? '12' : '01'}${i ? '/' : '-'}${day}`)))
   const { statement } = await read(csv, exported)
-  expect(shared(statement.rows)).toEqual(shared(reissued.rows))
+  expect(shared(statement.rows)).toEqual(shared(reissued.rows).filter(row => row.card!.currency === 'CNY'))
 })
 
 test('the currency is the one in the title of the table', async () => {

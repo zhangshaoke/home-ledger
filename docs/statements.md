@@ -30,7 +30,7 @@ The menu names in these apps change. If you cannot find one, search the app for 
 
 **HSBC Hong Kong, debit and credit card**: in the online bank, open the transactions of the account or card and download them as CSV. The file prints no account number, so the ledger asks for it.
 
-**Bank of China, debit and credit card**: for a debit card, the PDF 「交易流水明细清单」 from the app. Export accounts in different currencies one by one (「按币种筛选」). For a credit card, the PDF of the monthly bill. The tool bill-parser makes a CSV from either. In the CSV of a credit card it writes US dollars for every other currency, so upload the PDF if the card has an account in another one.
+**Bank of China, debit and credit card**: for a debit card, the PDF 「交易流水明细清单」 from the app. Export accounts in different currencies one by one (「按币种筛选」). For a credit card, the PDF of the monthly bill. The tool bill-parser makes a CSV from either. In the CSV of a credit card it writes US dollars for every foreign currency, so a CSV with such a payment is refused. Upload the PDF of the bank then.
 
 **BMO (Bank of Montreal), debit and credit card**: in the online bank, download the transactions as CSV. **TD Canada Trust, debit card**: the same. The file of TD has no column names and no account number, so the ledger asks for it. Neither bank prints the currency, and every row is read as Canadian dollars. Do not import the file of an account in US dollars.
 
