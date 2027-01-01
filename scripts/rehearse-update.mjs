@@ -204,9 +204,9 @@ export async function rehearse(ledger, output) {
     same('Every page with the backup', before, await it.pages())
     await pictures(it, '5-back-backup')
   } finally {
-    await browser?.close()
     if (problems.length) say(`\n**Look at:** ${problems.join('; ')}`)
     writeFileSync(join(output, 'report.md'), lines.join('\n') + '\n')
+    await browser?.close()
   }
   return problems
 }

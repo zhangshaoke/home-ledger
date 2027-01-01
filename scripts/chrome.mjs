@@ -13,14 +13,15 @@ export async function openChrome() {
   const profile = mkdtempSync(join(tmpdir(), 'ledger-pictures-'))
   const browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars', '--lang=zh-CN', 'about:blank'],
     { stdio: ['ignore', 'ignore', 'pipe'] })
+  const ended = new Promise(done => browser.once('exit', done))
   let socket
+  let quit
   async function close() {
+    // Its other processes still write into the profile for a moment, unless it closes by itself.
+    if (quit) await Promise.race([quit().catch(() => {}).then(() => ended), new Promise(done => setTimeout(done, 5_000))])
     socket?.close()
-    if (browser.exitCode === null) {
-      const ended = new Promise(done => browser.once('exit', done))
-      browser.kill()
-      await ended
-    }
+    if (browser.exitCode === null && browser.signalCode === null) browser.kill()
+    await ended
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
   try {
@@ -50,6 +51,7 @@ export async function openChrome() {
       waiting.set(++last, { done, fail })
       socket.send(JSON.stringify({ id: last, method, params, sessionId }))
     })
+    quit = () => send('Browser.close')
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const tab = (method, params) => send(method, params, sessionId)
