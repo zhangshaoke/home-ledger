@@ -7,6 +7,10 @@ import { bankOf, oneBill, storedFormat } from './index'
 
 /** An equal payment is in the books from another format of this account, and nothing tells whether it is the same one. */
 export const possiblySameReason = 'possible_same_payment'
+/** The owner said that it is another payment, and a later file says that it is the same one. It counts as the owner said until they answer again. */
+export const contradictedReason = 'answer_contradicted'
+/** Starts the field of a correction, followed by a number. Its value is a payment that was in the books when the owner said that the row is another one. */
+export const otherField = 'other_payment:'
 export const cardTransfer = '转账汇款'
 export const cardRepayment = '信用还款'
 export const deposit = '大额存单'

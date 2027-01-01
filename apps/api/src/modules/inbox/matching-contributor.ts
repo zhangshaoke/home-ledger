@@ -5,7 +5,7 @@ import { unconfirmedReason } from '../../ingest/daily'
 import { fundTransitReason, isFundTransitDescription, paidByOtherReason } from '../../ingest/ledger'
 import { accountLabel, withPeople } from '../../ingest/people'
 import { debitSources } from '../../ingest/providers/index'
-import { possiblySameReason } from '../../ingest/providers/booking'
+import { contradictedReason, possiblySameReason } from '../../ingest/providers/booking'
 import { digest } from '../../ingest/archive'
 import type { EventPipeline, InboxContributor, TransactionViews } from '../../ports'
 import { type Event, outsideReason, transitId, unknownReason } from '../matching/candidates'
@@ -15,13 +15,14 @@ import { saveCorrection } from '../matching/corrections'
 import { printedDigits } from '../matching/counterparts'
 import { answerExchange, exchanges, possibleExchange } from '../matching/exchange'
 import { ambiguousReason, type Matching, matchWrite } from '../matching/matching'
+import { contradictions } from '../matching/shops'
 
 const action = (id: string, label: string, input: InboxAction['input']): InboxAction => ({ id, label, input, suggestion: null })
 const exchangeId = 'exchange:'
 const groupId = (group: Event[]) => digest(JSON.stringify(group.map(event => event.id)))
 
 async function unresolvedGroups(tx: Prisma.TransactionClient, hidden: Set<string>) {
-  const rows = (await tx.transaction.findMany({
+  const found = (await tx.transaction.findMany({
     where: {
       sourceRecordId: { not: null }, mergedIntoId: null, state: { not: 'voided' },
       OR: [{ state: 'unresolved' }, { reason: { notIn: [ambiguousReason, fundTransitReason, outsideReason] } }],
@@ -32,19 +33,23 @@ async function unresolvedGroups(tx: Prisma.TransactionClient, hidden: Set<string
   })).filter(row => !hidden.has(row.id)).map(row => ({ ...row,
     // Prisma cannot split a query for ordered postings of many rows. Their ids are new after every reading, so the question goes without them.
     postings: row.postings.sort((a, b) => a.id < b.id ? -1 : 1).map(({ accountId, amountCents, account }) => ({ accountId, amountCents, account })) }))
+  const contradicted = await contradictions(tx, found.flatMap(row => row.reason === contradictedReason ? [row.id] : []), hidden)
+  // Like an exchange, it is only asked while the owner can see both sides.
+  const rows = found.filter(row => !contradicted.get(row.id)?.hidden)
   const groups = new Map<string, typeof rows>()
   for (const row of rows) {
     if (row.state === 'posted' && row.kind === 'transfer' && row.reason === 'unknown_transfer_counterpart' &&
         row.sourceRecord?.source === 'alipay' && row.category === '投资理财' && isFundTransitDescription(row.description)) continue
     // A refund counts in its month under the category of its merchant, with or without its purchase. The transaction list shows the mark.
     if (row.state === 'posted' && row.kind === 'refund' && row.reason === 'unlinked_refund') continue
-    const key = row.reason === paidByOtherReason ? paidByOtherReason + row.kind : row.kind === 'refund' || isOwnTransfer(row) || [unconfirmedReason, possiblySameReason].includes(row.reason ?? '') ? row.id : JSON.stringify([row.counterparty, row.kind, row.category, row.reason])
+    const key = row.reason === paidByOtherReason ? paidByOtherReason + row.kind : row.kind === 'refund' || isOwnTransfer(row) || [unconfirmedReason, possiblySameReason, contradictedReason].includes(row.reason ?? '') ? row.id : JSON.stringify([row.counterparty, row.kind, row.category, row.reason])
     const group = groups.get(key)
     if (group) group.push(row)
     else groups.set(key, [row])
   }
   return [...groups.values()].map(group => ({
     key: digest(JSON.stringify(group, (_, value) => typeof value === 'bigint' ? String(value) : value)), group,
+    ...(group[0].reason === contradictedReason && { against: contradicted.get(group[0].id)!.file }),
   }))
 }
 
@@ -129,18 +134,21 @@ export class MatchingContributor implements InboxContributor {
           batchId: null, accountId: null, actions: [action('exchange', '是自己换汇，不算收支', 'none'), action('no_exchange', '不是', 'none')],
         }
       }),
-      ...unresolved.map(({ key, group }) => {
+      ...unresolved.map(({ key, group, against }) => {
         const row = group[0]
         const latest = group.map(entry => entry.effectiveAt).sort().at(-1)!
         const own = isOwnTransfer(row)
         const statement = group.some(entry => isCard(entry.sourceRecord?.source))
         const inTransit = group.every(entry => entry.postings.some(posting => posting.accountId === transitId))
         return {
-          id: `unresolved:${key}`, type: 'unresolved' as const, title: own ? transferTitle(row, people, digits.get(row.id)) : groupTitle(group), detail: row.reason ?? 'unverified_status',
+          id: `unresolved:${key}`, type: 'unresolved' as const, title: own ? transferTitle(row, people, digits.get(row.id)) : groupTitle(group),
+          detail: against === undefined ? row.reason ?? 'unverified_status'
+            : `你回答过「是另一笔」。但${against === null ? '后来的账单' : `「${against}」`}里，同样金额的那一笔写着同一个商家，看来是同一笔。现在仍按你的回答，记两笔。`,
           month: latest.slice(0, 7), createdAt: latest, transactions: group.flatMap(entry => entries.get(entry.id) ?? []),
           batchId: null, accountId: row.postings.find(posting => posting.accountId !== transitId)?.accountId ?? null,
           actions: row.reason === unconfirmedReason ? [action('captured', '标为已扣款', 'none'), action('not_charged', '标为未扣款', 'none')]
             : row.reason === possiblySameReason ? [action('captured', '是另一笔，记下来', 'none'), action('not_charged', '是同一笔，不再记', 'none')]
+            : row.reason === contradictedReason ? [action('captured', '是另一笔，以后不再问', 'none'), action('not_charged', '是同一笔，只记一笔', 'none')]
             : row.reason === paidByOtherReason ? [action('not_charged', '不计入账本', 'none'), action('funding_account', '选择付款的账户', 'account')] : [
             ...(row.kind === 'transfer' && !(statement && row.state === 'unresolved') ? [] : [action('captured', '标为已扣款', 'none')]),
             ...(statement ? [] : [action('not_charged', '标为未扣款', 'none')]),

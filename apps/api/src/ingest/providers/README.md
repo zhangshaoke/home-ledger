@@ -96,7 +96,7 @@ A file of 京东 or 美团 lists what was bought. The money went through a walle
 `ingest/shops.ts` says which accounts a shop has (白条 and 月付 are debts) and by which names wallets and banks print it. A new shop needs its lines there. After every import, `modules/matching/shops.ts` decides anew for each row, so the order of the files does not matter:
 
 1. There is a payment of the same kind and amount, from the same account or through the same wallet, under the name of the shop or the seller, from one day before to three days after (a refund: fifteen). The row joins it. One row takes one payment, the closest first. The payment stays what is shown, with its category, note and matches, and gets the goods and the order.
-2. There is one that could be it: at this shop but for another amount, as with an order paid in two parts, or for the same amount under a name that says nothing. The row does not count and waits in 待处理 with 是另一笔 / 是同一笔. So does the refund of such a purchase.
+2. There is one that could be it: at this shop but for another amount, as with an order paid in two parts, or for the same amount under a name that says nothing. The row does not count and waits in 待处理 with 是另一笔 / 是同一笔. So does the refund of such a purchase. After 是另一笔 the row counts and is never joined unasked with a payment that was in the books then. If a later file names the shop for one of them, 待处理 asks once more, and the second answer is lasting.
 3. Otherwise the row is a payment of its own, until the file of the wallet or the bank arrives.
 
 The repayment of 白条 or 月付 makes the payment of the bank a transfer to this debt.
