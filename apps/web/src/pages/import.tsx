@@ -88,8 +88,8 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
             {item.unproven && <p className={styles.note}>这种账单不印余额和合计，少了几笔也看不出来。</p>}
             {item.overlap && item.overlap.rows > 0 && <p className={styles.note}>有 {item.overlap.rows} 笔所在的日子，另一种格式的账单已经记过，没有再记。</p>}
             {item.overlap && item.overlap.unmatched > 0 && <p className={styles.error}>其中 {item.overlap.unmatched} 笔在账本里找不到同样的，请核对。</p>}
-            {item.overlap && item.overlap.rows > 0 && batch.status === 'completed' && <Button secondary onClick={() => setReplacing({ batch, hash: item.hash })}>改用这份账单</Button>}
             {item.overlap && item.overlap.unclear > 0 && <p className={styles.note}>有 {item.overlap.unclear} 笔可能和账本里的是同一笔，请在「待处理」中选择。</p>}
+            {item.overlap && item.overlap.rows > 0 && batch.status === 'completed' && <Button secondary onClick={() => setReplacing({ batch, hash: item.hash })}>改用这份账单</Button>}
           </div>)}
           {batch.error && <p role="alert" className={styles.error}>{batchError(batch.error)}</p>}
           {batch.status === 'pending' && <small className={styles.muted}>重新上传同一个文件可继续处理。</small>}
