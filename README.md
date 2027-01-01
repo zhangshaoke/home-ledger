@@ -181,8 +181,11 @@ Names are recognised by rules, which can miss some. If nothing may leave your de
 | China Merchants Bank credit card | Monthly statement or 「每日信用管家」 (daily mail), as EML or from your mailbox |
 | China Merchants Bank debit card | PDF or ZIP with a password |
 | China Guangfa Bank debit card | PDF, with or without a password |
-| ICBC debit card | CSV, *not yet checked with a real statement* |
+| ICBC debit and credit card | CSV, *not yet checked with a real statement* |
+| China Construction Bank and SPDB debit card | XLS, *not yet checked with a real statement* |
+| China Industrial Bank (CIB) debit card | XLSX, XLS, *not yet checked with a real statement* |
 | China CITIC Bank credit card | XLS, *not yet checked with a real statement* |
+| China Guangfa Bank credit card | CSV that the tool bill-file-converter makes from the PDF of the bank, *not yet checked with a real statement* |
 
 [How to export each of them](docs/statements.md#how-to-export). For any other account, enter the balance by hand.
 
