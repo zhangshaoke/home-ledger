@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { utils, write } from 'xlsx'
 import { connect } from '../database'
 import { transactionViews } from '../modules/categories/transaction-view'
+import { expectSameBooks } from '../modules/journal/compare.test-helper'
 import { MatchingContributor } from '../modules/inbox/matching-contributor'
 import { matchWrite } from '../modules/matching/matching'
 import { MetricsService } from '../modules/metrics/metrics.service'
@@ -28,7 +29,11 @@ beforeAll(async () => {
   template = join(root, 'migrated.db')
   execFileSync('pnpm', ['migrate'], { env: { ...process.env, DATABASE_URL: `file:${template}` } })
 })
-afterEach(async () => { for (const db of open.splice(0)) await db.$disconnect() })
+afterEach(async () => {
+  for (const db of open.splice(0)) {
+    try { await expectSameBooks(db) } finally { await db.$disconnect() }
+  }
+})
 afterAll(async () => { await rm(root, { recursive: true, force: true }) })
 
 type File = [name: string, bytes: Buffer]

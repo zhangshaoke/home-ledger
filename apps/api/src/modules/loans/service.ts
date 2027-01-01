@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { retryWrite } from '../../database'
 import type { Prisma, PrismaClient } from '../../generated/client'
 import { accountLabel } from '../../ingest/people'
+import { isShopAccount } from '../../ingest/shops'
 import { depositPrefix } from '../matching/counterparts'
 import { typeBalance } from '../accounts/accounts.module'
 import { merchantKey } from '../categories/merchants'
@@ -349,7 +350,7 @@ function usualDay(days: number[]) {
   for (const day of days) counts.set(day, (counts.get(day) ?? 0) + 1)
   return [...counts].sort(([a, x], [b, y]) => y - x || a - b)[0]?.[0] ?? null
 }
-const canBecomeLoan = (account: Account) => account.kind !== 'clearing' && account.mode === 'manual' && account.currency === 'CNY' && !['loan', 'invest'].includes(groupOf(account)) && !imported.test(account.id)
+const canBecomeLoan = (account: Account) => account.kind !== 'clearing' && account.mode === 'manual' && account.currency === 'CNY' && !['loan', 'invest'].includes(groupOf(account)) && !imported.test(account.id) && !isShopAccount(account.id)
 /** A debt kept by hand that is within 5 % of the typed one. */
 function isNear(ledger: LedgerMetrics, account: Account, principal: bigint) {
   const debt = -(ledger.snapshots.get(account.id)?.at(-1)?.balanceCents ?? 0n)

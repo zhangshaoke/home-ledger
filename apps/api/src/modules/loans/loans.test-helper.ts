@@ -8,6 +8,8 @@ import type { Prisma, PrismaClient } from '../../generated/client'
 import { createIntake } from '../../ingest/intake'
 import { migrate } from '../../migrate'
 import { createServices } from '../../services'
+import { expectSameExport } from '../export/beancount.test-helper'
+import { readBooks } from '../journal/compare'
 import { MetricsService } from '../metrics/metrics.service'
 
 export const bankKey = 'bank:合成银行:0011'
@@ -28,7 +30,11 @@ export function loanLedgers() {
       db.pragma('wal_checkpoint(TRUNCATE)')
       db.close()
     },
-    async close() { for (const db of open.splice(0)) await db.$disconnect() },
+    async close() {
+      for (const db of open.splice(0)) {
+        try { expectSameExport(await readBooks(db)) } finally { await db.$disconnect() }
+      }
+    },
     async after() { await rm(root, { recursive: true, force: true }) },
     async create() {
       const data = await mkdtemp(join(root, 'case-'))

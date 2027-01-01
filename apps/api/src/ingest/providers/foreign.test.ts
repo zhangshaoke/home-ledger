@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { connect } from '../../database'
 import { CategoriesService } from '../../modules/categories/categories.service'
 import { dashboardInbox } from '../../modules/categories/inbox'
+import { expectSameBooks } from '../../modules/journal/compare.test-helper'
 import { MatchingContributor } from '../../modules/inbox/matching-contributor'
 import { assignCounterparts } from '../../modules/matching/counterparts'
 import { MetricsService } from '../../modules/metrics/metrics.service'
@@ -36,7 +37,7 @@ beforeEach(async () => {
   db = await connect('file:' + join(data, 'ledger.db'))
   books = open(data)
 })
-afterEach(() => db.$disconnect())
+afterEach(async () => { try { await expectSameBooks(db) } finally { await db.$disconnect() } })
 afterAll(() => rm(root, { recursive: true, force: true }))
 
 function open(data: string) {

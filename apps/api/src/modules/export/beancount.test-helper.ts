@@ -1,6 +1,7 @@
 import { accountLabel } from '../../ingest/people'
 import { sharesAt } from '../investments/valuation'
 import type { readBooks } from '../journal/compare'
+import { JournalLedger } from '../journal/figures'
 import { groupOf, isTransit, LedgerMetrics, monthRange } from '../metrics/ledger'
 import { clearingOf, linkedOf } from '../investments/source'
 import { beancount, other } from './beancount'
@@ -78,6 +79,7 @@ export function expectSameExport(books: Moment) {
   const { faults, postings, names } = readBack(beancount(books, 'test'))
   expect(faults).toEqual([])
   expect([...names.values()].filter(name => name === other)).toEqual([])
+  const now = new JournalLedger(books)
   const old = new LedgerMetrics(books.rows, books.legs, books.accounts, books.snapshots, new Set(linkedOf(books.links)), clearingOf(books))
   const [page, file] = [new Map<string, bigint>(), new Map<string, bigint>()]
   for (const month of new Set(books.rows.map(row => row.date.slice(0, 7)))) {
@@ -92,7 +94,8 @@ export function expectSameExport(books: Moment) {
   const unknown = new Set<string>()
   for (const account of books.accounts) {
     if (isTransit(account) || groupOf(account) === 'invest') continue
-    const { cents } = old.balanceAt(account, books.today) as { cents: number | null }
+    // The sums of 1.0 know no loan. What a payment did to it is read from the page of today.
+    const { cents } = (groupOf(account) === 'loan' ? now : old).balanceAt(account, books.today) as { cents: number | null }
     if (cents === null) unknown.add(accountLabel(account))
     else total(page, `${accountLabel(account)} ${account.currency}`, BigInt(cents))
   }
