@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 import {
-  BadRequestException, Body, Controller, ForbiddenException, Get, Module, NotFoundException, Param, Post, Query, Req, Res, UploadedFile, UseInterceptors,
+  BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Module, NotFoundException, Param, Post, Query, Req, Res, UploadedFile, UseInterceptors,
 } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { ExpressAdapter, FileInterceptor } from '@nestjs/platform-express'
@@ -114,6 +114,17 @@ async function main() {
     upload(@UploadedFile() file?: Express.Multer.File) {
       if (!file) throw new BadRequestException('A file is required')
       return imports.upload(file.originalname, file.buffer)
+    }
+
+    @Get('imports/:id/replacement/:hash')
+    replacement(@Param('id') id: string, @Param('hash') hash: string) {
+      return imports.replacement(id, hash)
+    }
+
+    @Post('imports/:id/replacement/:hash')
+    @HttpCode(200)
+    replace(@Param('id') id: string, @Param('hash') hash: string, @Body('plan') plan: unknown) {
+      return imports.replace(id, hash, plan)
     }
 
     @Post('imports/:id/password')

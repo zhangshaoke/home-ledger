@@ -3,10 +3,11 @@ import type { DailyImports } from '@ledger/shared'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { batches, dailyImports, inbox, rows } from '../dev/fixtures'
+import { batches, dailyImports, inbox, replacement, rows } from '../dev/fixtures'
 import { AmountNotice } from './display'
 import { ImportsPage } from './pages/import'
 import { Inbox } from './pages/inbox'
+import { ReplacementEffect } from './replace-format'
 import { TransactionRow } from './transaction-row'
 
 const render = (content: ReactNode, dailies: DailyImports = dailyImports) => {
@@ -44,6 +45,19 @@ it('marks the statements of a new bank, and says what another format already cov
   expect(html).toContain('有 6 笔所在的日子，另一种格式的账单已经记过，没有再记。')
   expect(html).toContain('其中 1 笔在账本里找不到同样的，请核对。')
   expect(html).toContain('有 2 笔可能和账本里的是同一笔')
+})
+
+it('offers a file in place of the other format, and names every payment and note that would go', () => {
+  // Only for a file with rows that were left out.
+  expect(render(<ImportsPage />).match(/改用这份账单/g)).toHaveLength(1)
+  const html = render(<ReplacementEffect effect={replacement} />).replace(/<[^>]*>/g, '')
+  expect(html).toContain('5 笔两份都有')
+  expect(html).toContain('1 笔只有这份账单有')
+  expect(html).toContain('2 笔这份账单没有，会从账本里去掉，你写过的内容也会一起删掉')
+  expect(html).toContain('2026-12-09 · 示例书店 · ¥7.00 · 会丢失：分类、备注')
+  expect(html).toContain('2026-12-11 · 示例药店 · ¥12.00另外有 1 笔隐藏的流水')
+  const nothing = render(<ReplacementEffect effect={{ ...replacement, removed: [], hidden: 0 }} />)
+  expect(nothing).not.toMatch(/去掉|丢失/)
 })
 
 it('says whose file it is, and which account of two a row belongs to', () => {

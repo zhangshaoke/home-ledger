@@ -1,6 +1,6 @@
 import type {
   Advice, AiChange, AccountSummary, AccountsOverview, Amount, CategoryDetail, CategoryNode, CategorySummary,
-  HoldingView, DailyImports, ImportBatch, InboxItem, Investments, Kpi, MailboxSettings, McpAccess, Overview, Rule, Settings, TransactionView,
+  HoldingView, DailyImports, ImportBatch, InboxItem, Investments, Kpi, MailboxSettings, McpAccess, Overview, Replacement, Rule, Settings, TransactionView,
 } from '@ledger/shared'
 
 export const marker = 'LEDGER_DEV_FIXTURES_ONLY'
@@ -168,6 +168,13 @@ export const investments: Investments = {
   stocks: [
     holding('cmb-stock', '招商银行', 'stock', '600', 24000, -260, '600036', 20655),
     holding('power', '长江电力', 'stock', '550', 16000, 0, '600900', 14700, { monthReturnFrom: '2026-11-27', monthReturnWaiting: true }),
+  ],
+}
+export const replacement: Replacement = {
+  plan: 'synthetic', kept: 5, added: 1, hidden: 1,
+  removed: [
+    { date: '2026-12-09', name: '示例书店', cents: 700, currency: 'CNY', lost: ['分类', '备注'] },
+    { date: '2026-12-11', name: '示例药店', cents: 1_200, currency: 'CNY', lost: [] },
   ],
 }
 export const batches: ImportBatch[] = [

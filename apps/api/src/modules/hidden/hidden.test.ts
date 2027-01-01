@@ -1,5 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import type { AccountDetail, AccountsOverview, Advice, CategoryDetail, CategorySummary, InboxItem, Investments, McpToken, Overview, Recurring, Rule, TransactionHiding, TransactionsPage } from '@ledger/shared'
+import type { AccountDetail, AccountsOverview, Advice, CategoryDetail, CategorySummary, InboxItem, ImportBatch, Investments, McpToken, Overview, Recurring, Rule, TransactionHiding, TransactionsPage } from '@ledger/shared'
 import Database from 'better-sqlite3'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { scryptSync } from 'node:crypto'
@@ -17,6 +17,7 @@ import { freePort } from '../../port.test-helper'
 import { calls as toolCalls, fakeDeepSeek, says } from '../chat/deepseek.test-helper'
 import { shiftDay } from '../investments/dates'
 import { monthOffset, shanghaiToday } from '../metrics/metrics.service'
+import { csvBytes } from '../../ingest/providers/sample.test-helper'
 import { dropTwoLogins } from '../../ingest/two-logins.test-helper'
 
 jest.setTimeout(90_000)
@@ -106,6 +107,10 @@ const wallet = (exportAt = '2026-03-01 12:00:00', ...more: string[][]) => csv([.
 const statement = (title = '2026年2月信用卡账单') => mail(section([cardRow({ name: '合成双份店' }), cardRow({ date: '', posted: '0201', name: '网上还款', amount: '¥-310.00' })])
   + section([cardRow({ date: '0210', name: 'SYNTH ABROAD', amount: '$14.03' })], 'USD'), title)
 
+/** The same card in another format, which does not have the repayment. */
+const otherFormat = csvBytes([['招商银行信用卡对账单（个人消费卡账户 2026年02月）'], ['交易日', '记账日', '交易摘要', '人民币金额', '卡号末四位', '交易地金额'],
+  ...[['01/20', '01/21', '合成旧店', '1.00'], ['01/23', '01/23', '合成双份店', '100.00'], ['02/19', '02/20', '合成新店', '1.00']].map(cells => [...cells, '8848', cells[3]])])
+
 /** What is hidden, how to find it, and what must not be readable afterwards. */
 const kinds: Record<string, { find: string; copies?: number; along?: number; words?: string[] }> = {
   plain: { find: '合成独行店' }, merged: { find: '合成双份店', copies: 1 }, refunded: { find: '合成商场', along: 1 }, transfer: { find: '合成提现通道', along: 1 },
@@ -116,6 +121,7 @@ async function household() {
   await start()
   await upload('wechat.csv', wallet())
   await upload('card.eml', statement())
+  await upload('card.csv', otherFormat)
   await upload('alipay.csv', csv([fundRow('1', '2026-01-14 10:00:00', '500.00', '合成基金直销'), fundRow('2', '2026-02-10 10:00:00', '300.00', '合成基金代销')], { alipay: true, exportAt: '2026-03-01 12:00:00' }))
   await api('/accounts/wechat-balance/snapshots', 'POST', { date: '2026-01-15', balanceCents: 900_000 })
   await api(`/transactions/${(await find('合成房贷通道')).id}`, 'PATCH', { categoryId: 'transfer-3' })
@@ -139,8 +145,10 @@ async function pages(more: string[] = []) {
   const { groups } = await api<AccountsOverview>('/accounts?month=2026-03')
   const { funds, stocks } = await api<Investments>('/investments?month=2026-03')
   const visible = (await all()).entries
+  const imports = await api<ImportBatch[]>('/imports')
   const paths = ['/health', '/imports', '/imports/daily', '/categories', '/transactions?pageSize=100', '/transactions?category=none', '/transactions?category=guessed', '/inbox', '/recurring', '/utilities', '/advice',
     '/settings', '/settings/family', '/settings/mailbox', '/settings/mcp', '/settings/mcp/changes', '/settings/ai-progress', '/overview?period=month&month=' + shanghaiToday().slice(0, 7), '/transactions?q=' + encodeURIComponent('合成'), ...more,
+    ...imports.flatMap(({ id, coverage }) => coverage.flatMap(({ hash, overlap }) => overlap ? [`/imports/${id}/replacement/${hash}`] : [])),
     ...visible.filter(row => !['fee', 'income'].includes(row.kind)).map(row => `/transactions/${row.id}/merge-candidates`), ...[...funds, ...stocks].map(item => `/holdings/${encodeURIComponent(item.id)}/trades`),
     ...months.flatMap(month => [
       ...['month', 'quarter', 'year'].map(period => `/overview?period=${period}&month=${month}`), `/accounts?month=${month}`, `/investments?month=${month}`, `/rules?month=${month}`,
@@ -157,7 +165,7 @@ async function pages(more: string[] = []) {
 const lists = new Set(['entries', 'entryCount', 'recent', 'transactionCount', 'count', 'upcoming', 'inboxCount', 'highlight', 'updatedAt', 'accounts', 'monthHits', 'rules',
   'transactions', 'total_rows', 'pages', 'largest_payments', 'rows', 'last_change', 'open_questions', 'trades', 'trade_count', 'charges', 'recorded', 'seen_in_statements', 'due_in_14_days', 'fundInTransit', 'questions', 'list', 'rows_in_other_currencies'])
 function figures(answers: Record<string, unknown>) {
-  const kept = Object.entries(answers).filter(([path]) => !/^\/(inbox|transactions|holdings|recurring|rules|settings\/ai-progress)/.test(path))
+  const kept = Object.entries(answers).filter(([path]) => !/^\/(inbox|transactions|holdings|recurring|rules|settings\/ai-progress|imports\/\w+\/replacement)/.test(path))
   return JSON.parse(JSON.stringify(Object.fromEntries(kept), function (key, value) {
     if (key === 'accounts' && Array.isArray(value)) return value.map(account => ({ ...account, updatedAt: null, last_change: null }))
     if (key === 'total' && typeof value === 'number' && ('entries' in this || 'questions' in this)) return undefined
