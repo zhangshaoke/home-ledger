@@ -239,6 +239,7 @@ The desktop app can only be opened on its own computer. If your family should lo
 | 「家人登录」 (Family login) | Set, change or remove the password of your family |
 | 「连接 AI 工具（MCP）」 (Connect AI tools) | Create and revoke tokens, view and undo changes by AI |
 | 「记账核对」 (Check of the books) | The figures on the pages come from double entry. Every day the ledger calculates them again in the old way. Here you see whether both agree, and you can go back to the old way |
+| 「导出账本」 (Export) | Saves all entries as one text file that accounting programs such as Beancount and Fava can open. Names, amounts and descriptions are in it as plain text, so keep it safe. Hidden transactions keep their amount and lose their name. It is no backup and cannot be read back |
 
 「退出」 (Log out) at the top right of the page ends the current login.
 

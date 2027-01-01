@@ -29,6 +29,7 @@ import { AdviceModule } from './modules/advice/advice.module'
 import { AccountsModule } from './modules/accounts/accounts.module'
 import { CategoriesModule } from './modules/categories/categories.module'
 import { ChatModule } from './modules/chat/chat.module'
+import { ExportModule } from './modules/export/module'
 import { ChatService } from './modules/chat/service'
 import { McpModule, McpTokens } from './modules/mcp/access'
 import { Changes } from './modules/mcp/changes'
@@ -143,6 +144,7 @@ async function main() {
       McpModule.register(mcpTokens, changes),
       AdviceModule.register(advice),
       ChatModule.register(chat),
+      ExportModule.register(db),
     ],
   })
   class AppModule {}
