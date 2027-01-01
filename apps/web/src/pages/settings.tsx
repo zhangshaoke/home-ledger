@@ -5,6 +5,7 @@ import { api, message } from '../api'
 import { chatNotice } from '../chat'
 import { Button, Card, Input, PageHeader } from '../components'
 import { ReadState } from '../display'
+import { ExportSettings } from '../export'
 import { FamilySettings } from '../family'
 import { field, SaveForm, Select } from '../forms'
 import { useRefresh } from '../hooks'
@@ -25,6 +26,7 @@ const allSections = [
   { id: 'family', title: '家人登录', about: '给家人一个只能查看的密码', Content: FamilySettings },
   { id: 'mcp', title: '连接 AI 工具（MCP）', about: '让 Claude、Codex 查账和改账', Content: McpSettings },
   { id: 'books', title: '记账核对', about: '用复式记账再算一遍', Content: BooksSettings },
+  { id: 'export', title: '导出账本', about: '存成别的记账软件能打开的文件', Content: ExportSettings },
 ]
 
 function show(id?: string) {

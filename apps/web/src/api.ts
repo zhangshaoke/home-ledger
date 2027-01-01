@@ -103,6 +103,10 @@ export const api = {
   aiProgress: () => request<AiProgress>('/settings/ai-progress'),
   booksCheck: () => request<BooksCheck>('/settings/books'),
   chooseFigures: (source: FigureSource) => request<BooksCheck>('/settings/books', json({ source }, 'PUT')),
+  exportBooks: async () => {
+    const response = await send('/export')
+    return { name: /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'home-ledger.beancount', content: await response.blob() }
+  },
   setDeepSeekKey: (key: string) => request<Settings>('/settings/deepseek-key', json({ key }, 'PUT')),
   deleteDeepSeekKey: () => request<Settings>('/settings/deepseek-key', deleteMethod),
   ownerLogin: () => request<OwnerLogin>('/settings/password'),

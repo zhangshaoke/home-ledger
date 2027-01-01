@@ -23,7 +23,7 @@ const render = (content: ReactNode, box: MailboxSettings = mailbox, changeable =
 it('leads to every section, the mailbox first', () => {
   const html = render(<SettingsPage />)
   const ids = [...html.matchAll(/<section [^>]*id="(\w+)"/g)].map(match => match[1])
-  expect(ids).toEqual(['mailbox', 'ai', 'goal', 'people', 'province', 'password', 'family', 'mcp', 'books'])
+  expect(ids).toEqual(['mailbox', 'ai', 'goal', 'people', 'province', 'password', 'family', 'mcp', 'books', 'export'])
   expect([...html.matchAll(/href="\/settings\/(\w+)"/g)].map(match => match[1])).toEqual(ids)
 })
 

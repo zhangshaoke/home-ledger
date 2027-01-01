@@ -775,6 +775,7 @@ export interface Advice {
  * GET|PATCH /api/settings                         Settings
  * GET /api/settings/ai-progress                   AiProgress
  * GET /api/settings/books, PUT { source }         BooksCheck
+ * GET /api/export                                 all entries as a text for Beancount, as a download
  * PUT|DELETE /api/settings/deepseek-key            Settings (key metadata only)
  * GET|DELETE /api/settings/mailbox, PUT MailboxInput   MailboxSettings
  * POST /api/settings/mailbox/test MailboxInput    { ok: true }

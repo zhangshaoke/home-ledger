@@ -41,6 +41,8 @@ pnpm test:scripts
 
 To compare the double entry of an own ledger with the figures on the page: `pnpm --filter @ledger/api check-books FILE`, where FILE is a daily backup. It only reads the file, and prints counts and kinds, no amounts or names.
 
+The tests of the export also run [Beancount](https://github.com/beancount/beancount) when `BEAN_CHECK` is the path of its program `bean-check`, as CI does. Install what `scripts/beancount.txt` lists into a virtual environment of Python. It is never shipped.
+
 To try 「问账本」 (Ask the ledger) with an invented ledger and your own DeepSeek key: `DEEPSEEK_API_KEY=… node apps/api/scripts/try-chat.mjs`. This costs a small amount.
 
 ## Desktop app
