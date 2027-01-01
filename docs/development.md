@@ -39,6 +39,8 @@ pnpm test:scripts
 
 `pnpm test` starts the compiled service, so run `pnpm build` first. It uses temporary databases and does not touch your data.
 
+To compare the double entry of an own ledger with the figures on the page: `pnpm --filter @ledger/api check-books FILE`, where FILE is a daily backup. It only reads the file, and prints counts and kinds, no amounts or names.
+
 To try 「问账本」 (Ask the ledger) with an invented ledger and your own DeepSeek key: `DEEPSEEK_API_KEY=… node apps/api/scripts/try-chat.mjs`. This costs a small amount.
 
 ## Desktop app

@@ -15,6 +15,7 @@
     "check-statement": "node dist/ingest/providers/check.js",
     "compare-originals": "node dist/ingest/compare.js",
     "start": "node dist/main.js",
+    "check-books": "node dist/modules/journal/check-books.js",
     "password": "node scripts/password.cjs"
   },
   "dependencies": {
