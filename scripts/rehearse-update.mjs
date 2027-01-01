@@ -25,11 +25,12 @@ async function samples() {
   const vite = createRequire(join(root, 'apps/web/package.json')).resolve('vite')
   const { build } = createRequire(vite)('esbuild')
   const file = join(api, 'dist/rehearsal-samples.mjs')
-  const banks = ['icbc-debit-csv-2', 'icbc-credit-csv', 'ccb-debit-xls', 'citic-credit-xls', 'boc-debit-pdf', 'bocom-credit-mail', 'abc-debit-pdf']
+  const banks = ['icbc-debit-csv-2', 'icbc-credit-csv', 'ccb-debit-xls', 'citic-credit-xls', 'boc-debit-pdf', 'bocom-credit-mail', 'abc-debit-pdf', 'bmo-debit-csv', 'cib-debit-xlsx', 'jd-shop-csv']
   await build({
     bundle: true, packages: 'external', platform: 'node', format: 'esm', outfile: file, logLevel: 'error',
     stdin: { resolveDir: join(api, 'src/ingest'), contents: `
       import { cases } from './identity.test-helper'
+      import * as meituan from './providers/meituan-shop-csv/sample.test-helper'
       import { csvBytes, yuan } from './providers/sample.test-helper'
       ${banks.map((bank, i) => `import bank${i} from './providers/${bank}/sample.test-helper'`).join('\n')}
       const { first, second } = (await cases()).everything
@@ -39,6 +40,8 @@ async function samples() {
       export const card = ['card.csv', csvBytes([['招商银行信用卡对账单（个人消费卡账户 2026年01月）'], ['交易日', '记账日', '交易摘要', '人民币金额', '卡号末四位', '交易地金额'],
         ...[['01/03', '01/04', '示例书店', 500], ['01/05', '01/06', '支付宝-示例奶茶', 2100], ['01/08', '01/09', '示例加油站', 20000], ['01/08', '01/09', '示例加油站', 20000], ['01/10', '01/10', '示例停车', 1000],
           ['', '01/12', '掌上生活还款', -50000], ['', '01/13', '示例商户退款', -3000], ['01/18', '01/20', '示例书店', 5500]].map(([paid, posted, name, cents]) => [paid, posted, name, yuan(cents), name === '示例停车' ? '1234' : '8848', yuan(cents)])])]
+      // What was bought with a payment that the daily mail has.
+      export const shop = ['meituan.csv', csvBytes(meituan.file([{ day: '2026-01-08', time: '19:59:50', title: '示例外卖订单', cents: 700, paid: '招商银行信用卡(8848)', order: '400000000001' }]))]
       // A file without a card number. Nobody answers the question.
       export const asked = ['records.csv', csvBytes([['记账日期', '货币', '交易金额', '联机余额', '交易摘要', '对手信息', '客户摘要'], ['2026-02-02', 'CNY', '-10.00', '990.00', '快捷支付', '示例面馆', ''], ['2026-02-03', 'CNY', '-5.00', '985.00', '快捷支付', '示例面馆', '']])]
     ` },
@@ -101,7 +104,7 @@ export function differences(before, after, path = '') {
 /** ledger: starts a version on the same data, stops it, and makes and restores a backup. */
 export async function rehearse(ledger, output) {
   mkdirSync(output, { recursive: true })
-  const { first, second, banks, card, asked } = await samples()
+  const { first, second, banks, card, shop, asked } = await samples()
   const lines = []
   const problems = []
   const say = line => { lines.push(line); console.log(line) }
@@ -158,7 +161,7 @@ export async function rehearse(ledger, output) {
     await pictures(it, '2-updated')
 
     say('\n## New statements in the new version')
-    await upload(it, [...second, ...banks, card, asked])
+    await upload(it, [...second, ...banks, card, shop, asked])
     const batch = (await it.api('/imports')).find(item => item.filename === card[0])
     const replacement = `/imports/${batch.id}/replacement/${batch.coverage[0].hash}`
     const { plan, ...effect } = await it.api(replacement)
@@ -191,8 +194,8 @@ export async function rehearse(ledger, output) {
       const about = payments(item)
       if (!kept.has(item.id)) say(`- question ${about.length && about.every(id => kept.has(id)) ? 'asked in other words' : 'not shown'}: ${item.title}`)
     }
-    // The name of the bank and the number of questions are no figures.
-    const figures = lost.filter(([path]) => /^\/(transactions|overview|accounts|categories|investments)/.test(path) && !/ (channel|inboxCount)$/.test(path))
+    // The name of the bank, what a shop says about a payment and the number of questions are no figures.
+    const figures = lost.filter(([path]) => /^\/(transactions|overview|accounts|categories|investments)/.test(path) && !/ (channel|order|method|inboxCount)$/.test(path))
     if (figures.length) problems.push(`${figures.length} figures after going back`)
     await pictures(it, '4-back-same-data')
     say('The old version can go on working:')
