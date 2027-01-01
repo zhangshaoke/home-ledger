@@ -38,6 +38,7 @@ Common ones are:
 - It is not known which account paid
 - The category of a merchant cannot be judged at all
 - A balance does not fit the transactions
+- A payment may belong to a loan, or the remaining principal you typed does not fit the payments
 - The two sides of a transaction are not equal, called 「未平」. The figures it touches are marked as preliminary
 - The balance of electricity, gas or phone is about to run out
 
@@ -56,6 +57,8 @@ Transfers, red packets and QR code payments to people are put together as one it
 - 「**即将到期**」 (Due soon): payments and reminders of the next 14 days. Record fixed payments such as subscriptions and memberships in 「周期扣款」 (Recurring payments).
 
 Transfers and credit card repayments are neither income nor spending. Refunds are taken off spending.
+
+An instalment of a [loan](#loans) is spending as a whole. The page shows next to it how much of it was principal.
 
 ## Transactions
 
@@ -110,6 +113,23 @@ Some accounts are recorded differently than in the app:
 | China Merchants Bank credit cards | There is only one statement per person, so all cards of a person are in one account. Enter the total owed on all cards. Each transaction shows the last digits of its card |
 
 Money that has left one account and not arrived yet is 「在途」 (in transit) and also counts in net worth.
+
+## Loans
+
+A mortgage or another loan can be recorded as a debt, so that net worth also contains what you still owe. Without it nothing changes.
+
+Click 「记贷款」 (Record a loan) on the 「账户」 (Accounts) page. You need only the 「剩余本金」 (remaining principal) from the app of your bank and its date. The yearly rate may stay empty. The ledger proposes which payments in your books belong to the loan. Before you switch it on, it shows every figure that changes, before and after.
+
+- **The number you type is right.** It means the end of that day. Until you type the next one, the ledger estimates with the rate how the debt falls, and says 「估算」 (estimated). Without a rate it stays as you typed it, and only payments of principal alone lower it. Type it again now and then.
+- 「**已还本金**」 and 「**利息**」 (Principal repaid, interest) count from the first day you typed.
+- 「**等账单**」 (Waiting for statements): the typed number and the payments do not fit yet, because statements are missing. If they still do not fit when all statements are there, 「待处理」 (To do) asks.
+- **Early repayment**: give it the category 「还贷款本金」 (Loan principal). It lowers the debt and is not spending.
+- 「**补记账本以外的还款**」 (Add a payment from outside the ledger): for example what a housing fund pays directly. It lowers the debt and is not spending.
+- **The value of the home** is not in net worth. To include it, add an account by hand, call it 「房子」 (Home) and enter its value.
+
+Months before the first day you typed do not contain the loan, and the page says so. Net worth is not compared across that day.
+
+「不再记这笔贷款」 (Stop recording this loan) shows the changed figures first as well. Your transactions stay as they are.
 
 ## Accounts of two people
 
