@@ -11,13 +11,13 @@ import type { Coverage } from '@ledger/shared'
 import type { EventPipeline, Intake } from '../ports'
 import { applyProviders, applyStatements } from './ledger'
 import { needsCard } from './providers/engine'
-import { productName, providerById } from './providers/index'
+import { providerById, sourceName } from './providers/index'
 import type { Earlier } from './providers/overlap'
 import { isWallet } from './login-accounts'
 import { loginPeople, shownPeople } from './people'
 import { MarkerKey, settleLogins, splitLogins, type StoredCoverage, undecided } from './logins'
 import { withImportLock } from './mailbox-import-lock'
-import { dailyFile } from './parsers/cmb-daily'
+import { dailyFile } from './providers/cmb-credit-daily/stored'
 
 type ParseResult = { files: ParsedFile[]; locked?: LockedPdf[] } | { error: string; passwordRequired: boolean }
 
@@ -52,8 +52,9 @@ const publicBatch = ({ id, filename, status, createdAt, completedAt, error, day,
     const person = item.login === undecided ? null : item.login && nameOf(item.login)
     const { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, owed, provider, overlap } = item
     const format = providerById(provider)
-    return { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(owed && { owed }), ...(person !== undefined && { person }),
-      ...(format && { name: productName(format), unconfirmed: !format.confirmed, unproven: !format.proves.length }), ...(overlap && { overlap }) }
+    const name = sourceName(source)
+    return { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(name && { name }), ...(owed && { owed }), ...(person !== undefined && { person }),
+      ...(format && { unconfirmed: !format.confirmed, unproven: !format.proves.length }), ...(overlap && { overlap }) }
   }),
 })
 /** What the files of the folders in providers already cover. */

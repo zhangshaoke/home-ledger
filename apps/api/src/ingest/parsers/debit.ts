@@ -1,15 +1,8 @@
 import { createHash } from 'node:crypto'
 import { cents, IntakeError, type BillRow, type Statement } from '../parser'
-import { deposit, cardRepayment, cardTransfer } from '../providers/booking'
-import { bankOf, type DebitSource, sourcesOf } from '../providers/index'
+import type { DebitSource } from '../providers/index'
 import { maskNumbers } from '../providers/values'
 import { compact } from './pdf'
-
-/** The bank of every source that is the statement of a debit card. */
-export const debitBanks: Record<DebitSource, string> = { cmb_debit: '招商银行', cgb_debit: '广发银行',
-  ...Object.fromEntries(sourcesOf('debit').map(source => [source, bankOf(source)!.bank])) }
-export const debitSources = Object.keys(debitBanks) as DebitSource[]
-export const isDebit = (source: string | undefined): source is DebitSource => debitSources.some(item => item === source)
 
 const walletNames = { alipay: /支付宝|余额宝|天弘/, wechat: /财付通|微信|零钱/ }
 const walletMoveText = /^(?:提现|转出|充值|转入|余额宝|零钱通?)+$/
@@ -66,17 +59,6 @@ export function debitKind({ type, direction, counterparty }: Pick<BillRow, 'type
   if (out && insuranceDebit.test(summary) && insurer.test(counterparty)) return 'insurance'
   if (depositText.test(summary) && (self || !counterparty || /银行/.test(counterparty))) return 'deposit'
   return 'other'
-}
-
-const storedKinds: Record<string, DebitKind> = { [cardTransfer]: 'self', [deposit]: 'deposit', [cardRepayment]: 'repayment' }
-/** The same for a booked row. The folders in providers say it with the category, the older importers with the text. */
-export function bookedKind({ source, kind, category, description, counterparty, out }: {
-  source: string; kind: string; category: string | null; description: string; counterparty: string; out: boolean
-}): DebitKind {
-  if (!bankOf(source)) return debitKind({ type: description, counterparty, direction: out ? '支出' : '收入' })
-  if (kind === 'transfer') return storedKinds[category ?? ''] ?? 'other'
-  // Whatever else the bank names is no move between two accounts of the owner.
-  return kind === 'refund' ? 'refund' : category === cardTransfer ? 'person' : category ? 'insurance' : 'other'
 }
 
 const amountPattern = /^[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}$/

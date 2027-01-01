@@ -88,7 +88,7 @@ export async function applyCorrections(tx: Prisma.TransactionClient, id: string)
   if (!accountId && (values.has('state') || parentId) && row.postings.length === 0 && row.kind !== 'transfer') {
     const parent = parentId && await tx.posting.findFirst({ where: { transactionId: typeof data.parentId === 'string' ? data.parentId : parentId } })
     accountId = parent ? parent.accountId : undefined
-    if (!accountId && row.sourceRecord && row.sourceRecord.source !== 'cmb_credit') {
+    if (!accountId && row.sourceRecord) {
       const observation = await tx.observation.findFirst({
         where: { sourceRecordId: row.sourceRecord.id }, orderBy: [{ exportedAt: 'desc' }, { id: 'asc' }],
       })

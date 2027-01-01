@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 import { IntakeError, type BillRow, type Statement } from '../parser'
 import { compact } from '../parsers/pdf'
 import { Reject, type Doc, type Parsed, type Provider, type Role, type Row } from './contract'
-import { providers, sourceOf } from './index'
+import { providers, sourceOf, stored } from './index'
 import type { Span } from './overlap'
+import type { StoredFile } from './stored'
 import { addDays, isDay, maskNumbers } from './values'
 
 /** The one provider that knows a file, or undefined. Two of them are a mistake in the code, and nothing is imported. */
@@ -12,6 +13,9 @@ export function find(doc: Doc, list = providers) {
   if (found.length > 1) throw new IntakeError(`这份账单同时符合多种格式：${found.map(item => item.id).join('、')}`)
   return found[0] as Provider | undefined
 }
+
+/** The same for the older formats, which are asked last, because the bill of a card is known by little more than the name of its bank. */
+export const findStored = (file: StoredFile) => stored.find(item => item.kind === file.kind && item.detect(file))
 
 /** Whether a file prints no card number for some of its rows and nobody has said which card it is. */
 export const needsCard = ({ rows }: Statement) => rows.some(row => row.origin && !row.method)

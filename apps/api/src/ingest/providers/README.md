@@ -34,7 +34,7 @@ The folder is `<code>-<product>-<file>`, with `-2` and so on for a later format:
 | `abc` | 农业银行 | `citic` | 中信银行 | `cgb` | 广发银行 |
 | `cmb` | 招商银行 | `cmbc` | 民生银行 | `ceb` | 光大银行 |
 
-`cmb_credit`, `cmb_debit` and `cgb_debit` still belong to the older importers. The test refuses them until those have moved.
+Six folders have a `stored.ts` instead of `provider.ts`: WeChat, Alipay and the formats of 招商银行 and 广发银行 that version 1.0 read. Their rows are in books that exist, so they make them by themselves as before (see [`stored.ts`](stored.ts)), and `identity.test.ts` compares them with the rows of 1.0.0. Do not copy from them. A new format of these banks is a normal folder with their `code`.
 
 Products: `debit` and `credit` are booked. `wallet`, `shop`, `broker` and `exchange` have their name in the contract, but a file of them is refused until their step is built.
 

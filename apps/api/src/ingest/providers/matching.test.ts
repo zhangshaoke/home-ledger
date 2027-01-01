@@ -61,6 +61,8 @@ test.each([['the banks first', [0, 1, 2]], ['the wallet first', [2, 1, 0]]])('a 
   const coverage = batches.flatMap(batch => batch.coverage)
   expect(coverage.find(item => item.source === 'icbc_debit')).toMatchObject({ name: '工商银行储蓄卡', unconfirmed: true, unproven: false })
   expect(coverage.find(item => item.source === 'citic_credit')).toMatchObject({ name: '中信银行信用卡', unconfirmed: true, unproven: true })
-  expect(coverage.find(item => item.source === 'wechat')).not.toHaveProperty('name')
+  // The formats of version 1.0 were read from real files long ago, so they have no mark.
+  const { name, unconfirmed, unproven } = coverage.find(item => item.source === 'wechat')!
+  expect([name, unconfirmed, unproven]).toEqual(['微信', undefined, undefined])
   expect(JSON.stringify(coverage)).not.toContain('spans')
 })

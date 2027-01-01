@@ -29,7 +29,7 @@ function wrap(text: string, width: number) {
 /** rows are oldest first, as they happened. The statement prints them the other way round. */
 export function cgbPdf(rows: CgbRow[], options: {
   opening?: number; period: [string, string]; perPage?: number; name?: string; breakRow?: number; commas?: boolean
-  footer?: (page: number, count: number) => (string | number)[]; footerInOnePiece?: boolean; lostBorder?: number; headerOnce?: boolean
+  footer?: (page: number, count: number) => (string | number)[]; footerInOnePiece?: boolean; lostBorder?: number; headerOnce?: boolean; /** the text of a page is stored from its end */ backwards?: boolean
 }, protection?: Protection) {
   const { opening = 1_000_000, period, perPage = 4, name = '测试甲', breakRow, commas, lostBorder, headerOnce } = options
   const footer = options.footer ?? ((page: number, count: number) => [page, count])
@@ -71,7 +71,7 @@ export function cgbPdf(rows: CgbRow[], options: {
     // Otherwise the numbers are a second layer, printed into the gaps of the first.
     else texts.push([36, y, `日期：${period[1]}`], [275, y, '第 页，共 页'], [484, y, '广发银行股份有限公司'], [282, y, number], [306.5, y, total])
     drawings.push(drawing)
-    return texts
+    return options.backwards ? texts.reverse() : texts
   })
   return pdf(pages, protection, drawings)
 }

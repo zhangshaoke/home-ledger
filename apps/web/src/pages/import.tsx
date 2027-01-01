@@ -11,7 +11,6 @@ import { Inbox } from './inbox'
 import styles from '../styles/ui.module.css'
 
 type ImportFilter = 'all' | 'waiting' | 'completed'
-const sources: Record<string, string> = { wechat: '微信', alipay: '支付宝', cmb: '招商银行', cmb_credit: '招商银行', cmb_debit: '招行储蓄卡', cgb_debit: '广发储蓄卡' }
 const batchStatus = { pending: '待重试', waiting_password: '等待解压密码', waiting_login: '等待确认是谁的', waiting_card: '等待确认是哪张卡', completed: '已完成', rejected: '已拒绝' }
 const status = (batch: ImportBatch) => <Pill tone={batch.status === 'completed' ? 'blue' : batch.status === 'pending' ? 'neutral' : 'orange'}>{batchStatus[batch.status]}</Pill>
 const lockedNote = '压缩包里有 PDF 需要单独的打开密码，请在该 PDF 的导入记录中填写。'
@@ -81,7 +80,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           </div>
           {hasLockedPdf(batch) && <p className={styles.note}>{lockedNote}</p>}
           {batch.coverage.filter(item => item.source !== 'locked_pdf').map(item => <div className={styles.coverage} key={item.hash}>
-            <small>{item.name ?? sources[item.source] ?? item.source}<PersonTag person={item.person} />{item.person === null && '（还不知道是谁的）'} · 解析 {item.parsed} · 跳过 {item.skipped} · 拒绝 {item.rejected}</small>
+            <small>{item.name ?? item.source}<PersonTag person={item.person} />{item.person === null && '（还不知道是谁的）'} · 解析 {item.parsed} · 跳过 {item.skipped} · 拒绝 {item.rejected}</small>
             {item.coverageNote && <p className={styles.error}>账单标注 {item.headerTotal} 条，实际读取 {item.parsed + item.skipped + item.rejected} 条。</p>}
             {item.unconfirmed && <p className={styles.note}>还没用真账单核对过。请看一下笔数和金额对不对。</p>}
             {item.unproven && <p className={styles.note}>这种账单不印余额和合计，少了几笔也看不出来。</p>}
