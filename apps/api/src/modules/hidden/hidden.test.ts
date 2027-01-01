@@ -235,7 +235,8 @@ it('gives the books as a file, which stays nowhere else', async () => {
 
 it('walks every GET route of the application', async () => {
   await household()
-  const visited = Object.keys(await pages()).map(path => '/api' + path.split('?')[0])
+  // The export is no JSON and has a test of its own.
+  const visited = [...Object.keys(await pages()), '/export'].map(path => '/api' + path.split('?')[0])
   const routes: string[] = []
   for (const file of await readdir('src', { recursive: true })) {
     if (!file.endsWith('.ts') || file.includes('.test') || file.startsWith('generated')) continue
@@ -247,7 +248,7 @@ it('walks every GET route of the application', async () => {
   }
   expect(routes.length).toBeGreaterThan(18)
   const missing = routes.filter(route => !visited.some(path => new RegExp('^' + route.replace(/:\w+/g, '[^/]+') + '$').test(path)))
-  expect(missing.sort()).toEqual(['/api/export', '/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/session', '/api/settings/password', '/api/setup'])
+  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/session', '/api/settings/password', '/api/setup'])
 })
 
 it('hides each kind of row everywhere and changes no figure', async () => {
