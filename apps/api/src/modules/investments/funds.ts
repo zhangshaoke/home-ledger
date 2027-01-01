@@ -328,7 +328,7 @@ export const fundStage: EventStage = {
 export async function unassignedFunds(tx: Prisma.TransactionClient) {
   const funds = await loadFunds(tx)
   // Money that has to be explained by something other than a trade, on the day it is explained.
-  const entries: { date: string; cents: number }[] = []
+  const entries: { id: string; date: string; cents: number }[] = []
   const purchases: { id: string; name: string; date: string; state: 'waiting' | 'unknown' }[] = []
   const kept: { name: string; date: string; ids: string[] }[] = []
   if (!funds.length) return { entries, purchases, kept }
@@ -352,11 +352,11 @@ export async function unassignedFunds(tx: Prisma.TransactionClient) {
     let missing = 0
     for (const row of rows) {
       const date = row.at.slice(0, 10)
-      if (row.kind === 'dividend') entries.push({ date, cents: row.cash })
+      if (row.kind === 'dividend') entries.push({ id: row.id, date, cents: row.cash })
       else if (own.length) {
         // The next number the owner entered for this holding already contains the row.
         const update = updates.find(update => update >= date)
-        if (update) entries.push({ date: update, cents: row.cash })
+        if (update) entries.push({ id: row.id, date: update, cents: row.cash })
       } else {
         balance -= row.cash
         missing = Math.max(missing, -balance)
@@ -364,7 +364,7 @@ export async function unassignedFunds(tx: Prisma.TransactionClient) {
       }
     }
     // More money came back than was paid in, so the rest was held before the books begin.
-    if (missing) entries.push({ date: start!.effectiveAt.slice(0, 10), cents: missing })
+    if (missing) entries.push({ id: rows[0].id, date: start!.effectiveAt.slice(0, 10), cents: missing })
   }
   return { entries, purchases, kept }
 }

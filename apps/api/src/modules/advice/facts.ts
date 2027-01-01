@@ -1,5 +1,5 @@
 import type { AccountGroupKey, AdviceDistribution, AdvicePartKey, HoldingView } from '@ledger/shared'
-import type { PrismaClient } from '../../generated/client'
+import type { Prisma, PrismaClient } from '../../generated/client'
 import { isWallet } from '../../ingest/login-accounts'
 import { debitBanks, depositText, isDebit } from '../../ingest/parsers/debit'
 import { accountLabel, loginNames } from '../../ingest/people'
@@ -53,7 +53,9 @@ export function sharesOf(values: number[]) {
   return rounded.map(value => value / 1000)
 }
 
-export async function distributionAt(ledger: LedgerMetrics, investments: InvestmentsService, month: string) {
+type HoldingsAt = Pick<InvestmentsService, 'holdingsAt'>
+
+export async function distributionAt(ledger: LedgerMetrics, investments: HoldingsAt, month: string) {
   // The accounts page reads the end of the month too.
   const date = monthEnd(month)
   const [worth, holdings] = await Promise.all([ledger.netWorth(date), investments.holdingsAt(date)])
@@ -90,7 +92,7 @@ export const recordedCharge = ({ id, name, categoryId, amountCents, currency, cy
   ({ id, name, category: rootOf(categoryId), cents: Number(amountCents), currency, yearly: cycle === 'yearly' })
 
 /** Which months each statement covers. A merged copy still proves that its statement was imported. */
-async function readSources(db: PrismaClient, today: string) {
+async function readSources(db: PrismaClient | Prisma.TransactionClient, today: string) {
   const [rows, exports] = await Promise.all([
     db.$queryRaw<SourceRow[]>`
       SELECT CASE WHEN s.source = 'cmb_credit' THEN s.source ELSE s.sourceAccount END AS key, s.source AS source,
@@ -140,11 +142,16 @@ export function monthFact(ledger: LedgerMetrics, month: string): MonthFact {
   })) }
 }
 
-export async function readFacts(db: PrismaClient, metrics: MetricsService, investments: InvestmentsService, today: string) {
-  const month = today.slice(0, 7)
-  const [ledger, sources, settings, recurring, nameIsHidden] = await Promise.all([
-    metrics.read(), readSources(db, today), db.dashboardSettings.findUnique({ where: { id: 1 } }), db.recurringCharge.findMany(), hiddenNames(db),
+/** What the findings need besides the figures of the ledger. */
+export async function readAround(db: PrismaClient | Prisma.TransactionClient, today: string) {
+  const [sources, settings, recurring, nameIsHidden] = await Promise.all([
+    readSources(db, today), db.dashboardSettings.findUnique({ where: { id: 1 } }), db.recurringCharge.findMany(), hiddenNames(db),
   ])
+  return { sources, savingsTarget: settings?.savingsTarget ?? 0.5, charges: recurring.map(charge => ({ ...recordedCharge(charge), hidden: nameIsHidden(charge.name) })) }
+}
+
+export async function factsOf(ledger: LedgerMetrics, { sources, charges, savingsTarget }: Awaited<ReturnType<typeof readAround>>, investments: HoldingsAt, today: string) {
+  const month = today.slice(0, 7)
   const history = await Promise.all(Array.from({ length: limits.window }, (_, i) =>
     distributionAt(ledger, investments, monthOffset(month, i + 1 - limits.window))))
   const { distribution, accounts, holdings } = history[history.length - 1]
@@ -157,10 +164,15 @@ export async function readFacts(db: PrismaClient, metrics: MetricsService, inves
     sources: sources.map(({ name, to, card, behind, missing }) => ({ name, to, card, behind, missing })),
     deposits: [...depositIds].flatMap(id => ledger.legs.get(id) ?? []).filter(leg => leg.currency === 'CNY')
       .map(leg => ({ date: leg.date.slice(0, 10), cents: cents(leg.cents) })),
-    charges: recurring.map(charge => ({ ...recordedCharge(charge), hidden: nameIsHidden(charge.name) })),
+    charges,
     foreignRows: inWindow.filter(row => !row.hidden && ledger.eligible(row) && row.currency !== 'CNY').length,
     unresolvedRows: inWindow.filter(row => !row.hidden && row.state === 'unresolved').length,
-    savingsTarget: settings?.savingsTarget ?? 0.5,
+    savingsTarget,
   }
   return { facts, history: history.map(item => item.distribution) }
+}
+
+export async function readFacts(db: PrismaClient, metrics: MetricsService, investments: InvestmentsService, today: string) {
+  const [ledger, around] = await Promise.all([metrics.read(), readAround(db, today)])
+  return factsOf(ledger, around, investments, today)
 }

@@ -2,14 +2,14 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import type { HoldingView, Investments, SecurityType, Trade, TradeType } from '@ledger/shared'
 import type { HoldingTrade, Prisma, PrismaClient } from '../../generated/client'
 import { retryWrite } from '../../database'
-import { withPeople } from '../../ingest/people'
 import type { InvestmentSource } from '../../ports'
 import { hiddenIds, requireVisible } from '../hidden/hidden'
 import { day, monthEnd, shanghaiDay, shiftDay } from './dates'
 import { syncFunds, unassignedFunds } from './funds'
 import { isAutomatic } from './identity'
-import { clearingEntries, evaluateLinks } from './links'
+import { evaluateLinks } from './links'
 import { cents, decimal, maxSafe, parseScaled, safeNumber } from './numbers'
+import { adjustmentsOf, clearingOf, heldOf, linkedOf, readPositions, returnOf, valueOf } from './source'
 import { nextPriceUpdate } from '../../market/schedule'
 import {
   holdingDetails, holdingView, marked, netBought, periodResult, priceAmount, rate, returnSincePurchase, sharesAt, signedShares, sum, type Position,
@@ -53,14 +53,12 @@ export class InvestmentsService implements InvestmentSource {
 
   async valueAt(date: string, accountId?: string) {
     day(date)
-    return priceAmount((await this.positions(date, undefined, accountId)).map(position => marked(position, date)))
+    return valueOf(await this.positions(date, accountId), date, accountId)
   }
 
   async heldAt(date: string) {
     day(date)
-    const counts = new Map<string, number>()
-    for (const { accountId, trades } of await this.positions(date)) if (sharesAt(trades, date) !== 0n) counts.set(accountId, (counts.get(accountId) ?? 0) + 1)
-    return counts
+    return heldOf(await this.positions(date), date)
   }
 
   async holdingsAt(date: string) {
@@ -70,42 +68,21 @@ export class InvestmentsService implements InvestmentSource {
 
   async returnBetween(from: string, to: string) {
     range(from, to)
-    return priceAmount((await this.positions(to)).map(position => periodResult(position, from, to).result))
+    return returnOf(await this.positions(to), from, to)
   }
 
   async adjustmentsBetween(from: string, to: string) {
     range(from, to)
-    return this.db.$transaction(async tx => {
-      const { valid } = await evaluateLinks(tx)
-      const pieces: (bigint | null)[] = []
-      let unlinked = false
-      for (const entry of (await unassignedFunds(tx)).entries) {
-        if (entry.date >= from && entry.date <= to) pieces.push(BigInt(entry.cents))
-      }
-      for (const position of await this.positions(to, tx)) {
-        for (const trade of position.trades) {
-          if (trade.date < from || trade.date > to) continue
-          if (trade.type === 'opening' || trade.type === 'adjustment') pieces.push(marked(position, trade.date, trade.shares))
-          else if (!valid.has(trade.id) && netBought(trade) !== 0n) {
-            pieces.push(netBought(trade))
-            unlinked = true
-          }
-        }
-      }
-      const result = priceAmount(pieces)
-      return unlinked ? { ...result, partial: true, reasons: [...result.reasons, 'unlinked_trade' as const] } : result
-    })
+    return this.db.$transaction(async tx => adjustmentsOf({ positions: await readPositions(tx, to), links: (await evaluateLinks(tx)).valid,
+      funds: (await unassignedFunds(tx)).entries }, from, to))
   }
 
   async linkedTransactionIds() {
-    const { valid } = await this.db.$transaction(evaluateLinks)
-    return [...new Set([...valid.values()].flatMap(link => link.eventIds))].sort()
+    return linkedOf((await this.db.$transaction(evaluateLinks)).valid)
   }
 
   async clearing() {
-    return this.db.$transaction(async tx => [
-      ...clearingEntries((await evaluateLinks(tx)).valid), ...(await unassignedFunds(tx)).entries,
-    ])
+    return this.db.$transaction(async tx => clearingOf({ links: (await evaluateLinks(tx)).valid, funds: (await unassignedFunds(tx)).entries }))
   }
 
   async overview(monthInput?: unknown): Promise<Investments> {
@@ -310,16 +287,8 @@ export class InvestmentsService implements InvestmentSource {
     return holding.trades
   }
 
-  private async positions(to: string, tx?: Prisma.TransactionClient, accountId?: string): Promise<Position[]> {
-    if (!tx) return this.db.$transaction(connection => this.positions(to, connection, accountId))
-    const positions = await tx.holding.findMany({
-      where: { accountId, trades: { some: { type: 'opening', date: { lte: to } } } },
-      include: { ...holdingDetails, trades: { ...holdingDetails.trades, where: { date: { lte: to } } },
-        security: { include: { prices: { orderBy: { date: 'asc' }, where: { date: { lte: to } } } } } },
-      orderBy: [{ security: { code: 'asc' } }, { id: 'asc' }],
-    })
-    const accounts = await withPeople(tx, positions.map(position => position.account))
-    return positions.map((position, i) => ({ ...position, account: accounts[i] }))
+  private positions(to: string, accountId?: string) {
+    return this.db.$transaction(tx => readPositions(tx, to, accountId))
   }
 
   private tradeDate(input: unknown): string {

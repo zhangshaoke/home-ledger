@@ -13,7 +13,7 @@ import { unconfirmedReason } from '../../ingest/daily'
 import { fundTransitReason, isFundTransitDescription } from '../../ingest/ledger'
 
 /** person: the name of whose it is, once there are two people. */
-type Account = StoredAccount & { person?: string }
+export type Account = StoredAccount & { person?: string }
 
 export const groupNames: Record<AccountGroupKey, string> = { bank: '银行账户', platform: '支付平台', credit: '信用账户', invest: '投资账户' }
 export const groupOf = (account: Account) => (account.dashboardGroup ?? ({
@@ -59,25 +59,27 @@ export function snapshotTime(value: unknown) {
   return iso.slice(0, -1).replace('T', ' ')
 }
 const postingTime = (date: string) => date.length === 10 ? date + ' 23:59:59.999' : date.replace('T', ' ')
-function effectiveTime(date: string) {
+export function effectiveTime(date: string) {
   if (date.length === 16) return date.replace('T', ' ') + ':00.000'
   if (date.length === 19) return date.replace('T', ' ') + '.000'
   return postingTime(date)
 }
 
 /** A hidden row counts in every sum, but in no number of rows and no list. */
-type Entry = { id: string; counterparty: string; description: string; date: string; kind: string; principal: number; state: string; reason: string | null; categoryId: string | null; parentId: string | null; cents: bigint; currency: string; source: string | null; hidden?: number; daily?: number }
-type Leg = { accountId: string; transactionId: string; date: string; cents: bigint; currency: string }
-type Range = { from: string; to: string }
+export type Entry = { id: string; counterparty: string; description: string; date: string; kind: string; principal: number; state: string; reason: string | null; categoryId: string | null; parentId: string | null; cents: bigint; currency: string; source: string | null; hidden?: number; daily?: number }
+export type Leg = { accountId: string; transactionId: string; date: string; cents: bigint; currency: string }
+export type Range = { from: string; to: string }
 type SnapshotCheck = { computedCents: number | null; differenceCents: number | null; ambiguous: boolean }
+/** money: what the row adds to its category. */
+export type Counted = Entry & { money: bigint }
 type Totals = { income: Amount; expense: Amount; surplus: Amount; reimbursement: number; count: number }
-const within = (date: string, range: Range) => date.slice(0, 10) >= range.from && date.slice(0, 10) <= range.to
-const monthRange = (month: string) => ({ from: month + '-01', to: monthEnd(month) })
+export const within = (date: string, range: Range) => date.slice(0, 10) >= range.from && date.slice(0, 10) <= range.to
+export const monthRange = (month: string) => ({ from: month + '-01', to: monthEnd(month) })
 /** A transfer whose other account is unknown counts as on its way for this many days. */
-const transitDays = 5
+export const transitDays = 5
 /** The same as outsideReason of the matching module, which reads this file. */
-const outside = 'outside_account'
-const isTransit = (account: Account) => account.id === 'in-transit' || account.kind === 'clearing'
+export const outside = 'outside_account'
+export const isTransit = (account: Account) => account.id === 'in-transit' || account.kind === 'clearing'
 
 function money(entry: Entry) {
   return entry.kind === 'refund' ? -abs(entry.cents) : abs(entry.cents)
@@ -98,28 +100,30 @@ export interface MetricsPorts {
   unmatchedMonths?: () => Promise<string[]>
 }
 
+/** The visible payments, the legs of the posted ones, the accounts and every known balance. */
+export const readRows = (db: Prisma.TransactionClient) => Promise.all([
+  db.$queryRaw<Entry[]>`
+    SELECT t.id, t.counterparty, t.description, t.effectiveAt AS date, ${kindSql} AS kind, ${principalSql} AS principal, t.state, t.reason, t.parentId, t.amountCents AS cents, t.currency,
+      ${categoryIdSql} AS categoryId, (SELECT source FROM source_records WHERE id = t.sourceRecordId) AS source,
+      (SELECT sourceAccount LIKE 'cmb_daily:%' FROM source_records WHERE id = t.sourceRecordId) AS daily, ${isHidden} AS hidden
+    FROM transactions t ${categoryJoins} WHERE t.mergedIntoId IS NULL ORDER BY t.effectiveAt DESC, t.id
+  `,
+  db.$queryRaw<Leg[]>`
+    SELECT p.accountId, p.transactionId, p.effectiveAt AS date, p.amountCents AS cents, p.currency
+    FROM postings p JOIN transactions t ON t.id = p.transactionId
+    WHERE t.state = 'posted' AND t.mergedIntoId IS NULL
+  `,
+  db.account.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] }).then(accounts => withPeople(db, accounts)),
+  db.balanceSnapshot.findMany({ orderBy: { effectiveAt: 'asc' } }),
+])
+
 export class MetricsService {
   constructor(private readonly db: Prisma.TransactionClient | PrismaClient, private readonly ports: MetricsPorts = {}) {}
 
   async read() {
     const { investments } = this.ports
-    const load = (db: Prisma.TransactionClient) => Promise.all([
-      db.$queryRaw<Entry[]>`
-        SELECT t.id, t.counterparty, t.description, t.effectiveAt AS date, ${kindSql} AS kind, ${principalSql} AS principal, t.state, t.reason, t.parentId, t.amountCents AS cents, t.currency,
-          ${categoryIdSql} AS categoryId, (SELECT source FROM source_records WHERE id = t.sourceRecordId) AS source,
-          (SELECT sourceAccount LIKE 'cmb_daily:%' FROM source_records WHERE id = t.sourceRecordId) AS daily, ${isHidden} AS hidden
-        FROM transactions t ${categoryJoins} WHERE t.mergedIntoId IS NULL ORDER BY t.effectiveAt DESC, t.id
-      `,
-      db.$queryRaw<Leg[]>`
-        SELECT p.accountId, p.transactionId, p.effectiveAt AS date, p.amountCents AS cents, p.currency
-        FROM postings p JOIN transactions t ON t.id = p.transactionId
-        WHERE t.state = 'posted' AND t.mergedIntoId IS NULL
-      `,
-      db.account.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] }).then(accounts => withPeople(db, accounts)),
-      db.balanceSnapshot.findMany({ orderBy: { effectiveAt: 'asc' } }),
-    ])
     const [[rows, postings, accounts, snapshots], linked, clearing, unmatchedMonths] = await Promise.all([
-      '$transaction' in this.db ? this.db.$transaction(load) : load(this.db),
+      '$transaction' in this.db ? this.db.$transaction(readRows) : readRows(this.db),
       investments?.linkedTransactionIds() ?? [],
       investments?.clearing() ?? [],
       this.ports.unmatchedMonths?.() ?? [],
@@ -403,15 +407,13 @@ export class LedgerMetrics {
     let expense = 0n
     let reimbursement = 0n
     let count = 0
-    for (const row of this.rows) {
-      if (!within(row.date, range) || !this.eligible(row) || row.currency !== 'CNY' || row.kind === 'transfer') continue
-      if (row.kind === 'income') {
-        income += money(row)
-        if (row.categoryId === 'work-2') reimbursement += money(row)
-      } else if (isSpend(row.kind)) {
-        expense += money(row)
-        if (!row.hidden) count++
-      }
+    for (const row of this.counted(range, 'income')) {
+      income += row.money
+      if (row.categoryId === 'work-2') reimbursement += row.money
+    }
+    for (const row of this.counted(range, 'expense')) {
+      expense += row.money
+      if (!row.hidden) count++
     }
     const reasons = this.reasons(range)
     return { income: amount(cents(income), ...reasons), expense: amount(cents(expense), ...reasons),
@@ -424,7 +426,7 @@ export class LedgerMetrics {
   }
 
   /** The rows behind the category totals. A refund is negative. */
-  counted(range: Range, kind: CategoryKind) {
+  counted(range: Range, kind: CategoryKind): Counted[] {
     return this.rows.filter(row => within(row.date, range) && this.eligible(row) && row.currency === 'CNY'
       && (kind === 'expense' ? isSpend(row.kind) : row.kind === kind)).map(row => ({ ...row, money: money(row) }))
   }
@@ -503,12 +505,11 @@ export class LedgerMetrics {
   pace(range: Range, prior: Range): Overview['pace'] {
     const curve = (range: Range) => {
       const totals = new Map<number, bigint>()
-      let biggest: Entry | undefined
-      for (const row of this.rows) {
-        if (!within(row.date, range) || !this.eligible(row) || row.currency !== 'CNY' || !isSpend(row.kind)) continue
+      let biggest: Counted | undefined
+      for (const row of this.counted(range, 'expense')) {
         const day = days(range.from, row.date.slice(0, 10))
-        totals.set(day, (totals.get(day) ?? 0n) + money(row))
-        if (!row.hidden && money(row) > 0 && (!biggest || money(row) > money(biggest))) biggest = row
+        totals.set(day, (totals.get(day) ?? 0n) + row.money)
+        if (!row.hidden && row.money > 0 && (!biggest || row.money > biggest.money)) biggest = row
       }
       let total = 0n
       const points = Array.from({ length: Math.max(0, days(range.from, min(range.to, shanghaiToday()))) }, (_, i) => {
@@ -520,7 +521,7 @@ export class LedgerMetrics {
     const current = curve(range)
     const row = current.biggest
     return { current: current.points, previous: curve(prior).points,
-      highlight: row ? { day: days(range.from, row.date.slice(0, 10)), name: row.counterparty.trim() || row.description.trim() || nodes.get(row.categoryId ?? '')?.name || '未分类', cents: cents(money(row)) } : null }
+      highlight: row ? { day: days(range.from, row.date.slice(0, 10)), name: row.counterparty.trim() || row.description.trim() || nodes.get(row.categoryId ?? '')?.name || '未分类', cents: cents(row.money) } : null }
   }
 
   private preceding(account: Account, cutoff: string, inclusive: boolean) {
@@ -532,9 +533,13 @@ export class LedgerMetrics {
     return undefined
   }
 
+  /** The rows that move the balance of an account. A manual account only follows what the owner enters. */
+  protected movements(account: Account): Leg[] {
+    return account.mode === 'manual' ? [] : this.legs.get(account.id) ?? []
+  }
+
   private postingDelta(account: Account, from: string, to: string, currency: string) {
-    if (account.mode === 'manual') return 0n
-    return (this.legs.get(account.id) ?? []).reduce((sum, leg) => leg.date > from && leg.date <= to && leg.currency === currency ? sum + leg.cents : sum, 0n)
+    return this.movements(account).reduce((sum, leg) => leg.date > from && leg.date <= to && leg.currency === currency ? sum + leg.cents : sum, 0n)
   }
 
   snapshotCheck(account: Account, snapshot: BalanceSnapshot): SnapshotCheck {
@@ -567,7 +572,7 @@ export class LedgerMetrics {
   explain(account: Account, date: string) {
     const { cutoff, snapshot, first } = this.anchor(account, date)
     const [from, to] = first ? [cutoff, first.effectiveAt] : [snapshot?.effectiveAt ?? '', cutoff]
-    const legs = account.mode === 'manual' ? [] : (this.legs.get(account.id) ?? []).filter(leg => leg.date > from && leg.date <= to)
+    const legs = this.movements(account).filter(leg => leg.date > from && leg.date <= to)
     return { anchor: snapshot ?? first ?? null, backwards: Boolean(first), legs, balance: this.balance(account, date, false) }
   }
 
@@ -576,26 +581,27 @@ export class LedgerMetrics {
     return groupOf(account) === 'invest' ? this.investmentValue(date, account.id) : this.balance(account, date, false)
   }
 
+  /** What an account holds in its own currency at a moment, by everything that is known. */
+  protected held(account: Account, date: string) {
+    const { cutoff, snapshot, first } = this.anchor(account, date)
+    return first ? first.balanceCents - this.postingDelta(account, cutoff, first.effectiveAt, account.currency)
+      : (snapshot?.balanceCents ?? 0n) + this.postingDelta(account, snapshot?.effectiveAt ?? '', cutoff, account.currency)
+  }
+
   private balance(account: Account, date: string, inCny: boolean) {
     const { cutoff, snapshot, first } = this.anchor(account, date)
-    if (first) return amount(cents(first.balanceCents - this.postingDelta(account, cutoff, first.effectiveAt, 'CNY')),
-      ...(this.uncertain(account, first) ? ['unverified_account' as const] : []))
-    const currency = inCny ? 'CNY' : account.currency
-    const delta = this.postingDelta(account, snapshot?.effectiveAt ?? '', cutoff, currency)
+    if (first) return amount(cents(this.held(account, date)), ...(this.uncertain(account, first) ? ['unverified_account' as const] : []))
+    const since = snapshot?.effectiveAt ?? ''
+    const observed = (currency: string) => this.movements(account).some(leg => leg.currency === currency && leg.date > since && leg.date <= cutoff)
     const reasons: PartialReason[] = []
-    const foreign = account.currency !== 'CNY'
     if (!snapshot || this.uncertain(account, snapshot)) reasons.push('unverified_account')
-    if (inCny && foreign && (!snapshot || snapshot.cnyCents === null ||
-      this.postingDelta(account, snapshot.effectiveAt, cutoff, account.currency) !== 0n)) {
-      const observed = account.mode !== 'manual' && (this.legs.get(account.id) ?? []).some(leg =>
-        leg.currency === 'CNY' && leg.date > (snapshot?.effectiveAt ?? '') && leg.date <= cutoff)
-      return amount(observed ? cents(delta) : null, ...reasons, 'unverified_account', 'foreign_liability')
+    if (inCny && account.currency !== 'CNY') {
+      const delta = this.postingDelta(account, since, cutoff, 'CNY')
+      return !snapshot || snapshot.cnyCents === null || this.postingDelta(account, since, cutoff, account.currency) !== 0n
+        ? amount(observed('CNY') ? cents(delta) : null, ...reasons, 'unverified_account', 'foreign_liability')
+        : amount(cents(snapshot.cnyCents + delta), ...reasons)
     }
-    if (!snapshot) {
-      const observed = account.mode !== 'manual' && (this.legs.get(account.id) ?? []).some(leg => leg.date <= cutoff && leg.currency === currency)
-      return amount(observed ? cents(delta) : null, ...reasons)
-    }
-    return amount(cents((inCny && foreign ? snapshot.cnyCents! : snapshot.balanceCents) + delta), ...reasons)
+    return amount(snapshot || observed(account.currency) ? cents(this.held(account, date)) : null, ...reasons)
   }
 
   foreignQuote(account: Account, snapshot: BalanceSnapshot) {
@@ -626,24 +632,41 @@ export class LedgerMetrics {
     return this.investments?.returnBetween(from, to) ?? Promise.resolve(amount(null, 'investments_missing'))
   }
 
+  /** What a known balance adds to the one before it and the rows between them. */
+  protected gap(account: Account, snapshot: BalanceSnapshot) {
+    const prior = this.preceding(account, snapshot.effectiveAt, false)
+    return snapshot.balanceCents - (prior?.balanceCents ?? 0n) - this.postingDelta(account, prior?.effectiveAt ?? '', snapshot.effectiveAt, account.currency)
+  }
+
   async adjustments(range: Range) {
     const values: Amount[] = []
     for (const account of this.accounts) {
       if (isTransit(account) || groupOf(account) === 'invest') continue
       for (const snapshot of this.snapshots.get(account.id) ?? []) {
         if (!within(snapshot.effectiveAt, range)) continue
-        const foreign = account.currency !== 'CNY'
-        const value = foreign ? snapshot.cnyCents : snapshot.balanceCents
         const prior = this.preceding(account, snapshot.effectiveAt, false)
         if (!prior && this.derivedFrom(account)) continue
-        const opening = prior ? foreign ? prior.cnyCents : prior.balanceCents : 0n
+        if (account.currency === 'CNY') {
+          values.push(amount(cents(this.gap(account, snapshot))))
+          continue
+        }
+        const opening = prior ? prior.cnyCents : 0n
         const delta = this.postingDelta(account, prior?.effectiveAt ?? '', snapshot.effectiveAt, 'CNY')
-        values.push(value === null || opening === null
-          ? amount(null, 'foreign_liability') : amount(cents(value - opening - delta)))
+        values.push(snapshot.cnyCents === null || opening === null
+          ? amount(null, 'foreign_liability') : amount(cents(snapshot.cnyCents - opening - delta)))
       }
     }
     values.push(await (this.investments?.adjustmentsBetween(range.from, range.to) ?? Promise.resolve(amount(0))))
     return combined(values)
+  }
+
+  /** Money between accounts at the end of a day. */
+  protected onTheWay(date: string) {
+    const today = shanghaiToday()
+    let total = 0n
+    for (const item of this.transit) if (item.date <= date && item.date <= today) total += item.cents
+    for (const item of this.clearing) if (item.date <= date) total += BigInt(item.cents)
+    return total
   }
 
   /** Of the household, or of the accounts of one person. */
@@ -660,10 +683,8 @@ export class LedgerMetrics {
     const assets: Amount[] = []
     const liabilities: Amount[] = []
     const balances: { account: Account; cents: number | null; filled: boolean }[] = []
-    let transit = 0n
+    const transit = person ? 0n : this.onTheWay(date)
     let unfilled = 0n
-    const today = shanghaiToday()
-    if (!person) for (const item of this.transit) if (item.date <= date && item.date <= today) transit += item.cents
     for (const account of this.accounts) {
       const group = groupOf(account)
       if (isTransit(account) || group === 'invest' || person && account.personId !== person) continue
@@ -674,7 +695,6 @@ export class LedgerMetrics {
       const destination = group === 'credit' && (balance.cents === null || balance.cents < 0) ? liabilities : assets
       destination.push(balance)
     }
-    if (!person) for (const clearing of this.clearing) if (clearing.date <= date) transit += BigInt(clearing.cents)
     const investments = person ? combined(await Promise.all(this.accounts.filter(account => account.personId === person && groupOf(account) === 'invest')
       .map(account => this.investmentValue(date, account.id)))) : await this.investmentValue(date)
     const cash = combined(assets)
