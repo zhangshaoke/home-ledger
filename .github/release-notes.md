@@ -29,7 +29,7 @@ Make a backup before you update, and go back with that backup. The ledger is the
 The structure of the database did not change, so 1.0.0 also opens the ledger without the backup, with the same amounts. But then:
 
 - It cannot read the new kinds of files, and does not show the names of the new banks. Their transactions look as if they were entered by hand
-- Some questions in 「待处理」 (To do) are missing. An upload that waits for its card stays unbooked
+- The question which card a file is from is missing in 「待处理」 (To do). Such a file stays unbooked
 - **Days of China Merchants Bank that were booked from a CSV are counted twice** if 1.0.0 then gets the mail or PDF of the same days, also when it collects the mail automatically. They stay double after the next update
 
 ## Which one to download
@@ -74,7 +74,7 @@ Make a backup before you update. The data stays where it is. [What is in a backu
 数据库的结构没有变，所以不用备份，1.0.0 也能直接打开现在的账本，金额都一样。但是：
 
 - 它不能读新的账单，也不显示新银行的名字，那些交易看起来像手工记的
-- 「待处理」里少几个问题。还在等你说明是哪张卡的文件，仍然没有记账
+- 「待处理」里不再问账单是哪张卡的。还在等你说明的文件，仍然没有记账
 - **招商银行用 CSV 记过的日子会重复。** 1.0.0 再收到同样日子的邮件或 PDF，会再记一次，自动收取的也一样，以后更新了也还是重复的
 
 ## 下载哪一个

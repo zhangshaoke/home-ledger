@@ -184,8 +184,13 @@ export async function rehearse(ledger, output) {
     for (const [path] of lost) count.set(path.split(/[ [.]/)[0], (count.get(path.split(/[ [.]/)[0]) ?? 0) + 1)
     say(`${lost.length} values are not shown as before: ${[...count].map(([path, count]) => `${path} ${count}`).join(', ') || 'none'}`)
     list(lost)
-    const kept = new Set(back['/inbox'].map(item => item.id))
-    for (const { id, title } of after['/inbox']) if (!kept.has(id)) say(`- question not shown: ${title}`)
+    // The old version can ask about the same payments in another question.
+    const payments = ({ type, transactions }) => transactions.map(({ id }) => `${type} ${id}`)
+    const kept = new Set(back['/inbox'].flatMap(item => [item.id, ...payments(item)]))
+    for (const item of after['/inbox']) {
+      const about = payments(item)
+      if (!kept.has(item.id)) say(`- question ${about.length && about.every(id => kept.has(id)) ? 'asked in other words' : 'not shown'}: ${item.title}`)
+    }
     // The name of the bank and the number of questions are no figures.
     const figures = lost.filter(([path]) => /^\/(transactions|overview|accounts|categories|investments)/.test(path) && !/ (channel|inboxCount)$/.test(path))
     if (figures.length) problems.push(`${figures.length} figures after going back`)
