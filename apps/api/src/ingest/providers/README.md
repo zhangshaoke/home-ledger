@@ -21,7 +21,7 @@ node --experimental-vm-modules node_modules/jest/bin/jest.js src/ingest/provider
 1. **No real data**, not even redacted, and no sample file of another project. Names like 示例商户 and 测试甲, card numbers like `1234****9876`.
 2. **All or nothing.** What you do not know is an error: throw `new Reject('…')` from `contract.ts`, in simple Chinese. Never skip a row silently, never guess a currency or a sign. `tableProvider` adds the line. A message never repeats an amount, name or number.
 3. **Import only** `../contract`, `../pages`, `../table` and `../values`. A provider has no disk, network, database, password, clock or account of the owner.
-4. **Names taken from another project:** keep its notice. For double-entry-generator, copy the two lines at the top of `icbc-debit-csv-2/provider.ts`, with your `pkg/provider/…`. Write the code yourself. Another project needs a file in `third-party/`, which `scripts/notices.mjs` adds to the notices.
+4. **Names taken from another project:** keep its notice. For double-entry-generator, copy the two lines at the top of `icbc-debit-csv-2/provider.ts`, with your `pkg/provider/…`. Write the code yourself. Another project needs a file in `third-party/`, which `scripts/notices.mjs` adds to the notices. `pnpm test:scripts` checks that the top of every `provider.ts` names such a file.
 
 ## Names
 
@@ -34,7 +34,7 @@ The folder is `<code>-<product>-<file>`, with `-2` and so on for a later format:
 | `abc` | 农业银行 | `citic` | 中信银行 | `cgb` | 广发银行 |
 | `cmb` | 招商银行 | `cmbc` | 民生银行 | `ceb` | 光大银行 |
 
-Six folders have a `stored.ts` instead of `provider.ts`: WeChat, Alipay and the formats of 招商银行 and 广发银行 that version 1.0 read. Their rows are in books that exist, so they make them by themselves as before (see [`stored.ts`](stored.ts)), and `identity.test.ts` compares them with the rows of 1.0.0. Do not copy from them. A new format of these banks is a normal folder with their `code`.
+Six folders have a `stored.ts` instead of `provider.ts`: WeChat, Alipay and the formats of 招商银行 and 广发银行 that version 1.0 read. Their rows are in books that exist, so they make them by themselves as before (see [`stored.ts`](stored.ts)), and `identity.test.ts` compares them with the rows of 1.0.0. Do not copy from them. They also say how the mailbox knows their bills (`mail`). A new format of these banks is a normal folder with their `code`.
 
 Products: `debit` and `credit` are booked. `wallet`, `shop`, `broker` and `exchange` have their name in the contract, but a file of them is refused until their step is built.
 
@@ -103,13 +103,14 @@ If there is nothing to check, `proves` is `[]`. The file is imported, and the pa
 - Only what **every** format of this bank and product prints, in the same order and the same words. Compare with the other folders of the bank first. Never the line, the file or the format.
 - Spaces, full width and long numbers are evened out for you, and equal rows of one day are counted.
 
-Two formats often share too little. Then their rows have different identities, and the ledger uses this rule by itself, in both orders:
+Two formats often share too little, such as the PDF and the CSV of `cmb_debit`. Then their rows have different identities, and the ledger uses this rule by itself, in both orders:
 
 - A day that the first file covers **completely** is not booked again. The import record shows how many rows that were, and how many of them are not in the books.
 - On a day that it may cover only partly, rows are paired one to one with booked rows of the same day, direction, amount and currency: by balance, otherwise by name. A row without a partner is booked. An unclear one waits in 待处理.
 - With a printed `period`, its first day is complete, and its last one if `exportedAt` is later. Without a period, the first and the last day are not. So return both whenever they are printed.
+- The owner can let the later file take the place of the first one on the days that it covers completely (see [`replace.ts`](../replace.ts)). Nothing in your folder is needed for it.
 - A credit card counts by `postedAt`. If one of the formats does not print it, seven days at each end count as incomplete.
-- A credit card bill can have a supplementary card. If one of the formats prints no card, the owner names one for all its rows. A row whose equal is on another card then waits in 待处理, in both orders.
+- A credit card bill can have a supplementary card. If one of the formats prints no card, the owner names one for all its rows. A row whose equal is on another card then waits in 待处理, in both orders. Letting one file take the place of the other leaves these rows as they are, with their question.
 
 ## Role
 

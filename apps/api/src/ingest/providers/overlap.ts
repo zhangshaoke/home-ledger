@@ -50,32 +50,22 @@ function relation(source: string, a: BillRow, b: BillRow) {
   return sameMerchant(nameOf(a), nameOf(b)) ? 'same' : 'unclear'
 }
 
-/**
- * Takes out the rows that another format of the same account covers. On a day that the other file covers completely, no row is
- * booked. On any other of its days each row looks for its equal in the books, and is booked if there is none.
- * A bill can have rows of several cards. If one of the two formats does not print the card, the owner has named one for all of them,
- * so a row can have its equal on another card: it is asked, never booked twice and never left out.
- * Rows that are in the books under their own id are left alone. Call it before the rows are stored.
- */
-export async function withholdCovered(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<{ rows: BillRow[]; overlap?: Overlap }> {
-  const { provider, rows } = statement
-  if (!provider) return { rows }
-  const spans = earlier.filter(item => item.source === provider.source && item.provider !== provider.id).flatMap(item => item.spans)
-  if (!spans.length) return { rows }
-  const byPosting = provider.spans.every(span => span.by === 'posted')
-  const credit = provider.source.endsWith('_credit')
-  const own = new Set(ids.values())
+const currencyOf = (row: BillRow) => row.card?.currency ?? 'CNY'
+const key = (row: BillRow) => JSON.stringify([row.date.slice(0, 10), row.direction, row.cents, currencyOf(row)])
+const isCredit = (source: string) => source.endsWith('_credit')
+/** All cards of this bank are one account, and its mail prints none for a repayment. */
+const isJoint = (source: string) => source === oneBill.source
+const unprinted = (row: BillRow) => !row.method || row.origin?.asked === true
+const sameCard = (source: string, a: BillRow, b: BillRow) => a.method === b.method || isJoint(source) && (unprinted(a) || unprinted(b))
+type Booked = { row: BillRow; unclear: boolean; sameFormat: boolean }
+
+/** The rows of the same bank in the books from the first day of these, by their record. */
+async function bookedRows(db: Prisma.TransactionClient, provider: NonNullable<Statement['provider']>, rows: BillRow[]) {
   const first = rows.map(row => row.date.slice(0, 10)).sort()[0]
   const stored = await db.$queryRaw<{ id: string; payload: string }[]>`
     SELECT r.id, o.payload FROM source_records r JOIN observations o ON o.sourceRecordId = r.id
     WHERE r.source = ${provider.source} AND substr(json_extract(o.payload, '$.date'), 1, 10) >= ${first} ORDER BY o.id`
-  const currencyOf = (row: BillRow) => row.card?.currency ?? 'CNY'
-  const key = (row: BillRow) => JSON.stringify([row.date.slice(0, 10), row.direction, row.cents, currencyOf(row)])
-  // All cards of this bank are one account, and its mail prints none for a repayment.
-  const joint = provider.source === oneBill.source
-  const unprinted = (row: BillRow) => !row.method || row.origin?.asked === true
-  const sameCard = (a: BillRow, b: BillRow) => a.method === b.method || joint && (unprinted(a) || unprinted(b))
-  const known = new Map<string, { row: BillRow; unclear: boolean; sameFormat: boolean }>()
+  const known = new Map<string, Booked>()
   for (const { id, payload } of stored) {
     const row = JSON.parse(payload) as BillRow
     // The mail of a day is no other format of the bill. The bill confirms it.
@@ -85,11 +75,45 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
     item.unclear ||= row.unclear === true
     item.sameFormat ||= (row.origin?.provider ?? storedFormat(provider.source)) === provider.id
   }
-  const free = new Map<string, BillRow[]>()
+  return known
+}
+
+/**
+ * The booked row of another format for each of these rows that has one. Each is used once, and a proven pair comes first.
+ * A bill can have rows of several cards. If one of the two formats does not print the card, the owner has named one for all of them,
+ * so a row can have its equal on another card. That comes last, and only the owner knows whether it is the same.
+ */
+function pairUp(source: string, rows: BillRow[], known: Map<string, Booked>, own: Set<string>, isCovered: (row: BillRow) => boolean = () => true) {
+  const free = new Map<string, { id: string; row: BillRow }[]>()
   for (const [id, { row, sameFormat }] of known) {
     if (own.has(id) || sameFormat) continue
-    free.set(key(row), [...free.get(key(row)) ?? [], row])
+    free.set(key(row), [...free.get(key(row)) ?? [], { id, row }])
   }
+  const found = new Map<BillRow, { id: string; as: 'same' | 'unclear' | 'other card' }>()
+  for (const as of ['same', 'unclear', 'other card'] as const) for (const row of rows) {
+    if (found.has(row)) continue
+    const equal = free.get(key(row)) ?? []
+    const at = equal.findIndex(booked => as === 'other card' ? isCredit(source) && !sameCard(source, row, booked.row) && (unprinted(row) || unprinted(booked.row))
+      : isCovered(row) && sameCard(source, row, booked.row) && relation(source, row, booked.row) === as)
+    if (at >= 0) found.set(row, { id: equal.splice(at, 1)[0].id, as })
+  }
+  return { found, left: [...free.values()].flat() }
+}
+
+/**
+ * Takes out the rows that another format of the same account covers. On a day that the other file covers completely, no row is
+ * booked. On any other of its days each row looks for its equal in the books, and is booked if there is none.
+ * A row with its equal on another card is asked, never booked twice and never left out.
+ * Rows that are in the books under their own id are left alone. Call it before the rows are stored.
+ */
+export async function withholdCovered(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<{ rows: BillRow[]; overlap?: Overlap }> {
+  const { provider, rows } = statement
+  if (!provider) return { rows }
+  const spans = earlier.filter(item => item.source === provider.source && item.provider !== provider.id).flatMap(item => item.spans)
+  if (!spans.length) return { rows }
+  const byPosting = provider.spans.every(span => span.by === 'posted')
+  const [credit, joint] = [isCredit(provider.source), isJoint(provider.source)]
+  const known = await bookedRows(db, provider, rows)
   const overlap: Overlap = { rows: 0, unmatched: 0, unclear: 0 }
   const unclear = new Set<BillRow>()
   const open = rows.flatMap(row => {
@@ -100,25 +124,18 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
       return []
     }
     const covered = Math.max(0, ...spans.filter(span => (joint || span.account === row.method) && span.currency === currencyOf(row)).map(span => cover(span, row, byPosting, credit)))
-    return [{ row, covered, found: undefined as 'same' | 'unclear' | 'other card' | undefined }]
+    return [{ row, covered }]
   })
-  for (const wanted of ['same', 'unclear', 'other card'] as const) for (const item of open) {
-    const { row } = item
-    if (item.found) continue
-    const equal = free.get(key(row)) ?? []
-    const at = equal.findIndex(booked => wanted === 'other card' ? credit && !sameCard(row, booked) && (unprinted(row) || unprinted(booked))
-      : item.covered > 0 && sameCard(row, booked) && relation(provider.source, row, booked) === wanted)
-    if (at < 0) continue
-    equal.splice(at, 1)
-    item.found = wanted
-  }
+  const covered = new Set(open.flatMap(item => item.covered ? [item.row] : []))
+  const { found } = pairUp(provider.source, open.map(item => item.row), known, new Set(ids.values()), row => covered.has(row))
   const withheld = new Set<BillRow>()
-  for (const { row, covered, found } of open) {
-    if (found === 'same' || covered === 2 && found !== 'other card') {
+  for (const { row, covered } of open) {
+    const as = found.get(row)?.as
+    if (as === 'same' || covered === 2 && as !== 'other card') {
       withheld.add(row)
       overlap.rows++
-      if (!found) overlap.unmatched++
-    } else if (found) {
+      if (!as) overlap.unmatched++
+    } else if (as) {
       unclear.add(row)
       overlap.unclear++
     }
@@ -127,4 +144,33 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
     rows: rows.flatMap(row => withheld.has(row) ? [] : unclear.has(row) ? { ...row, unclear: true } : row),
     ...((overlap.rows || overlap.unclear) && { overlap }),
   }
+}
+
+/** What has to happen so that the days a file covers completely are booked from it, and not from another format. */
+export interface Exchange {
+  /** a row of the file, and the record of another format with the same payment. asked: the row was booked with a question. */
+  pairs: { row: BillRow; from: string; asked: boolean }[]
+  added: BillRow[]
+  /** booked with a question that has no second side any more */
+  settled: BillRow[]
+  /** records of the other format that the file does not have */
+  removed: string[]
+}
+export async function exchangeFor(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<Exchange> {
+  const { rows } = statement
+  const provider = statement.provider!
+  const credit = isCredit(provider.source)
+  const posted = earlier.every(item => item.source !== provider.source || item.provider === provider.id || item.spans.every(span => span.by === 'posted'))
+  const whole = (row: BillRow) => provider.spans.some(span => span.account === row.method && span.currency === currencyOf(row) && cover(span, row, posted, credit) === 2)
+  const known = await bookedRows(db, provider, rows)
+  const asked = (row: BillRow) => known.get(ids.get(row)!)?.unclear === true
+  const open = rows.filter(row => !known.has(ids.get(row)!) || asked(row) && whole(row))
+  const { found, left } = pairUp(provider.source, open, known, new Set(ids.values()))
+  // A pair is taken as a whole, also when only one of its two days is complete. With an equal on another card both stay as they are, with their question.
+  const pairs = open.flatMap(row => {
+    const { id: from, as } = found.get(row) ?? {}
+    return from && as !== 'other card' && (whole(row) || whole(known.get(from)!.row)) ? [{ row, from, asked: asked(row) }] : []
+  })
+  const alone = open.filter(row => !found.has(row) && whole(row))
+  return { pairs, added: alone.filter(row => !asked(row)), settled: alone.filter(asked), removed: left.filter(item => whole(item.row)).map(item => item.id) }
 }

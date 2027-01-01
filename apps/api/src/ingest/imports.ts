@@ -7,18 +7,18 @@ import type { ImportBatch, Prisma, PrismaClient } from '../generated/client'
 import { retryWrite } from '../database'
 import { replaceFile, syncPath } from '../files'
 import { type Cards, compressedLimit, digest, parseTimeoutMs, type LockedPdf, type ParsedFile } from './archive'
-import type { Coverage } from '@ledger/shared'
+import type { Coverage, Replacement } from '@ledger/shared'
 import type { EventPipeline, Intake } from '../ports'
 import { applyBanks } from './ledger'
 import type { BillRow } from './parser'
 import { needsCard, storedSpans } from './providers/engine'
-import { type BankSource, dailyPrefix, providerById, sourceName, storedFormat } from './providers/index'
+import { type BankSource, dailyMail, dailyPrefix, providerById, sourceName, storedFormat } from './providers/index'
 import type { Earlier } from './providers/overlap'
 import { isWallet } from './login-accounts'
 import { loginPeople, shownPeople } from './people'
 import { MarkerKey, settleLogins, splitLogins, type StoredCoverage, undecided } from './logins'
 import { withImportLock } from './mailbox-import-lock'
-import { dailyFile } from './providers/cmb-credit-daily/stored'
+import { planReplacement, replaceFormat } from './replace'
 
 type ParseResult = { files: ParsedFile[]; locked?: LockedPdf[] } | { error: string; passwordRequired: boolean }
 
@@ -42,7 +42,7 @@ export function parseInWorker(filename: string, bytes: Buffer, password?: string
 
 const cleanName = (name: string) => basename(name.replaceAll('\\', '/')).replace(/\p{Cc}/gu, '').slice(-240)
 /** A mail without a payment, or one that could not be read, has no day but the name the mailbox gives it. */
-const dailyMails = { OR: [{ day: { not: null } }, { filename: dailyFile }] }
+const dailyMails = { OR: [{ day: { not: null } }, { filename: dailyMail.file }] }
 const lockedSource = 'locked_pdf'
 
 const coverageOf = ({ coverage }: Pick<ImportBatch, 'coverage'>) => JSON.parse(coverage ?? '[]') as StoredCoverage[]
@@ -114,13 +114,13 @@ export class Imports implements Intake {
   }
 
   /** The daily card mails, so that many of them do not hide the other imports. */
-  async daily(): Promise<{ total: number; failed: number; batches: PublicBatch[] }> {
+  async daily(): Promise<{ name: string; total: number; failed: number; batches: PublicBatch[] }> {
     const [total, failed, batches] = await Promise.all([
       this.db.importBatch.count({ where: dailyMails }),
       this.db.importBatch.count({ where: { AND: [dailyMails, { status: { not: 'completed' } }] } }),
       this.db.importBatch.findMany({ where: dailyMails, orderBy: [{ day: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }, { id: 'desc' }], take: 100 }),
     ])
-    return { total, failed, batches: await this.publish(batches) }
+    return { name: dailyMail.name, total, failed, batches: await this.publish(batches) }
   }
 
   async upload(name: string, bytes: Buffer) {
@@ -166,6 +166,46 @@ export class Imports implements Intake {
   /** Books a file after the owner said whose card each of its statements is. The caller holds the import lock. */
   async answered(batch: ImportBatch) {
     return this.process(batch, await readFile(join(this.originals, batch.id)))
+  }
+
+  /** What it would change to book the days of this file from it, and no longer from another format. */
+  async replacement(id: string, hash: string): Promise<Replacement> {
+    const file = await this.readAgain(id, hash)
+    return this.db.$transaction(async tx => (await planReplacement(tx, file, await coveredDays(tx, [file]))).shown, { timeout: 30_000 })
+  }
+
+  async replace(id: string, hash: string, plan: unknown) {
+    return this.exclusive(async () => {
+      const file = await this.readAgain(id, hash)
+      return this.publishOne(await retryWrite(() => this.db.$transaction(async tx => {
+        const earlier = await coveredDays(tx, [file])
+        const now = await planReplacement(tx, file, earlier)
+        if (now.shown.plan !== plan) throw new ConflictException('账本刚刚有变化，请重新看一遍再确认')
+        const { changed, overlap, answered } = await replaceFormat(tx, id, file, now, earlier)
+        // Read after it, because the other format can be in the same upload.
+        const coverage = coverageOf(await tx.importBatch.findUniqueOrThrow({ where: { id } }))
+        const item = coverage.find(item => item.hash === hash)!
+        const unclear = Math.max(0, (item.overlap?.unclear ?? 0) - answered)
+        if (overlap || unclear) item.overlap = { rows: 0, unmatched: 0, ...overlap, unclear }
+        else delete item.overlap
+        const batch = await tx.importBatch.update({ where: { id }, data: { coverage: JSON.stringify(coverage) } })
+        await this.pipeline?.run(tx, changed)
+        return batch
+      }, { timeout: 30_000 })))
+    })
+  }
+
+  /** One statement of a finished import, from the stored original. */
+  private async readAgain(id: string, hash: string) {
+    const batch = /^[a-f0-9]{64}$/.test(id) && await this.db.importBatch.findUnique({ where: { id } })
+    const coverage = batch ? coverageOf(batch) : []
+    if (!batch || batch.status !== 'completed' || !coverage.some(item => item.hash === hash && item.overlap)) throw new NotFoundException()
+    const cards = Object.fromEntries(coverage.flatMap(({ hash, card }) => card ? [[hash, card]] : []))
+    const parsed = await this.parse(batch.filename, await readFile(join(this.originals, id)), undefined, cards)
+    if ('error' in parsed) throw new ConflictException(parsed.passwordRequired ? '这份账单有打开密码，不能用它替换' : '这份账单现在读不出来，不能用它替换')
+    const file = parsed.files.find(item => item.hash === hash)
+    if (!file?.statement.provider) throw new NotFoundException()
+    return file
   }
 
   exclusive<T>(process: () => Promise<T>) {

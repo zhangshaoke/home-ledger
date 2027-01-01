@@ -61,7 +61,12 @@ function read(html: string): Statement {
 
 /** The mail of every day with the card rows of the day before. */
 export default {
-  id: 'cmb-credit-daily', source: 'cmb_credit', bank: '招商银行', product: 'credit', name: '招行信用卡', kind: 'mail', oneBill: true, daily: 'cmb_daily',
+  id: 'cmb-credit-daily', source: 'cmb_credit', bank: '招商银行', product: 'credit', name: '招行信用卡', kind: 'mail', oneBill: true,
+  daily: { account: 'cmb_daily', name: '招行每日邮件' },
+  mail: {
+    key: 'cmbDaily', place: 4, env: 'CMB_DAILY', label: '招行「每日信用管家」', sender: 'ccsvc@message.cmbchina.com',
+    bill: { in: 'daily', file: dailyFile, isSubject: isDailySubject, like: 'cmb' }, names: /每日信用管家/,
+  },
   detect: ({ subject }) => isDailySubject(subject),
   read: ({ html }) => read(html),
 } satisfies StoredProvider<'mail'>

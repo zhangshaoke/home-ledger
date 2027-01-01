@@ -1,6 +1,6 @@
 import type {
   Advice, AiChange, AccountSummary, AccountsOverview, Amount, CategoryDetail, CategoryNode, CategorySummary,
-  HoldingView, DailyImports, ImportBatch, InboxItem, Investments, Kpi, MailboxSettings, McpAccess, Overview, Rule, Settings, TransactionView,
+  HoldingView, DailyImports, ImportBatch, InboxItem, Investments, Kpi, MailboxSettings, McpAccess, Overview, Replacement, Rule, Settings, TransactionView,
 } from '@ledger/shared'
 
 export const marker = 'LEDGER_DEV_FIXTURES_ONLY'
@@ -170,6 +170,13 @@ export const investments: Investments = {
     holding('power', '长江电力', 'stock', '550', 16000, 0, '600900', 14700, { monthReturnFrom: '2026-11-27', monthReturnWaiting: true }),
   ],
 }
+export const replacement: Replacement = {
+  plan: 'synthetic', kept: 5, added: 1, hidden: 1,
+  removed: [
+    { date: '2026-12-09', name: '示例书店', cents: 700, currency: 'CNY', lost: ['分类', '备注'] },
+    { date: '2026-12-11', name: '示例药店', cents: 1_200, currency: 'CNY', lost: [] },
+  ],
+}
 export const batches: ImportBatch[] = [
   { id: 'batch-new-bank', filename: '账单明细.xls', status: 'completed', createdAt: '2026-12-20T00:00:00Z', completedAt: '2026-12-20T00:00:00Z', error: null, day: null,
     coverage: [{ hash: 'new-bank', source: 'citic_credit', parsed: 31, rejected: 0, skipped: 0, headerTotal: null, coverageNote: null,
@@ -182,7 +189,7 @@ export const batches: ImportBatch[] = [
   ...(['我', '小林', null] as const).map((person, i): ImportBatch => ({ id: 'batch-login-' + i, filename: `支付宝账单_2026-1${i}.csv`, status: person ? 'completed' : 'waiting_login', createdAt: '2026-12-22T00:00:00Z', completedAt: person && '2026-12-22T00:00:00Z',
     coverage: [{ hash: 'login-' + i, source: 'alipay', name: '支付宝', parsed: 20 + i, rejected: 0, skipped: 0, headerTotal: 20 + i, coverageNote: null, person }], error: null, day: null })),
 ]
-export const dailyImports: DailyImports = { total: 28, failed: 1, batches: Array.from({ length: 28 }, (_, i) => {
+export const dailyImports: DailyImports = { name: '招行每日邮件', total: 28, failed: 1, batches: Array.from({ length: 28 }, (_, i) => {
   const day = `2026-12-${String(21 - i % 20).padStart(2, '0')}`
   return { id: `daily-${i}`, filename: 'cmb-daily.eml', status: i === 3 ? 'rejected' as const : 'completed' as const, createdAt: `${day}T01:00:00Z`, completedAt: i === 3 ? null : `${day}T01:00:00Z`,
     day: i === 3 ? null : day, error: i === 3 ? 'Unrecognized CMB daily mail' : null,
@@ -233,6 +240,7 @@ export const advice: Advice = {
 export const mailbox: MailboxSettings = {
   source: null, address: null, folder: 'INBOX', saved: null, collecting: 'no', last: null,
   defaultSenders: { wechat: 'wechat@example.invalid', alipay: 'alipay@example.invalid', cmb: 'cmb@example.invalid', cmbDaily: 'daily@example.invalid' },
+  senderNames: [{ key: 'wechat', name: '微信支付' }, { key: 'alipay', name: '支付宝' }, { key: 'cmb', name: '招行信用卡月账单' }, { key: 'cmbDaily', name: '招行「每日信用管家」' }],
 }
 
 export const mcpTokens: McpAccess['tokens'] = [

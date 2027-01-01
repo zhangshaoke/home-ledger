@@ -38,4 +38,11 @@ const joint = stored.find(item => item.oneBill)!
 /** The bank with one bill for all credit cards of a person. */
 export const oneBill = { bank: joint.bank, source: joint.source }
 /** Starts the source account of every row that came with the mail of its day, before the bill. */
-export const dailyPrefix = `${stored.find(item => item.daily)!.daily}:`
+const { account, ...shown } = stored.find(item => item.daily)!.daily!
+export const dailyPrefix = `${account}:`
+
+/** The senders of bills that the mailbox knows. */
+export const mailRoutes = stored.flatMap(({ mail, bank }) => mail ? [{ ...mail, bank }] : []).sort((a, b) => a.place - b.place)
+export type MailRoute = typeof mailRoutes[number]
+/** The mail of every day: what the pages call it, and the name of its file when it comes from the mailbox. */
+export const dailyMail = mailRoutes.flatMap(({ label, bill }) => bill.in === 'daily' ? [{ ...shown, label, file: bill.file }] : [])[0]
