@@ -30,7 +30,7 @@ export interface Comparison {
   figures: number
   /** How many figures of a kind differ. */
   differences: Partial<Record<FigureKind, number>>
-  /** Where the journal knows the name of what was "unexplained" before. See docs of the module. */
+  /** Where the journal knows the name of what was "unexplained" before. See compare(). */
   expected: number
   /** The first differences, for the tests. They hold amounts, so they are neither stored nor logged. */
   examples: string[]
@@ -40,7 +40,8 @@ export interface Comparison {
  * Calculates every figure twice and counts where the two disagree.
  * Expected differences, and the only ones:
  * 1. The "unexplained" of a month gets a name when it is one of `named`: a payment whose two dates lie in two months (timing),
- *    a payment whose own account is unknown, and rows that are no transfer on an account kept by hand. To the cent.
+ *    a payment whose own account is unknown, rows that are no transfer on an account kept by hand,
+ *    and a transfer of a later day of this month, which left its account but is not on its way yet. To the cent.
  */
 export async function compare(books: Moment, entries: Entry[] = journal(books)): Promise<Comparison> {
   const result: Comparison = { figures: 0, differences: {}, expected: 0, examples: [] }

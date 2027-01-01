@@ -132,8 +132,10 @@ export class JournalHoldings implements InvestmentSource {
   async clearing() { return clearingOf(this.books) }
 }
 
+/** not_yet: the side of a transfer that is on its way on a day that has not come. */
+type Name = Equity | 'not_yet'
 /** Where a bridge of net worth stands that is neither income, spending, return, balance nor a transfer out of the books. */
-export const named: Equity[] = ['timing', 'unknown_account', 'by_hand']
+export const named: Name[] = ['timing', 'unknown_account', 'by_hand', 'not_yet']
 
 /** The figures of the page, read from the journal. What is unknown, hidden or partial is said as before, above the journal. */
 export class JournalLedger extends LedgerMetrics {
@@ -156,7 +158,9 @@ export class JournalLedger extends LedgerMetrics {
           if (line.currency === 'CNY') this.categories[line.book].push({ ...row, categoryId: line.id || null, date: line.at, money: line.book === 'income' ? -line.cents : line.cents })
         } else if (line.book === 'transit') {
           // A payment of a later day has not happened yet. A trade and its money belong together.
-          if (line.currency === 'CNY' && (['trade', 'trade_cash', 'funds'].includes(entry.kind) || entry.day <= books.today)) transit.push(line)
+          if (line.currency !== 'CNY') continue
+          if (['trade', 'trade_cash', 'funds'].includes(entry.kind) || entry.day <= books.today) transit.push(line)
+          else push(this.lines, 'equity not_yet CNY', line)
         } else push(this.lines, keyOf(line), line)
         if (line.book === 'account' && entry.origin.type === 'transaction') push(this.moves, line.id, { accountId: line.id, transactionId: entry.origin.id, date: line.at, cents: line.cents, currency: line.currency })
         if (line.book === 'account' && entry.kind === 'difference') this.gaps.set(entry.origin.id, line.cents)
@@ -172,7 +176,7 @@ export class JournalLedger extends LedgerMetrics {
   }
 
   /** What the named places of the other side took in a period, as a part of the change of net worth. */
-  other(range: Range, ids: Equity[], today = '9999') {
+  other(range: Range, ids: Name[], today = '9999') {
     return -ids.reduce((total, id) => total + (this.lines.get(`equity ${id} CNY`) ?? [])
       .reduce((sum, line) => within(line.at, range) && line.at.slice(0, 10) <= today ? sum + line.cents : sum, 0n), 0n)
   }
@@ -181,7 +185,6 @@ export class JournalLedger extends LedgerMetrics {
     // A transfer has no category in the journal. Its rows are only listed.
     return kind === 'transfer' ? super.counted(range, kind) : this.categories[kind].filter(row => within(row.date, range))
   }
-
 
   protected override movements(account: Account) { return this.moves.get(account.id) ?? [] }
   protected override held(account: Account, date: string) { return this.until(`account ${account.id} ${account.currency}`, endOf(date)) }

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { inspect } from 'node:util'
 import { connect } from '../../database'
 import { version } from '../../version'
 import { BooksCheck } from './check'
@@ -55,7 +56,7 @@ describe('the check of the books', () => {
     const last = await run(new BooksCheck(db, directory))
     expect(last!.differences).toContainEqual({ name: '未平的分录', count: 1 })
     expect(logged).toHaveLength(1)
-    const said = JSON.stringify(logged) + await readFile(join(directory, 'books-check.json'), 'utf8')
+    const said = inspect(logged) + await readFile(join(directory, 'books-check.json'), 'utf8')
     expect(said).toContain('entry 1')
     for (const secret of ['98765', '98764', 'fixture-bad', '合成商户', '987.65']) expect([secret, said.includes(secret)]).toEqual([secret, false])
   })
@@ -64,7 +65,8 @@ describe('the check of the books', () => {
     jest.spyOn(db, '$transaction').mockRejectedValue(new Error('合成商户 98765'))
     const check = new BooksCheck(db, directory)
     expect(await run(check)).toMatchObject({ failed: true, figures: 0 })
-    expect(JSON.stringify(logged)).not.toContain('合成商户')
+    expect(inspect(logged)).toContain('comparison failed')
+    expect(inspect(logged)).not.toContain('合成商户')
     jest.restoreAllMocks()
     jest.spyOn(console, 'error').mockImplementation(() => {})
     expect(await run(check)).toMatchObject({ failed: false })
@@ -73,17 +75,22 @@ describe('the check of the books', () => {
   })
 
   it('compares again what changed while it ran, and only once for many imports', async () => {
-    const reads = jest.spyOn(db, '$transaction')
+    const original = db.$transaction.bind(db) as (...input: unknown[]) => Promise<unknown>
+    let release = () => {}
+    const held = new Promise<void>(done => { release = done })
+    const reads = jest.spyOn(db, '$transaction').mockImplementationOnce((async (...input: unknown[]) => {
+      const before = await original(...input)
+      await held
+      return before
+    }) as never)
     const check = new BooksCheck(db, directory)
     check.soon()
-    for (let i = 0; i < 20; i++) check.soon()
-    await check.idle()
-    const once = reads.mock.calls.length
-    expect(once).toBeLessThanOrEqual(2)
     await repay('fixture-late', 1n)
-    check.soon()
+    for (let i = 0; i < 20; i++) check.soon()
+    release()
     await check.idle()
-    expect((await check.last()).last!.differences).not.toEqual([])
+    expect(reads).toHaveBeenCalledTimes(2)
+    expect((await check.last()).last!.differences).toContainEqual({ name: '未平的分录', count: 1 })
   })
 
   it('has no result when the file is damaged', async () => {

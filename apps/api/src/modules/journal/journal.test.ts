@@ -22,7 +22,14 @@ const books = (change: Partial<Moment> = {}): Moment => ({ rows: [], legs: [], a
   snapshots: [], positions: [], links: new Map(), funds: [], today: '2026-03-31', around, ...change })
 /** One line as text: place, amount and day. */
 const text = ({ book, id, cents, currency, at, ...line }: Line) => `${book}${id ? ':' + id : ''}${'of' in line && line.of ? '(' + line.of + ')' : ''} ${cents}${currency === 'CNY' ? '' : ' ' + currency} ${at.slice(0, 10)}`
+/** As text: jest cannot hand a bigint to its other processes. */
+const lacks = ({ lines }: Entry) => lackOf(lines).map(([currency, cents]) => `${cents} ${currency}`)
 const shown = (change: Partial<Moment>) => journal(books(change)).map(entry => [entry.kind, ...entry.lines.map(text)])
+
+/** The sums of the page ask the clock for today. */
+const clock = (day: string) => jest.spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T12:00:00+08:00'))
+beforeEach(() => { clock('2026-03-31') })
+afterEach(() => { jest.restoreAllMocks() })
 
 describe('the entries of each kind, written by hand', () => {
   const one = (kind: string, cents: number, legs: Books['legs'], extra = {}) => shown({ rows: [row('r', '2026-01-10', kind, cents, extra)], legs })
@@ -62,7 +69,7 @@ describe('the entries of each kind, written by hand', () => {
 it('names exactly one origin in every entry, and no entry twice', () => {
   const entries = journal(seeded(7))
   expect(new Set(entries.map(entry => entry.id)).size).toBe(entries.length)
-  for (const entry of entries) expect([entry.id.startsWith(`${entry.origin.type}:${entry.origin.id}:`), lackOf(entry.lines)]).toEqual([true, []])
+  for (const entry of entries) expect([entry.id.startsWith(`${entry.origin.type}:${entry.origin.id}:`), lacks(entry)]).toEqual([true, []])
 })
 
 /** The books of the reference model. Its trade is a real holding at a price of one, with the payment linked. */
@@ -129,21 +136,38 @@ it('shows what an entry lacks as 未平 and counts it', async () => {
     legs: [leg('good', 'bank', '2026-01-09', -100), leg('bad', 'bank', '2026-01-10', -900), leg('bad', 'card', '2026-01-10', 899)] })
   const entry = journal(input).find(({ origin }) => origin.id === 'bad')!
   expect(entry.lines.map(text)).toEqual(['account:bank -900 2026-01-10', 'account:card 899 2026-01-10', 'equity:open 1 2026-01-10'])
-  expect(lackOf(entry.lines)).toEqual([['CNY', -1n]])
+  expect(lacks(entry)).toEqual(['-1 CNY'])
   const { differences, examples } = await compare(input)
   expect(differences.entry).toBe(1)
   expect(examples).toContain('entry transfer transaction:bad:1:  -> -1 CNY')
   // Two currencies never make up for each other.
   const mixed = books({ rows: [row('r', '2026-01-10', 'transfer', 900)], legs: [leg('r', 'bank', '2026-01-10', -900), leg('r', 'card', '2026-01-10', 900, 'USD')] })
-  expect(lackOf(journal(mixed)[0].lines)).toEqual([['CNY', -900n], ['USD', 900n]])
+  expect(lacks(journal(mixed)[0])).toEqual(['-900 CNY', '900 USD'])
 })
 
 it('the written expected difference is the only one: two dates in two months', async () => {
   const input = books({ rows: [row('open', '2025-12-31', 'income', 5000), row('r', '2026-01-31', 'expense', -500)], legs: [leg('open', 'bank', '2025-12-31', 5000), leg('r', 'bank', '2026-02-02', -500)] })
   const { differences, expected } = await compare(input)
   expect([differences, expected]).toEqual([{}, 2])
-  expect(new JournalLedger(input).other({ from: '2026-01-01', to: '2026-01-31' }, ['timing'])).toBe(500n)
-  expect(new JournalLedger(input).other({ from: '2026-02-01', to: '2026-02-28' }, ['timing'])).toBe(-500n)
+  expect(Number(new JournalLedger(input).other({ from: '2026-01-01', to: '2026-01-31' }, ['timing']))).toBe(500)
+  expect(Number(new JournalLedger(input).other({ from: '2026-02-01', to: '2026-02-28' }, ['timing']))).toBe(-500)
+})
+
+it('moves nothing on a day that has not come yet', async () => {
+  clock('2026-03-20')
+  const input = books({ today: '2026-03-20', rows: [row('waits', '2026-03-18', 'transfer', 900), row('later', '2026-03-25', 'transfer', 70, { reason: 'outside_account' })],
+    legs: [leg('waits', 'bank', '2026-03-18', -900), leg('waits', 'in-transit', '2026-03-18', 900), leg('later', 'bank', '2026-03-25', -70), leg('later', 'in-transit', '2026-03-25', 70)] })
+  const entries = journal(input)
+  expect(entries.map(({ kind }) => kind)).toEqual(['transfer', 'transfer'])
+  expect((await new JournalLedger(input).netWorth('2026-03-31')).onTheWay).toEqual((await sumsOf(input).netWorth('2026-03-31')).onTheWay)
+  const { examples, expected } = await compare(input)
+  expect([examples, expected]).toEqual([[], 1])
+})
+
+it('rounds the cost of a part sale like the page', async () => {
+  const input = books({ positions: [holding([trade('o', 'opening', '2025-12-31', 0, 0), trade('b', 'buy', '2026-01-05', 3, 100), trade('s', 'sell', '2026-02-05', 1, 40)], ['2025-12-31'])] })
+  expect(journal(input).at(-1)!.lines.map(text)[0]).toBe('holding:fund -33 2026-02-05')
+  expect((await compare(input)).examples).toEqual([])
 })
 
 describe('a journal with a fault is noticed', () => {
@@ -189,7 +213,7 @@ describe('a journal with a fault is noticed', () => {
   ])('with every entry balanced, but %s', async (_, change) => {
     const input = full()
     const broken = journal(input).map(entry => ({ ...entry, lines: entry.lines.map(line => change(line, entry)) }))
-    for (const entry of broken) expect(lackOf(entry.lines)).toEqual([])
+    for (const entry of broken) expect(lacks(entry)).toEqual([])
     const result = await compare(input, broken)
     expect(result.differences.entry).toBeUndefined()
     expect(count(result)).toBeGreaterThan(0)
