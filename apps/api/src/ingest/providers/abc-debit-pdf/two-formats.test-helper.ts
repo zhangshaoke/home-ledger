@@ -79,5 +79,5 @@ export function twoFormats(own: Sample, other: Sample, card: string, days: { ear
     }
   })
 
-  return { unpack, read, rowsOf }
+  return { unpack, read, rowsOf, books }
 }
