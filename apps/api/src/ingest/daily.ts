@@ -29,13 +29,17 @@ export type CardItem = {
   mail?: BillRow
 }
 
+/** What a statement row does to the debt, in the words of the daily mail. */
+export const cardKind = ({ role, type, direction }: BillRow) =>
+  role === undefined ? type : direction === '支出' ? 'purchase' : /repayment$/.test(role) ? 'repayment' : 'refund'
+
 type Edge = { daily: CardItem; statement: CardItem; cost: number[] }
 
 /** How well a statement row fits a daily row. It is undefined when they cannot be the same payment. */
 function fit(daily: CardItem, statement: CardItem): number[] | undefined {
   const [a, b] = [daily.row, statement.row]
   const [mail, booked] = [a.card!, b.card!]
-  if (a.type !== b.type) return
+  if (a.type !== cardKind(b)) return
   const settled = mail.currency === booked.currency && a.cents === b.cents
   // A payment abroad can be billed in yuan. The statement then prints what the shop charged next to it.
   const charged = booked.originalCents === a.cents && (booked.originalCurrency ?? mail.currency) === mail.currency

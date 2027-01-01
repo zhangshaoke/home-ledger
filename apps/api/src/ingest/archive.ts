@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { ERR_ENCRYPTED, ERR_INVALID_PASSWORD, Uint8ArrayReader, ZipReader, type FileEntry } from '@zip.js/zip.js'
 import { IntakeError, PasswordRequired, type Statement } from './parser'
 import { parseDebitPdf } from './parsers/debit-pdf'
-import { find, findStored, read } from './providers/engine'
+import { find, findStored, read, readStored } from './providers/engine'
 import { readMail } from './providers/mail'
 import { readCsv, readXls, readXlsx, rowLimit } from './readers'
 
@@ -94,7 +94,7 @@ async function readTable(rows: string[][], csv: boolean, card?: string) {
   if (provider) return read(provider, doc, card)
   const known = findStored({ ...doc, csv })
   if (!known) throw new IntakeError('Unrecognized WeChat or Alipay statement header')
-  return known.read({ ...doc, csv })
+  return readStored(known, { ...doc, csv })
 }
 
 /** The last four digits of the cards that the owner named, by the hash of the file. */

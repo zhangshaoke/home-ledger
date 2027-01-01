@@ -260,8 +260,7 @@ function providerEvent(source: Source, row: BillRow): Event {
   const legs = [{ account, cents: into ? row.cents : -row.cents }]
   const reason = kind === 'refund' ? 'unlinked_refund' : kind !== 'transfer' ? null : row.role === 'investment' ? fundTransitReason : 'unknown_transfer_counterpart'
   if (kind === 'transfer') legs[into ? 'unshift' : 'push']({ account: transit, cents: into ? -row.cents : row.cents })
-  // The legs of an unclear row count as soon as the owner says that it is another payment.
-  return { kind, category, legs, ...(row.unclear ? { state: 'unresolved', reason: possiblySameReason } : { state: 'posted', reason }) }
+  return { kind, category, legs, state: 'posted', reason }
 }
 
 // Printed balances become snapshots. Ids with this prefix were read from a statement, others were typed in.
@@ -298,16 +297,39 @@ function* chunks<T>(values: T[], size = 48) {
 
 type Item = { record: Prisma.SourceRecordCreateManyInput & { id: string }; observation: Prisma.ObservationCreateManyInput }
 
-/** Stores the files of the folders in providers one after the other, because each of them can cover days of the next. */
-export async function applyProviders(db: Store, batchId: string, files: ParsedFile[], earlier: Earlier[]) {
-  const changed: string[] = []
+/** The record of every row of a file. Equal rows without a number are counted. */
+function recordsOf({ source, rows }: Pick<Statement, 'source' | 'rows'>, login?: Login) {
+  const occurrences = new Map<string, number>()
+  return rows.map(row => {
+    const sourceAccount = row.origin || isDebit(source) ? `${source}:${row.method}`
+      : row.card ? `${row.card.daily ? dailyPrefix : `${source}:`}${row.card.currency}:${row.method || 'billing'}` : login ?? source
+    // What the owner is asked about a row is no part of what it is.
+    const contentHash = digest(JSON.stringify({ ...row, unclear: undefined }))
+    const occurrence = (occurrences.get(contentHash) ?? 0) + 1
+    occurrences.set(contentHash, occurrence)
+    const id = digest(JSON.stringify([source, sourceAccount, row.providerId ? ['id', row.providerId] : ['content', contentHash, occurrence]]))
+    return { row, payload: JSON.stringify(row), record: { id, source, sourceAccount, providerId: row.providerId || null, contentHash: row.providerId ? id : contentHash, occurrence: row.providerId ? 1 : occurrence } }
+  })
+}
+
+/**
+ * Stores the files of banks. If a source comes in two formats, its files are stored one after the other, because each of them can
+ * cover days of the next.
+ */
+export async function applyBanks(db: Store, batchId: string, files: ParsedFile[], earlier: Earlier[]) {
+  const formats = (source: string) => new Set([...earlier, ...files.flatMap(({ statement }) => statement.provider ? [{ source: statement.source, provider: statement.provider.id }] : [])]
+    .flatMap(item => item.source === source ? [item.provider] : []))
+  const alone = files.filter(({ statement: { source, provider } }) => !provider || formats(source).size < 2)
+  const changed = await applyStatements(db, batchId, alone)
   const overlaps = new Map<string, Overlap>()
   for (const file of files) {
-    const { source, provider } = file.statement
-    const { rows, overlap } = await withholdCovered(db, file.statement, earlier, row => digest(JSON.stringify([source, `${source}:${row.method}`, ['id', row.providerId]])))
+    const { statement } = file
+    const { source, provider } = statement
+    if (alone.includes(file) || !provider) continue
+    const { rows, overlap } = await withholdCovered(db, statement, earlier, new Map(recordsOf(statement).map(({ row, record }) => [row, record.id])))
     if (overlap) overlaps.set(file.hash, overlap)
-    changed.push(...await applyStatements(db, batchId, [{ ...file, statement: { ...file.statement, rows } }]))
-    earlier.push({ source, provider: provider!.id, spans: provider!.spans })
+    changed.push(...await applyStatements(db, batchId, [{ ...file, statement: { ...statement, rows } }]))
+    earlier.push({ source, provider: provider.id, spans: provider.spans })
   }
   return { changed, overlaps }
 }
@@ -317,22 +339,10 @@ export async function applyStatements(db: Store, batchId: string, files: ParsedF
   const changed = new Map<Source, Set<string>>()
   for (const { hash, statement } of files) {
     const { source, exportedAt } = statement
-    const occurrences = new Map<string, number>()
     const pending = new Map<string, Item>()
-    for (const row of statement.rows) {
-      const sourceAccount = row.origin || isDebit(source) ? `${source}:${row.method}`
-        : row.card ? `${row.card.daily ? dailyPrefix : `${source}:`}${row.card.currency}:${row.method || 'billing'}` : login ?? source
-      const payload = JSON.stringify(row)
-      const contentHash = digest(payload)
-      const occurrence = (occurrences.get(contentHash) ?? 0) + 1
-      occurrences.set(contentHash, occurrence)
-      const key = row.providerId ? ['id', row.providerId] : ['content', contentHash, occurrence]
-      const id = digest(JSON.stringify([source, sourceAccount, key]))
-      const observed = observationId(hash, id, payload)
-      pending.set(observed, {
-        record: { id, source, sourceAccount, providerId: row.providerId || null, contentHash: row.providerId ? id : contentHash, occurrence: row.providerId ? 1 : occurrence },
-        observation: { id: observed, sourceRecordId: id, batchId, statementHash: hash, exportedAt, status: row.status, payload },
-      })
+    for (const { row, payload, record } of recordsOf(statement, login)) {
+      const id = observationId(hash, record.id, payload)
+      pending.set(id, { record, observation: { id, sourceRecordId: record.id, batchId, statementHash: hash, exportedAt, status: row.status, payload } })
     }
     const ids = changed.get(source) ?? new Set<string>()
     changed.set(source, ids)
@@ -644,12 +654,14 @@ async function reconcile(db: Store, source: Source, changed: Set<string>, login:
     const projected = row.origin ? providerEvent(source, row) : isCredit(source) ? cardEvent(row, item.conflict ?? (item.unconfirmed ? unconfirmedReason : null))
       : isDebit(source) ? debitEvent(source, row, item.conflict)
       : event(source, row, item.conflict, parent?.row, captured.has(item.id), creditCards)
+    // Its legs count as soon as the owner says that it is another payment.
+    if (row.unclear) Object.assign(projected, { state: 'unresolved', reason: possiblySameReason })
     const currency = row.card?.currency ?? 'CNY'
     // The mail writes the wallet or device into the merchant. A row that a statement alone knows stays as printed.
     const paid = item.mail || row.card?.daily ? payee(row.counterparty) : null
     const data = {
       card: item.mail?.method || projected.legs.flatMap(leg => cardDigits(leg.account) ?? [])[0] || null,
-      method: row.origin ? walletOf(row) : otherPayer(source, row.method) ?? (paid && (paid.method ?? (item.mail ? payee(item.mail.counterparty).method : null))),
+      method: (row.origin ? walletOf(row) : otherPayer(source, row.method)) ?? (paid && (paid.method ?? (item.mail ? payee(item.mail.counterparty).method : null))),
       originalCurrency: row.card?.originalCurrency ?? null,
       originalAmountCents: row.card?.originalCents === undefined ? null : BigInt(row.card.originalCents),
       kind: projected.kind, state: projected.state, reason: projected.reason,

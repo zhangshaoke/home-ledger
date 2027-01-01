@@ -31,8 +31,8 @@ export const isCredit = (source: string | undefined): source is CreditSource => 
 export const isDebit = (source: string | undefined): source is DebitSource => bankOf(source)?.product === 'debit'
 export const sourcesOf = (product: Product) => [...bySource].flatMap(([source, bank]) => bank.product === product ? [source] : [])
 export const debitSources = sourcesOf('debit') as DebitSource[]
-/** Whether the older importers made rows of this source. */
-export const hasStored = (source: string) => stored.some(item => item.source === source)
+/** The older format whose files cover the days of this source. */
+export const storedFormat = (source: string) => stored.find(item => item.source === source && item.product !== 'wallet' && !item.daily)?.id
 
 const joint = stored.find(item => item.oneBill)!
 /** The bank with one bill for all credit cards of a person. */
