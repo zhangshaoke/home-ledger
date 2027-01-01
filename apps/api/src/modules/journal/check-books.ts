@@ -1,8 +1,10 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
-import { open } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { copyFile, mkdtemp, open, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { checkSchema } from '../../database'
 import { PrismaClient } from '../../generated/client'
+import { migrate } from '../../migrate'
 import { version } from '../../version'
 import { hideLoans } from '../loans/books'
 import { compare, readBooks } from './compare'
@@ -32,13 +34,25 @@ async function running(path: string) {
  *
  *   pnpm --filter @ledger/api check-books FILE
  *
- * FILE is one of the daily backups. It is opened for reading only. No job, mail or request starts.
+ * FILE is one of the daily backups, also of an earlier version. It is only read: what is compared is a copy of it in a private temporary
+ * folder, which gets the tables of this version and is removed at the end. No job, mail or request starts.
  */
 async function main([file]: string[]) {
   if (!file) throw new Error(usage)
   const path = resolve(file)
   if (await running(path)) throw new Error(refused)
-  const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: 'file:' + path, readonly: true, fileMustExist: true }) })
+  const folder = await mkdtemp(join(tmpdir(), 'ledger-check-'))
+  try {
+    const copy = join(folder, 'copy.db')
+    await copyFile(path, copy)
+    await comparison(copy, migrate(copy).length)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
+async function comparison(copy: string, migrations: number) {
+  const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: 'file:' + copy, readonly: true, fileMustExist: true }) })
   try {
     await checkSchema(db)
     const all = await readBooks(db)
@@ -49,6 +63,7 @@ async function main([file]: string[]) {
     const { figures, differences, expected } = await compare(books, entries)
     const different = Object.values(differences).reduce((sum, count) => sum + count, 0)
     console.log(`Home Ledger ${version}`)
+    if (migrations) console.log(`New tables, on a temporary copy only: ${migrations} step${migrations > 1 ? 's' : ''}`)
     console.log(`Read: ${books.rows.length} payments, ${books.accounts.length} accounts, ${books.snapshots.length} balances, ${books.positions.length} holdings`)
     if (all.loans.list.length) console.log(`Left out: ${all.loans.list.length} loans`)
     console.log(`Entries: ${counted(entries.map(({ kind }) => kind))}`)
