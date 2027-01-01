@@ -24,8 +24,8 @@ export interface BillRow {
   /** What the row means to the bank. Only rows of a folder in providers have it, with the two below. */
   role?: Role
   balance?: number
-  /** which format and which line of the file it was read from */
-  origin?: { provider: string; line: number }
+  /** which format and which line of the file it was read from. asked: the file prints no card for it, so method is what the owner said. */
+  origin?: { provider: string; line: number; asked?: true }
   /** Another format of the same account may have booked this payment. Only the owner can tell. */
   unclear?: true
 }

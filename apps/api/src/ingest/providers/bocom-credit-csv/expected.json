@@ -1,0 +1,327 @@
+{
+  "source": "bocom_credit",
+  "exportedAt": "2026-01-26",
+  "rows": [
+    {
+      "providerId": "a251960327ad9a4df3ffcbbd48837801df7fa985ca69c444491a2ab73cc26308",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "退货",
+      "status": "posted",
+      "method": "",
+      "counterparty": "支付宝-示例面包店",
+      "description": "退货",
+      "direction": "收入",
+      "cents": 2580,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-06"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 2
+      }
+    },
+    {
+      "providerId": "2011ec0c9ce7b24fbd8f151daa0acedfa076f4edbe4641807958c90e6d27bfcd",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12",
+      "type": "信用卡还款",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "信用卡还款",
+      "direction": "收入",
+      "cents": 50000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-12"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "485759e5e97145e6d5fe38c8b6ea0a056b35687702019e4a5e11b2c827da3056",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-14",
+      "type": "刷卡金返还",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "刷卡金返还",
+      "direction": "收入",
+      "cents": 188,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-14"
+      },
+      "role": "reward",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "8e8b9f3e053fc4d3859a8b9a85784f863248820d10d0ffca50d461723c742291",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21",
+      "type": "红包还款",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "红包还款",
+      "direction": "收入",
+      "cents": 500,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "9d195dbf02509bc92ddcd1bb7572c9f240eb2ccfdaff9306b6a08ffcfcda84dc",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-24",
+      "type": "退货",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE STORE",
+      "description": "退货",
+      "direction": "收入",
+      "cents": 999,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-26"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "c5e523357bcdd0e8d2b260a16979edb2b1ca62b7dee1af35c728aa01647cb9ef",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "支付宝-示例面包店",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 2580,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-04"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "e6f9535e88b22f771428be3b2ccf6add8aa0ab5f6b682671cedf620ca48c79c5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "支付宝-示例面包店",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 2580,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-04"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "c1ec7af740f1ddeca7f46a233dfad37d13739cc6c277503a90eeee8257e737d2",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-07",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "微信支付（财付通）-示例平台商户",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 10000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "c49f6fccbec1fa06a99a38fe8d01f6ff2df7ce4c76966a60373ed4df9c258abc",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-09",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE Charge",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 4985,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-11",
+        "originalCurrency": "JPY",
+        "originalCents": 100000
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "d476b6f36a79ada9cc381ac42c9b9cc38cf62049b27cc0ea24228ea27a7f80ec",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-16",
+      "type": "分期扣款",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例分期",
+      "description": "分期扣款",
+      "direction": "支出",
+      "cents": 12345,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-16"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "74c17333c8d3cf0a7e9ea3821a75b102faa35bd8fdebfee141adb8bb4dd1ad10",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-19",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例超市有限公司",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 30000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-20"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "187fa75f218fca60dfc1ae81e69d3c5bc30d1db46671a96fd16294530c74332f",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-10",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE STORE",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 1999,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-11",
+        "originalCurrency": "EUR",
+        "originalCents": 1800
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "bocom-credit-csv",
+        "line": 13
+      }
+    }
+  ],
+  "parsed": 12,
+  "skipped": 0,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "bocom-credit-csv",
+    "source": "bocom_credit",
+    "spans": [
+      {
+        "account": "",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-04",
+        "to": "2026-01-21",
+        "wholeFrom": "2026-01-05",
+        "wholeTo": "2026-01-20"
+      },
+      {
+        "account": "",
+        "currency": "USD",
+        "by": "posted",
+        "from": "2026-01-11",
+        "to": "2026-01-26",
+        "wholeFrom": "2026-01-12",
+        "wholeTo": "2026-01-25"
+      }
+    ]
+  }
+}

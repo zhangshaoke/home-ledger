@@ -44,7 +44,7 @@ export async function planReplacement(tx: Tx, { hash, statement }: ParsedFile, e
   // The question about these rows had a payment of its own, which the other format's takes the place of.
   const asked = exchange.pairs.flatMap(({ row, asked }) => asked ? [ids.get(row)!] : [])
   const hidden = await hiddenIds(tx)
-  const shown: Replacement = { plan: '', kept: exchange.pairs.length + daily.size, added: exchange.added.length + exchange.settled.length, removed: [], hidden: 0 }
+  const shown: Replacement = { plan: '', kept: exchange.pairs.length + daily.size, added: exchange.added.length + exchange.questions.length + exchange.settled.length, removed: [], hidden: 0 }
   for (const batch of batched([...gone, ...asked])) {
     for (const row of await tx.transaction.findMany({ where: { sourceRecordId: { in: batch } }, orderBy: [{ effectiveAt: 'asc' }, { id: 'asc' }] })) {
       const lost = await saidAbout(tx, row.id)
@@ -55,8 +55,8 @@ export async function planReplacement(tx: Tx, { hash, statement }: ParsedFile, e
   }
   shown.removed.sort((a, b) => a.date.localeCompare(b.date))
   // The owner agrees to this and to nothing else. Whatever changes in between is shown first.
-  const { pairs, added, settled, removed } = exchange
-  shown.plan = digest(JSON.stringify([hash, pairs.map(({ row, from }) => [ids.get(row), from]), [added, settled].map(rows => rows.map(row => ids.get(row))), removed, [...daily], shown]))
+  const { pairs, added, questions, settled, removed } = exchange
+  shown.plan = digest(JSON.stringify([hash, pairs.map(({ row, from }) => [ids.get(row), from]), [added, questions, settled].map(rows => rows.map(row => ids.get(row))), removed, [...daily], shown]))
   return { ...exchange, ids, daily, shown }
 }
 
@@ -100,9 +100,9 @@ async function countReplaced(tx: Tx, records: string[], removed: Set<string>) {
   }
 }
 
-/** Returns the changed transactions. */
+/** Returns the changed transactions. answered: how many questions of the file are gone. */
 export async function replaceFormat(tx: Tx, batchId: string, file: ParsedFile, plan: Plan, earlier: Earlier[]) {
-  const { ids, pairs, added, settled, removed, daily } = plan
+  const { ids, pairs, added, questions, settled, removed, daily } = plan
   const { statement } = file
   const { source } = statement
   const others = new Set<string>()
@@ -126,8 +126,10 @@ export async function replaceFormat(tx: Tx, batchId: string, file: ParsedFile, p
       await tx.observation.upsert({ where: { id: now.id }, create: now, update: {} })
     }
   }
-  const fresh = new Set([...pairs.map(pair => pair.row), ...added])
-  await storeRows(tx, batchId, file, recordsOf(statement).filter(({ row }) => fresh.has(row)))
+  const fresh = new Set([...pairs.map(pair => pair.row), ...added, ...questions])
+  const unclear = new Set(questions)
+  await storeRows(tx, batchId, file, recordsOf(statement).filter(({ row }) => fresh.has(row))
+    .map(item => unclear.has(item.row) ? { ...item, payload: JSON.stringify({ ...item.row, unclear: true }) } : item))
   for (const { row, from } of pairs) {
     const id = ids.get(row)!
     await tx.transaction.update({ where: { sourceRecordId: from }, data: { sourceRecordId: id } })
@@ -149,5 +151,5 @@ export async function replaceFormat(tx: Tx, batchId: string, file: ParsedFile, p
   changed.push(...left, ...await rebuildRows(tx, left))
   // The same count as after an import, for the days that stay with the other format.
   const { overlap } = await withholdCovered(tx, statement, earlier, ids)
-  return { changed, overlap, answered: settled.length + pairs.filter(pair => pair.asked).length }
+  return { changed, overlap, answered: settled.length + pairs.filter(pair => pair.asked).length - questions.length }
 }

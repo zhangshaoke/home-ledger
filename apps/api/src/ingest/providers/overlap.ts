@@ -2,7 +2,7 @@ import type { Prisma } from '../../generated/client'
 import { merchant, sameMerchant } from '../../modules/matching/names'
 import type { BillRow, Statement } from '../parser'
 import { hadBalance } from '../parsers/debit'
-import { isDebit, storedFormat } from './index'
+import { isDebit, oneBill, storedFormat } from './index'
 import { addDays } from './values'
 
 /** The days of one account in one file. The days from wholeFrom to wholeTo are complete, the others perhaps not. */
@@ -51,7 +51,13 @@ function relation(source: string, a: BillRow, b: BillRow) {
 }
 
 const currencyOf = (row: BillRow) => row.card?.currency ?? 'CNY'
-const key = (row: BillRow) => JSON.stringify([row.method, row.date.slice(0, 10), row.direction, row.cents, currencyOf(row)])
+const isCard = (source: string) => source.endsWith('_credit')
+/** All cards of this bank are one account, and its mail prints none for a repayment. */
+const joint = (source: string) => source === oneBill.source
+const unprinted = (row: BillRow) => !row.method || row.origin?.asked === true
+const sameCard = (source: string, a: BillRow, b: BillRow) => a.method === b.method || joint(source) && (unprinted(a) || unprinted(b))
+const ofAccount = (source: string, row: BillRow) => (span: Span) => (joint(source) || span.account === row.method) && span.currency === currencyOf(row)
+const key = (row: BillRow) => JSON.stringify([row.date.slice(0, 10), row.direction, row.cents, currencyOf(row)])
 type Booked = { row: BillRow; unclear: boolean; sameFormat: boolean }
 
 /** The rows of the same bank in the books from the first day of these, by their record. */
@@ -73,18 +79,24 @@ async function bookedRows(db: Prisma.TransactionClient, provider: NonNullable<St
   return known
 }
 
-/** The booked row of another format for each of these rows that has one. Each is used once, and a proven pair comes first. */
-function pairUp(source: string, rows: BillRow[], known: Map<string, Booked>, own: Set<string>) {
+type Found = 'same' | 'unclear' | 'other card'
+/**
+ * The booked row of another format for each of these rows that has one. Each is used once, and a proven pair comes first.
+ * A bill can have rows of several cards. If one of the two formats does not print the card, the owner has named one for all of them,
+ * so a row can have its equal on another card. Rows outside of near look only for that.
+ */
+function pairUp(source: string, rows: BillRow[], known: Map<string, Booked>, own: Set<string>, near: (row: BillRow) => boolean) {
   const free = new Map<string, { id: string; row: BillRow }[]>()
   for (const [id, { row, sameFormat }] of known) {
     if (own.has(id) || sameFormat) continue
     free.set(key(row), [...free.get(key(row)) ?? [], { id, row }])
   }
-  const found = new Map<BillRow, { id: string; as: 'same' | 'unclear' }>()
-  for (const as of ['same', 'unclear'] as const) for (const row of rows) {
+  const found = new Map<BillRow, { id: string; as: Found }>()
+  for (const as of ['same', 'unclear', 'other card'] as const) for (const row of rows) {
     if (found.has(row)) continue
     const equal = free.get(key(row)) ?? []
-    const at = equal.findIndex(booked => relation(source, row, booked.row) === as)
+    const at = equal.findIndex(({ row: booked }) => as === 'other card' ? isCard(source) && !sameCard(source, row, booked) && (unprinted(row) || unprinted(booked))
+      : near(row) && sameCard(source, row, booked) && relation(source, row, booked) === as)
     if (at >= 0) found.set(row, { id: equal.splice(at, 1)[0].id, as })
   }
   return { found, left: [...free.values()].flat() }
@@ -93,6 +105,7 @@ function pairUp(source: string, rows: BillRow[], known: Map<string, Booked>, own
 /**
  * Takes out the rows that another format of the same account covers. On a day that the other file covers completely, no row is
  * booked. On any other of its days each row looks for its equal in the books, and is booked if there is none.
+ * A row whose equal is on another card is asked, never booked twice and never left out.
  * Rows that are in the books under their own id are left alone. Call it before the rows are stored.
  */
 export async function withholdCovered(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<{ rows: BillRow[]; overlap?: Overlap }> {
@@ -101,7 +114,7 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
   const spans = earlier.filter(item => item.source === provider.source && item.provider !== provider.id).flatMap(item => item.spans)
   if (!spans.length) return { rows }
   const byPosting = provider.spans.every(span => span.by === 'posted')
-  const credit = provider.source.endsWith('_credit')
+  const credit = isCard(provider.source)
   const known = await bookedRows(db, provider, rows)
   const overlap: Overlap = { rows: 0, unmatched: 0, unclear: 0 }
   const unclear = new Set<BillRow>()
@@ -112,14 +125,15 @@ export async function withholdCovered(db: Prisma.TransactionClient, statement: S
       if (stored.unclear) unclear.add(row)
       return []
     }
-    const covered = Math.max(0, ...spans.filter(span => span.account === row.method && span.currency === currencyOf(row)).map(span => cover(span, row, byPosting, credit)))
-    return covered ? [{ row, covered }] : []
+    const covered = Math.max(0, ...spans.filter(ofAccount(provider.source, row)).map(span => cover(span, row, byPosting, credit)))
+    return [{ row, covered }]
   })
-  const { found } = pairUp(provider.source, open.map(item => item.row), known, new Set(ids.values()))
+  const near = new Set(open.flatMap(item => item.covered ? [item.row] : []))
+  const { found } = pairUp(provider.source, open.map(item => item.row), known, new Set(ids.values()), row => near.has(row))
   const withheld = new Set<BillRow>()
   for (const { row, covered } of open) {
     const as = found.get(row)?.as
-    if (covered === 2 || as === 'same') {
+    if (as === 'same' || covered === 2 && as !== 'other card') {
       withheld.add(row)
       overlap.rows++
       if (!as) overlap.unmatched++
@@ -139,6 +153,8 @@ export interface Exchange {
   /** a row of the file, and the record of another format with the same payment. asked: the row was booked with a question. */
   pairs: { row: BillRow; from: string; asked: boolean }[]
   added: BillRow[]
+  /** added with a question, because its equal is on a card that this file says nothing about */
+  questions: BillRow[]
   /** booked with a question that has no second side any more */
   settled: BillRow[]
   /** records of the other format that the file does not have */
@@ -147,18 +163,22 @@ export interface Exchange {
 export async function exchangeFor(db: Prisma.TransactionClient, statement: Statement, earlier: Earlier[], ids: Map<BillRow, string>): Promise<Exchange> {
   const { rows } = statement
   const provider = statement.provider!
-  const credit = provider.source.endsWith('_credit')
+  const credit = isCard(provider.source)
   const posted = earlier.every(item => item.source !== provider.source || item.provider === provider.id || item.spans.every(span => span.by === 'posted'))
-  const whole = (row: BillRow) => provider.spans.some(span => span.account === row.method && span.currency === currencyOf(row) && cover(span, row, posted, credit) === 2)
+  const whole = (row: BillRow) => provider.spans.filter(ofAccount(provider.source, row)).some(span => cover(span, row, posted, credit) === 2)
   const known = await bookedRows(db, provider, rows)
   const asked = (row: BillRow) => known.get(ids.get(row)!)?.unclear === true
-  const open = rows.filter(row => !known.has(ids.get(row)!) || asked(row) && whole(row))
-  const { found, left } = pairUp(provider.source, open, known, new Set(ids.values()))
-  // A pair is taken as a whole, also when only one of its two days is complete.
+  const open = rows.filter(row => !known.has(ids.get(row)!) || asked(row))
+  const { found, left } = pairUp(provider.source, open, known, new Set(ids.values()), () => true)
+  // A pair is taken as a whole, also when only one of its two days is complete. An equal on another card counts as the pair only if
+  // the file has all payments of that card on the day, because then the other row cannot stay. Otherwise it is still a question.
   const pairs = open.flatMap(row => {
-    const from = found.get(row)?.id
-    return from && (whole(row) || whole(known.get(from)!.row)) ? [{ row, from, asked: asked(row) }] : []
+    const pair = found.get(row)
+    if (!pair || !whole(known.get(pair.id)!.row) && (pair.as === 'other card' || !whole(row))) return []
+    return [{ row, from: pair.id, asked: asked(row) }]
   })
   const alone = open.filter(row => !found.has(row) && whole(row))
-  return { pairs, added: alone.filter(row => !asked(row)), settled: alone.filter(asked), removed: left.filter(item => whole(item.row)).map(item => item.id) }
+  const paired = new Set(pairs.map(pair => pair.row))
+  const questions = open.filter(row => found.get(row)?.as === 'other card' && !paired.has(row) && !asked(row) && whole(row))
+  return { pairs, added: alone.filter(row => !asked(row)), questions, settled: alone.filter(asked), removed: left.filter(item => whole(item.row)).map(item => item.id) }
 }

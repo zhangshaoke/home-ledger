@@ -8,6 +8,6 @@
 - **Signs:** the file prints what is owed. Money back is below zero.
 - **Abroad:** 「交易地金额」 names the country, such as 10.00(US), and no currency. Nothing is guessed: if it is another amount than the one in yuan, it goes into the note.
 - **Accounts:** the bank has one bill for all cards of a person, so the rows of every card are in the one account, as with the mail.
-- **The mail of this account** (`cmb-credit-mail`) is older than this folder. Its rows have other ids, so days in both files follow the coverage rule. The daily mail is confirmed by either of them.
+- **The mail of this account** (`cmb-credit-mail`) is older than this folder. Its rows have other ids, so days in both files follow the coverage rule. A row that prints no card in one of them, such as a repayment, is compared with the rows of every card. The daily mail is confirmed by either of them.
 
 **Real statement:** none read yet. Column names and words come from double-entry-generator.

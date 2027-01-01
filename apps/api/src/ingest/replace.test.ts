@@ -98,6 +98,20 @@ describe('the days of one format from another one', () => {
     await expect(it.imports.replacement('../x', 'x')).rejects.toThrow('Not Found')
   })
 
+  test('a repayment that prints a card in one format only is one payment, in both directions', async () => {
+    const it = await books()
+    const printed = (card: string) => one.map(([paid, posted, name, cents]): Row => [paid, posted, name, cents, cents < 0 ? card : '8848'])
+    await it.upload(bill(printed('')))
+    const file = csv([before, ...printed('8848'), after])
+    await it.upload(file)
+    const all = await it.payments()
+    for (const next of [file, bill(printed('')), file]) {
+      expect(await it.replace(next)).toMatchObject({ kept: 6, added: 0, removed: [], overlap: undefined })
+      expect(await it.payments()).toEqual(all)
+    }
+    await whole(it)
+  })
+
   test('the books are compared again after it, once its rows are in, and not when it is refused', async () => {
     const it = await books()
     await it.upload(bill([...one, ['01/09', '01/10', '示例书店', 700]]))
