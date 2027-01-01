@@ -1,6 +1,6 @@
 import type {
   Account, AccountDetail, AccountsOverview, AccountSummary, Amount, CategoryDetail, CategoryNode, CategorySummary,
-  InboxItem, Overview, Person, Rule, Settings, SnapshotResult, TransactionsPage, TransactionView,
+  InboxItem, Overview, PaymentFlow, Person, Rule, Settings, SnapshotResult, TransactionsPage, TransactionView,
 } from '@ledger/shared'
 
 type Check<T> = (value: unknown) => T
@@ -40,7 +40,7 @@ const point = shape<{ month: string; value: Amount }>({ month: str, value: amoun
 const kpi = { value: amount, changeRate: rate, series: list(point) }
 const channel = oneOf('wechat', 'alipay', 'cmb_credit', 'manual')
 const account = shape<Account>({ id: str, name: str, kind: str, mode: str })
-const transaction = shape<TransactionView>({
+const row = shape<Omit<TransactionView, 'flow'>>({
   id: str, effectiveAt: str, kind: str, state: str, reason: text, counterparty: str, description: str,
   category: text, amountCents: int, currency: str,
   postings: list(shape({ accountId: str, account, amountCents: int, currency: str, effectiveAt: str })),
@@ -49,6 +49,10 @@ const transaction = shape<TransactionView>({
   originalCurrency: text, originalAmountCents: maybeCents,
   mergedCopies: list(shape({ id: str, channel, counterparty: str, effectiveAt: str, amountCents: int })),
 })
+const transaction: Check<TransactionView> = value => {
+  const { flow, ...rest } = value as TransactionView
+  return { ...row(rest), ...(flow !== undefined && { flow: shape<PaymentFlow>({ from: list(str), to: list(str) })(flow) }) }
+}
 const group = oneOf('bank', 'platform', 'credit', 'invest')
 const accountSummary = shape<AccountSummary>({
   id: str, name: str, personId: oneOf(1, 2), group, institution: text, last4: text, mode: oneOf('auto', 'semi', 'manual'),

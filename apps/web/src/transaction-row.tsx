@@ -44,6 +44,9 @@ export function EntryAccounts({ entry }: { entry: TransactionView }) {
     <Fragment key={key}>{i > 0 && (entry.kind === 'transfer' ? ' → ' : ' / ')}{name}<PersonTag person={person} /></Fragment>)}</> : <>—</>
 }
 
+/** From where to where the money went. Nothing while the figures come from the old sums. */
+export const flowText = ({ flow }: TransactionView) => flow && `${flow.from.join('、')} → ${flow.to.join('、')}`
+
 export function EntryAmount({ entry, account }: { entry: TransactionView; account?: string }) {
   const { postings, kind, state, amountCents, currency } = entry
   const legs = account ? postings.filter(leg => leg.accountId === account && leg.currency === currency) : []
@@ -87,6 +90,7 @@ export function TransactionRow({ entry, actions, hidden = false }: { entry: Tran
         <strong>{name}</strong><EntryAmount entry={entry} />
       </button>
       <strong className={styles.desktopEntry}>{name}</strong>
+      {entry.flow && <small className={`${styles.detail} ${styles.entryFlow}`}>{flowText(entry)}</small>}
       {description && description !== counterparty && <small className={`${styles.detail} ${styles.entryExtra}`}>{description}</small>}
     </td>
     <td data-label="账户" className={styles.transactionAccount}><EntryAccounts entry={entry} />

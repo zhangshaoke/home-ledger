@@ -11,6 +11,7 @@ import { nodes } from '../categories/taxonomy'
 import { transactionViews, visibleId } from '../categories/transaction-view'
 import { hiddenIds, isHidden, requireVisible } from '../hidden/hidden'
 import { isDay, shiftDay } from '../investments/dates'
+import { paymentFlows } from '../journal/flow'
 import { isAdded } from '../matching/added'
 import { groupOf, type LedgerMetrics, monthEnd, monthOffset, shanghaiToday } from '../metrics/metrics.service'
 import { names, paymentEvidence, periodGaps, plain, type Range, sourceNames, statementCoverage, uncovered, yuan } from './answers'
@@ -239,7 +240,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
     })
 
   tool('get_transaction', 'Everything about one payment',
-    'One payment with every copy of it: which source and file each came from, what was merged and by whom, the accounts it moves, what was corrected and by whom, its category and note, its refunds, and what AI tools changed. Use it before correcting anything.',
+    'One payment with every copy of it: which source and file each came from, what was merged and by whom, the accounts it moves, from where to where the money went, what was corrected and by whom, its category and note, its refunds, and what AI tools changed. Use it before correcting anything.',
     { id: z.string().min(1).max(200).describe('id from list_transactions.') },
     async ({ id: reference }) => {
       const { root } = await findPayment(db, reference)
@@ -258,6 +259,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
       const byId = new Map(stored.map(item => [item.id, item]))
       const logins = await loginNames(db, stored.flatMap(({ sourceRecord }) => sourceRecord && isWallet(sourceRecord.source) ? sourceRecord.sourceAccount : []))
       const evidence = await paymentEvidence(db, ids)
+      const flow = (await paymentFlows(db, [root])).get(root)
       const own = ownNames(ledger)
       const by = (table: string, key: string) => changes.filter(change => !change.undoneAt && (JSON.parse(change.rows) as { table: string; key: string }[]).some(item => item.table === table && item.key === key)).at(-1)?.tokenName
       const parent = entry.kind === 'refund' ? byId.get(root)!.parentId : null
@@ -266,6 +268,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
         ...head({ from: row.date, to: row.date }, 'Money out is negative, money in is positive.'),
         payment: { ...row, note: entry.note === null ? null : plain(entry.note), open_question: entry.reason,
           category_from: entry.categorySource === 'user' ? by('transaction_annotations', root) ?? 'owner' : entry.categorySource },
+        ...(flow && { from: flow.from.map(plain), to: flow.to.map(plain) }),
         moves: entry.postings.map(leg => ({ account: plain(accountLabel(leg.account)), amount: yuan(leg.amountCents), currency: leg.currency, date: leg.effectiveAt.slice(0, 10) })),
         copies: ids.map(id => {
           const item = byId.get(id)!

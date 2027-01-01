@@ -43,7 +43,11 @@ export interface TransactionView extends LedgerEntry {
   originalAmountCents: number | null
   /** copies from other sources merged into this event. Copies never appear as their own rows. */
   mergedCopies: { id: string; channel: Channel; counterparty: string; effectiveAt: string; amountCents: number }[]
+  /** only in the list of payments, and only while the figures come from the journal. Missing when nothing moved. */
+  flow?: PaymentFlow
 }
+/** Names of accounts and categories, and words such as 在途 and 账本以外. */
+export interface PaymentFlow { from: string[]; to: string[] }
 export type Channel = 'wechat' | 'alipay' | 'cmb_credit' | 'cmb_debit' | 'cgb_debit' | 'manual'
 /** One of the two people of the books. Not a login: both see the same page. */
 export type PersonId = 1 | 2

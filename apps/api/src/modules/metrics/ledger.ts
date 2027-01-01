@@ -86,22 +86,29 @@ function money(entry: Entry) {
 const abs = (n: bigint) => n < 0n ? -n : n
 const isSpend = (kind: string) => kind === 'expense' || kind === 'refund' || kind === 'fee'
 
-/** The visible payments, the legs of the posted ones, the accounts and every known balance. */
-export const readRows = (db: Prisma.TransactionClient) => Promise.all([
+/** The visible payments and the legs of the posted ones, all of them or some. */
+export const readPayments = (db: Prisma.TransactionClient, ids?: string[]) => Promise.all([
   db.$queryRaw<Entry[]>`
     SELECT t.id, t.counterparty, t.description, t.effectiveAt AS date, ${kindSql} AS kind, ${principalSql} AS principal, t.state, t.reason, t.parentId, t.amountCents AS cents, t.currency,
       ${categoryIdSql} AS categoryId, (SELECT source FROM source_records WHERE id = t.sourceRecordId) AS source,
       (SELECT sourceAccount LIKE 'cmb_daily:%' FROM source_records WHERE id = t.sourceRecordId) AS daily, ${isHidden} AS hidden
-    FROM transactions t ${categoryJoins} WHERE t.mergedIntoId IS NULL ORDER BY t.effectiveAt DESC, t.id
+    FROM transactions t ${categoryJoins} WHERE t.mergedIntoId IS NULL ${some(ids)} ORDER BY t.effectiveAt DESC, t.id
   `,
   db.$queryRaw<Leg[]>`
     SELECT p.accountId, p.transactionId, p.effectiveAt AS date, p.amountCents AS cents, p.currency
     FROM postings p JOIN transactions t ON t.id = p.transactionId
-    WHERE t.state = 'posted' AND t.mergedIntoId IS NULL
+    WHERE t.state = 'posted' AND t.mergedIntoId IS NULL ${some(ids)}
   `,
-  db.account.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] }).then(accounts => withPeople(db, accounts)),
-  db.balanceSnapshot.findMany({ orderBy: { effectiveAt: 'asc' } }),
 ])
+const some = (ids?: string[]) => ids ? Prisma.sql`AND t.id IN (${Prisma.join(ids)})` : Prisma.empty
+
+export const readAccounts = (db: Prisma.TransactionClient) => db.account.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] }).then(accounts => withPeople(db, accounts))
+
+/** The payments, the accounts and every known balance. */
+export async function readRows(db: Prisma.TransactionClient) {
+  const [[rows, legs], accounts, snapshots] = await Promise.all([readPayments(db), readAccounts(db), db.balanceSnapshot.findMany({ orderBy: { effectiveAt: 'asc' } })])
+  return [rows, legs, accounts, snapshots] as const
+}
 
 export class LedgerMetrics {
   readonly legs = new Map<string, Leg[]>()

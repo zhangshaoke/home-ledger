@@ -73,7 +73,10 @@ it.each(Object.entries(households))('every page, finding and answer is the same 
         for (const input of inputs) {
           const { text, isError } = await tool.answer(tool.input.parse(input))
           expect([tool.name, isError]).toEqual([tool.name, undefined])
-          result[`${tool.name} ${JSON.stringify(input)}`] = JSON.parse(text)
+          const { from, to, ...answer } = JSON.parse(text) as Record<string, unknown>
+          // Only the journal knows from where to where a payment went.
+          expect([tool.name, Boolean(from && to)]).toEqual([tool.name, tool.name === 'get_transaction' && source === 'journal'])
+          result[`${tool.name} ${JSON.stringify(input)}`] = answer
         }
       }
       return result

@@ -12,6 +12,7 @@ import { assignCounterparts } from '../matching/counterparts'
 import { ledgerTools, type LedgerServices } from '../mcp/tools'
 import { amount, MetricsService, type MetricsPorts } from '../metrics/metrics.service'
 import { expectSameBooks } from './compare.test-helper'
+import { chooseFigures } from './source'
 
 let root: string
 let db: Awaited<ReturnType<typeof connect>>
@@ -348,5 +349,51 @@ describe('a payment that does not balance, 未平', () => {
     await expect(inbox().act('open_entry:short', { action: 'acknowledge' })).rejects.toThrow()
     expect((await inbox('sums').list()).filter(item => item.type === 'open_entry')).toEqual([])
     expect((await from('sums').overview('month', '2026-03')).netWorth.bridge).toMatchObject({ named: [], unexplained: { cents: -1 } })
+  })
+})
+
+describe('the detail of a payment', () => {
+  const folder = process.env.LEDGER_DATA_DIR
+  beforeEach(() => { process.env.LEDGER_DATA_DIR = join(root, 'figures') })
+  afterEach(async () => {
+    if (folder === undefined) delete process.env.LEDGER_DATA_DIR
+    else process.env.LEDGER_DATA_DIR = folder
+    await rm(join(root, 'figures'), { recursive: true, force: true })
+  })
+  const flows = async () => Object.fromEntries((await new CategoriesService(db).transactions({})).entries.map(({ id, flow }) => [id, flow && `${flow.from.join('、')} → ${flow.to.join('、')}`]))
+
+  it('shows from where to where the money went', async () => {
+    await db.account.createMany({ data: [{ id: 'card', name: 'Card', kind: 'liability' }, { id: 'twin', name: 'Bank', kind: 'bank' }, { id: 'cash', name: 'Cash', kind: 'bank', mode: 'manual' }] })
+    await pay('meal', '2026-03-01', 'expense', 100, { legs: [['card', -100]] })
+    await choose('meal', 'food-1')
+    await pay('new', '2026-03-02', 'expense', 100)
+    await pay('fee', '2026-03-02', 'fee', 3)
+    await pay('wage', '2026-03-03', 'income', 1000)
+    await choose('wage', 'work-1')
+    await pay('back', '2026-03-04', 'refund', 40, { parentId: 'meal', legs: [['card', 40]] })
+    await pay('repaid', '2026-03-05', 'transfer', 60, { legs: [['bank', -60], ['card', 60, '2026-03-06']] })
+    await pay('same name', '2026-03-05', 'transfer', 60, { legs: [['bank', -60], ['twin', 60]] })
+    await pay('two cards', '2026-03-05', 'expense', 60, { legs: [['bank', -20], ['card', -40]] })
+    await pay('pocket', '2026-03-05', 'transfer', 60, { legs: [['bank', -60], ['bank', 60]] })
+    await pay('late', '2026-03-31', 'expense', 50, { legs: [['card', -50, '2026-04-02']] })
+    await pay('by hand', '2026-03-06', 'expense', 50, { legs: [['cash', -50]] })
+    await transfer('taken out', '2026-03-06', 50, 'cash')
+    await pay('nobody', '2026-03-07', 'expense', 50, { legs: [] })
+    await pay('loan', '2026-03-08', 'expense', 50)
+    await choose('loan', 'transfer-3')
+    await transfer('outside', '2026-03-09', 50, 'in-transit', { reason: 'outside_account' })
+    await transfer('old', '2026-03-09', 50)
+    await transfer('recent', '2026-04-08', 50)
+    await pay('void', '2026-03-09', 'expense', 50, { state: 'voided', legs: [] })
+    await pay('bought', '2026-03-10', 'expense', 100)
+    await pay('sold', '2026-03-20', 'income', 50)
+    await holding([['opening', '2026-02-01', 1, 100], ['buy', '2026-03-12', 1, 100, 0, 'bought'], ['sell', '2026-03-19', 0.5, 50, 0, 'sold']])
+    expect(await flows()).toEqual({
+      meal: 'Card → 正餐', new: 'Bank → 待分类', fee: 'Bank → 手续费', wage: '工资 → Bank', back: '正餐 → Card', repaid: 'Bank → Card', 'same name': 'Bank → Bank', 'two cards': 'Bank、Card → 待分类',
+      pocket: undefined, late: 'Card → 待分类', 'by hand': 'Cash → 待分类', 'taken out': 'Bank → Cash', nobody: '账户不明 → 待分类', loan: 'Bank → 还贷款本金', outside: 'Bank → 账本以外', old: 'Bank → 账本以外',
+      recent: 'Bank → 在途', void: undefined, bought: 'Bank → Broker', sold: 'Broker → Bank',
+    })
+    await chooseFigures('sums')
+    expect(new Set(Object.values(await flows()))).toEqual(new Set([undefined]))
   })
 })
