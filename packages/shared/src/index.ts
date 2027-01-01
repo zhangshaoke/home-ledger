@@ -81,7 +81,7 @@ export interface Replacement {
   hidden: number
 }
 /** GET /api/imports/daily . The mails 每日信用管家, which GET /api/imports leaves out. batches has the newest days, at most 100. */
-export interface DailyImports { total: number; failed: number; batches: ImportBatch[] }
+export interface DailyImports { /** what the page calls these mails */ name: string; total: number; failed: number; batches: ImportBatch[] }
 
 /** The name of an account in a text that has no room for a tag. */
 export const accountLabel = ({ name, person }: { name: string; person?: string }) => person ? `${name}（${person}）` : name

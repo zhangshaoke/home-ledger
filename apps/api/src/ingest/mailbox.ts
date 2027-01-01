@@ -8,7 +8,7 @@ import type { Intake } from '../ports'
 import { compressedLimit, digest, parseTimeoutMs } from './archive'
 import { createClient, enterMailbox, leaveMailbox, MailboxError } from './mailbox-connection'
 import type { MailContent, Senders } from './mailbox-parser'
-import { dailyFile } from './providers/cmb-credit-daily/stored'
+import { dailyMail, mailRoutes } from './providers/index'
 import type { MailboxFound } from './mailbox-settings'
 
 const day = 86_400_000
@@ -31,10 +31,10 @@ export function mailboxConfig(env = process.env): MailboxConfig | undefined {
   const port = Number(env.LEDGER_IMAP_PORT ?? 993)
   const lookbackDays = Number(env.LEDGER_IMAP_LOOKBACK_DAYS ?? 90)
   const senders: MailboxConfig['senders'] = {}
-  for (const [provider, name] of [['wechat', 'WECHAT'], ['alipay', 'ALIPAY'], ['cmb', 'CMB'], ['cmbDaily', 'CMB_DAILY']] as const) {
-    const address = env[`LEDGER_IMAP_${name}_FROM`]?.trim().toLowerCase()
+  for (const route of mailRoutes) {
+    const address = env[`LEDGER_IMAP_${route.env}_FROM`]?.trim().toLowerCase()
     if (address && !/^[^\s<>@]+@[^\s<>@]+$/.test(address)) throw new Error('Invalid sender configuration')
-    if (address) senders[provider] = address
+    if (address) senders[route.key] = address
   }
   if (!user || !pass || !Number.isInteger(port) || port < 1 || port > 65535 || !Object.keys(senders).length ||
     !Number.isInteger(lookbackDays) || lookbackDays < 1 || lookbackDays > 3650) {
@@ -191,7 +191,7 @@ export class MailboxJob {
           const result = await this.intake.receive(filename, Buffer.from(bytes))
           if (result.status === 'pending') return
           waiting ||= ['waiting_password', 'waiting_login', 'waiting_card'].includes(result.status)
-          if (result.status === 'rejected') return this.failed(found, key, existing, filename === dailyFile ? 'daily_failed' : 'intake_failed')
+          if (result.status === 'rejected') return this.failed(found, key, existing, filename === dailyMail.file ? 'daily_failed' : 'intake_failed')
         }
       } catch (error) {
         if ((error as { getStatus?: () => number })?.getStatus?.() === 409) {

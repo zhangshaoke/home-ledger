@@ -215,7 +215,7 @@ export function fixtureServer() {
     }
     if (path === '/imports') return { body: empty ? [] : currentBatches }
     if (isReplacement.test(path)) return { body: replacement }
-    if (path === '/imports/daily') return { body: empty ? { total: 0, failed: 0, batches: [] } : dailyImports }
+    if (path === '/imports/daily') return { body: empty ? { ...dailyImports, total: 0, failed: 0, batches: [] } : dailyImports }
     if (path === '/inbox') return { body: empty ? [] : queue }
     if (path === '/rules') return { body: rules }
     if (path === '/settings') return { body: settings }

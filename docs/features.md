@@ -28,6 +28,18 @@ Bank statements also differ in this:
 
 **Daily mails and the monthly statement are merged automatically.** Categories, notes, merges and hiding that you changed are kept. Transactions that are still missing in the monthly statement after the billing period has ended go to 「待处理」 (To do), where you confirm whether they were charged. Days whose mail was missed are filled in from the monthly statement.
 
+### Two files of one account
+
+One card can come in two kinds of files, such as a mail and a CSV. Days that are in the books are not booked again. The later file is kept unbooked, and its import record says how many rows that were.
+
+To use the later file, press 「改用这份账单」 (Use this statement instead). The ledger first tells you what will change, and changes it only after you confirm:
+
+- Transactions that both files have take the words of the new one. Categories, notes, merges and hiding are kept
+- Transactions that only the new file has are booked
+- Transactions that the new file does not have are removed from the books. Their category, note or merge is lost, so every one of them is listed
+
+Only the days that the file has completely are replaced. The first and the last day of a CSV may be incomplete and stay as they are. You can go back in the import record of the first file, but what was lost does not return. A file with a password for opening cannot replace another one.
+
 ## To do
 
 In 「待处理」 (To do) the ledger asks you what it cannot decide by itself. It is at the bottom of the 「导入」 (Import) page, and the top right of 「总览」 (Overview) also shows how many items are open.

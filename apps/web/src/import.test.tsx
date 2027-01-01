@@ -26,7 +26,7 @@ it('lists all daily mails as one entry with their days beside the other imports'
   expect(html).toContain('一笔都没有导入')
   expect(html).toContain('2026-12-19')
   for (const batch of batches) expect(html).toContain(batch.filename)
-  expect(render(<ImportsPage />, { total: 0, failed: 0, batches: [] })).not.toContain('招行每日邮件')
+  expect(render(<ImportsPage />, { ...dailyImports, total: 0, failed: 0, batches: [] })).not.toContain('招行每日邮件')
 })
 
 it('shows the card and the way of payment at the row, and why the yuan amount is missing', () => {

@@ -12,14 +12,13 @@ import type { EventPipeline, Intake } from '../ports'
 import { applyBanks } from './ledger'
 import type { BillRow } from './parser'
 import { needsCard, storedSpans } from './providers/engine'
-import { type BankSource, dailyPrefix, providerById, sourceName, storedFormat } from './providers/index'
+import { type BankSource, dailyMail, dailyPrefix, providerById, sourceName, storedFormat } from './providers/index'
 import type { Earlier } from './providers/overlap'
 import { isWallet } from './login-accounts'
 import { loginPeople, shownPeople } from './people'
 import { MarkerKey, settleLogins, splitLogins, type StoredCoverage, undecided } from './logins'
 import { withImportLock } from './mailbox-import-lock'
 import { planReplacement, replaceFormat } from './replace'
-import { dailyFile } from './providers/cmb-credit-daily/stored'
 
 type ParseResult = { files: ParsedFile[]; locked?: LockedPdf[] } | { error: string; passwordRequired: boolean }
 
@@ -43,7 +42,7 @@ export function parseInWorker(filename: string, bytes: Buffer, password?: string
 
 const cleanName = (name: string) => basename(name.replaceAll('\\', '/')).replace(/\p{Cc}/gu, '').slice(-240)
 /** A mail without a payment, or one that could not be read, has no day but the name the mailbox gives it. */
-const dailyMails = { OR: [{ day: { not: null } }, { filename: dailyFile }] }
+const dailyMails = { OR: [{ day: { not: null } }, { filename: dailyMail.file }] }
 const lockedSource = 'locked_pdf'
 
 const coverageOf = ({ coverage }: Pick<ImportBatch, 'coverage'>) => JSON.parse(coverage ?? '[]') as StoredCoverage[]
@@ -115,13 +114,13 @@ export class Imports implements Intake {
   }
 
   /** The daily card mails, so that many of them do not hide the other imports. */
-  async daily(): Promise<{ total: number; failed: number; batches: PublicBatch[] }> {
+  async daily(): Promise<{ name: string; total: number; failed: number; batches: PublicBatch[] }> {
     const [total, failed, batches] = await Promise.all([
       this.db.importBatch.count({ where: dailyMails }),
       this.db.importBatch.count({ where: { AND: [dailyMails, { status: { not: 'completed' } }] } }),
       this.db.importBatch.findMany({ where: dailyMails, orderBy: [{ day: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }, { id: 'desc' }], take: 100 }),
     ])
-    return { total, failed, batches: await this.publish(batches) }
+    return { name: dailyMail.name, total, failed, batches: await this.publish(batches) }
   }
 
   async upload(name: string, bytes: Buffer) {
