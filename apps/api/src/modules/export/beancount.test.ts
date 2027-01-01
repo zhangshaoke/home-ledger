@@ -15,7 +15,9 @@ const row = (id: string, day: string, kind: string, cents: number, extra: Partia
 const leg = (transactionId: string, accountId: string, date: string, cents: number, currency = 'CNY') => ({ transactionId, accountId, date, cents: BigInt(cents), currency })
 const balance = (id: string, accountId: string, at: string, cents: number) =>
   ({ id, accountId, effectiveAt: at.length === 10 ? at + ' 23:59:59.999' : at, balanceCents: BigInt(cents), cnyCents: null, acknowledged: false }) as Moment['snapshots'][number]
-const books = (change: Partial<Moment>): Moment => ({ rows: [], legs: [], accounts: [], snapshots: [], positions: [], links: new Map(), funds: [], today: '2026-03-31', around: { sources: [], savingsTarget: 0.5, charges: [] }, ...change })
+/** For the version that reads loans. */
+const none = { loans: { list: [], choices: new Map<string, string | null>() } }
+const books = (change: Partial<Moment>): Moment => ({ ...none, rows: [], legs: [], accounts: [], snapshots: [], positions: [], links: new Map(), funds: [], today: '2026-03-31', around: { sources: [], savingsTarget: 0.5, charges: [] }, ...change })
 const trade = (id: string, type: string, date: string, shares: string, cents: number, fee = 0) =>
   ({ id, type, date, shares: BigInt(Math.round(Number(shares) * 10_000)), amountCents: BigInt(cents), feeCents: BigInt(fee), holdingId: '' })
 const holding = (id: string, accountId: string, market: string, number: string, name: string, trades: ReturnType<typeof trade>[], prices: [string, number][] = []) =>
@@ -50,6 +52,8 @@ const strange = books({
     leg('odd', 'a1', '2026-02-05', -100), leg('odd', 'wallet', '2026-02-05', 99),
   ],
   snapshots: [balance('b1', 'a1', '2026-01-10 08:30:00.000', 100_000), balance('b2', 'a1', '2026-01-20', 1_000_000), balance('b3', 'a6', '2026-01-31', 70_000), balance('b4', 'hand', '2026-02-10', 5_000), balance('b5', 'card', '2026-02-28', -4_500),
+    // The value of investments comes from their prices, so this one counts nowhere.
+    balance('b7', 'broker', '2026-02-28', 123_456),
     balance('b6', 'hand', '2026-02-10 10:00:00.000', 4_000)].sort((a, b) => a.effectiveAt < b.effectiveAt ? -1 : 1),
   positions: [
     holding('h1', 'broker', 'SH', '600000', '示例股份', [trade('o1', 'opening', '2026-01-05', '0', 0), trade('t1', 'buy', '2026-01-06', '300', 301_000, 501), trade('t2', 'sell', '2026-01-20', '100', 120_000, 620), trade('t3', 'dividend', '2026-02-01', '0', 3_000)]),
@@ -105,6 +109,8 @@ it('keeps strange books together, in the same way each time', () => {
   expect([...names].filter(([, name]) => name.startsWith('招商银行'))).toEqual([
     ['Assets:C银行账户:C招商银行-1234', '招商银行 1234'], ['Assets:C银行账户:C招商银行-1234-2', '招商银行-1234'], ['Assets:C银行账户:C招商银行-1234-小林', '招商银行 1234（小林）']])
   expect(names.get('Assets:C银行账户:C')).toBe('😀')
+  // Money on its way is one place, and a fee has a name.
+  expect([...names].filter(([, name]) => ['在途', '手续费'].includes(name))).toEqual([['Assets:C在途', '在途'], ['Expenses:C手续费', '手续费']])
   expect(names.get('Assets:C银行账户:C现金-钱包-A')).toBe('现金 "钱包" \\ A')
   expect([...new Set(postings.map(item => item.commodity))].sort()).toEqual(['CNY', 'FUND.000001', 'FUND.000002', 'HKD', 'SH.600000', 'SZ.600000', 'USD'])
   // Text of a statement stays text, whatever it looks like.
