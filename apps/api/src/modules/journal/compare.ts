@@ -5,7 +5,7 @@ import { factsOf, readAround } from '../advice/facts'
 import { judge } from '../advice/findings'
 import { investmentsOf, clearingOf, linkedOf, readHoldings } from '../investments/source'
 import { holdingView, periodResult, marked, returnSincePurchase, sharesAt } from '../investments/valuation'
-import { groupOf, isTransit, LedgerMetrics, monthRange, readRows, shanghaiToday } from '../metrics/metrics.service'
+import { groupOf, isTransit, LedgerMetrics, monthRange, readRows, shanghaiToday } from '../metrics/ledger'
 import { JournalHoldings, JournalLedger, named } from './figures'
 import { journal, lackOf, type Books, type Entry } from './journal'
 

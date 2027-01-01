@@ -4,7 +4,7 @@ import { shiftDay } from '../investments/dates'
 import type { Holdings } from '../investments/source'
 import { marked, netBought, signedShares } from '../investments/valuation'
 import { depositPrefix } from '../matching/counterparts'
-import { effectiveTime, groupOf, isTransit, outside, transitDays, type Account, type Entry as Row, type Leg } from '../metrics/metrics.service'
+import { effectiveTime, groupOf, isTransit, outside, transitDays, type Account, type Entry as Row, type Leg } from '../metrics/ledger'
 
 /** Everything the journal is worked out from. Nothing else may change a figure, and nothing here is changed by it. */
 export interface Books extends Holdings {

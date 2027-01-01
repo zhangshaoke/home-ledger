@@ -6,7 +6,7 @@ import { marketCents } from '../investments/numbers'
 import { clearingOf, linkedOf } from '../investments/source'
 import { priceAmount, priceAt } from '../investments/valuation'
 import { cents } from '../categories/transaction-view'
-import { amount, LedgerMetrics, within, type Account, type Counted, type Entry as Row, type Leg, type Range } from '../metrics/metrics.service'
+import { amount, LedgerMetrics, within, type Account, type Counted, type Entry as Row, type Leg, type Range } from '../metrics/ledger'
 import { journal, type Books, type Entry, type Equity, type Line } from './journal'
 
 /** Sums of lines up to a moment. */
