@@ -267,11 +267,31 @@ describe('an exchange that the bank does not name', () => {
     expect((await asked()).map(item => item.transactions.map(row => row.currency))).toEqual([['HKD', 'USD']])
   })
 
-  test('a hidden row is not shown in a question', async () => {
+  test.each(['HKD', 'CNY'])('a hidden row is not shown in a question: %s', async currency => {
     await books.upload(hsbc, hsbcRows([sold, bought]))
-    const row = await db.transaction.findFirstOrThrow({ where: { currency: 'HKD' } })
+    const row = await db.transaction.findFirstOrThrow({ where: { currency } })
     await db.hiddenTransaction.create({ data: { transactionId: row.id, hiddenAt: new Date() } })
     expect(await asked()).toEqual([])
+  })
+
+  test('a row that is one payment together with another file is not asked about', async () => {
+    await books.upload(hsbc, hsbcRows([sold, bought]))
+    const row = await db.transaction.findFirstOrThrow({ where: { currency: 'CNY' } })
+    await db.matchDecision.create({ data: { id: 'merged', winnerId: row.id, loserId: 'other', status: 'auto' } })
+    expect(await asked()).toEqual([])
+  })
+
+  test('a second payment in the same direction is no partner', async () => {
+    await books.upload(hsbc, hsbcRows([sold, bought, other('2026-01-16', 'CNY', -50_000, 'ONLINE TRANSFER TO 90-876543-4')]))
+    expect((await asked()).map(item => item.transactions.map(row => row.currency))).toEqual([['HKD', 'CNY']])
+  })
+
+  test('the repayment of a card beside a named exchange is no partner', async () => {
+    await books.upload(cib, account(yuanWords, [['2026-01-14', 70_000, '结汇', '测试甲']]))
+    await books.upload(cib, account(hkdWords, [['2026-01-15', -30_000, '信用卡还款', '示例银行信用卡中心']]))
+    expect(await db.transaction.findFirst({ where: { currency: 'HKD' } })).toMatchObject({ kind: 'transfer', category: '信用卡还款' })
+    await books.upload(hsbc, hsbcRows([['2026-01-16', 'USD', -10_000, 'ONLINE TRANSFER TO 90-876543-2']]))
+    expect((await asked()).map(item => item.transactions.map(row => row.currency))).toEqual([['USD', 'CNY']])
   })
 })
 
