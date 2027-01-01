@@ -38,6 +38,28 @@ describe('credit card: the mail and the CSV', () => {
     expect(await it.db.sourceRecord.count()).toBe(9)
   })
 
+  test.each([['mail', ''], ['CSV', ''], ['mail', '8848'], ['CSV', '8848']])('a repayment without a card in the mail is the same one, first the %s, and the CSV prints "%s"', async (first, card) => {
+    const without = (rows: Row[], printed: string) => rows.map(([paid, posted, name, cents, own]): Row => [paid, posted, name, cents, cents < 0 ? printed : own])
+    const it = await books()
+    const files = [bill(without(same, '')), csv(without(same, card))]
+    if (first === 'CSV') files.reverse()
+    await it.upload(files[0], '8848')
+    expect(await it.upload(files[1], '8848')).toMatchObject({ overlap: { rows: 6, unmatched: 0, unclear: 0 } })
+    const payments = await it.payments()
+    expect(payments).toEqual(wanted.filter(row => !/USD|01-03|01-18/.test(row)))
+    expect(await it.replace(files[1])).toMatchObject({ added: 0, removed: [] })
+    expect(await it.payments()).toEqual(payments)
+  })
+
+  test('a repayment without a card that only the mail has is booked when the mail takes the place of the CSV', async () => {
+    const it = await books()
+    const mail = bill([...same, ['', '01/11', '掌上生活还款', -700, '']])
+    await it.upload(csv([before, ...same, after]))
+    expect(await it.upload(mail)).toMatchObject({ overlap: { rows: 7, unmatched: 1, unclear: 0 } })
+    expect(await it.replace(mail)).toMatchObject({ added: 1, removed: [] })
+    expect((await it.payments()).filter(row => row.startsWith('2026-01-11'))).toHaveLength(1)
+  })
+
   test('a row that the mail does not have on its days is named, and not booked', async () => {
     const it = await books('cmb-credit')
     const payments = await it.payments()
