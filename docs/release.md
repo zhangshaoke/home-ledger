@@ -8,7 +8,7 @@ For maintainers. Before publishing, switch these on in the settings of the repos
 2. If pages changed, run `pnpm screenshots` and look at every picture.
 3. Write in `.github/release-notes.md` what changed in this version.
 4. Run the `Update rehearsal` workflow once by hand, with the published version as `old`. It updates an invented ledger and goes back. Read its `report.md`: what is different after going back belongs in the release notes.
-5. Merge into main and wait until CI passes. If the desktop app changed, first run the `Desktop` workflow once by hand. For the Mac part, tick `mac`. In a private repository, macOS minutes count ten times.
+5. Merge into main and wait until CI passes. If the desktop app changed, first run the `Desktop` workflow once by hand. For the Mac part, tick `mac`. It also updates the app from the published version in `old` and goes back. In a private repository, macOS minutes count ten times.
 6. Create the tag and push it:
 
    ```sh

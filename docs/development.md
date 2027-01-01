@@ -61,6 +61,8 @@ pnpm dist --mac --arm64
 
 `node scripts/smoke.mjs PROGRAM-INSIDE-THE-APP` tries everything once from beginning to end. It uses temporary data and shows no windows on your own computer. When you run the app by hand, use the environment variable `LEDGER_DESKTOP_DATA` to choose another data folder. Do not test with your own ledger.
 
+`node scripts/update.mjs OLD-PROGRAM NEW-PROGRAM` updates invented books from a published version and goes back, as the `Update rehearsal` workflow does with the image.
+
 ## Folders
 
 | Folder | Content |

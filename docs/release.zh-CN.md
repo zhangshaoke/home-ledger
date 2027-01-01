@@ -8,7 +8,7 @@
 2. 页面有变化时执行 `pnpm screenshots`，并查看每张图。
 3. 在 `.github/release-notes.md` 写下这个版本改了什么。
 4. 手动运行一次 `Update rehearsal` 工作流，`old` 填已经发布的版本。它会更新一个虚构的账本，再退回去。看它的 `report.md`：退回后有什么不同，要写进发布说明。
-5. 合并到 main，等 CI 通过。改过桌面版时，先手动运行一次 `Desktop` 工作流。Mac 部分要勾选 `mac`，私有仓库里 macOS 的分钟数按十倍计算。
+5. 合并到 main，等 CI 通过。改过桌面版时，先手动运行一次 `Desktop` 工作流。Mac 部分要勾选 `mac`。它也会从 `old` 填的已发布版本更新，再退回去。私有仓库里 macOS 的分钟数按十倍计算。
 6. 打标签并推送：
 
    ```sh

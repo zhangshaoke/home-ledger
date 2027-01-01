@@ -61,6 +61,8 @@ pnpm dist --mac --arm64
 
 `node scripts/smoke.mjs 应用里的程序` 从头到尾试用一次，使用临时数据，在自己的电脑上不显示窗口。手动运行时用环境变量 `LEDGER_DESKTOP_DATA` 指定另一个数据文件夹，不要用自己的账本测试。
 
+`node scripts/update.mjs 旧版程序 新版程序` 把虚构的账本从已发布的版本更新过来，再退回去，和 `Update rehearsal` 工作流对镜像做的一样。
+
 ## 目录
 
 | 目录 | 内容 |

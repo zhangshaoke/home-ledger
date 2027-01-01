@@ -8,6 +8,9 @@ on:
         description: Also build for the Mac, whose minutes count ten times
         type: boolean
         default: false
+      old:
+        description: The published version to update from
+        default: 1.0.0
 permissions:
   contents: read
 jobs:
@@ -35,6 +38,23 @@ jobs:
       - name: Install, use and uninstall it
         working-directory: apps/desktop
         run: node scripts/smoke.mjs --installer (Get-Item release/Home-Ledger-*-win-x64.exe).FullName
+      - name: Get the version to update from
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ inputs.old }}
+        run: |
+          gh release download "v$OLD" --dir old --pattern '*-win-x64.exe' --pattern SHA256SUMS
+          cd old && sha256sum --check --ignore-missing SHA256SUMS
+      - name: Update from it and go back
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/desktop
+        # The test before leaves its ledger there, as an uninstalled app does.
+        run: |
+          Remove-Item -Recurse "$env:APPDATA/Home Ledger"
+          node scripts/update.mjs --installer (Get-Item old/*.exe).FullName (Get-Item release/Home-Ledger-*-win-x64.exe).FullName
       # The tests start pnpm as a program, and on Windows it usually is a script.
       - name: API tests
         if: ${{ !cancelled() }}
@@ -57,7 +77,7 @@ jobs:
   mac:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.mac }}
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,6 +101,22 @@ jobs:
         run: |
           node scripts/smoke.mjs release/mac-arm64/*.app/Contents/MacOS/* --visible
           node scripts/smoke.mjs release/mac/*.app/Contents/MacOS/* --visible
+      - name: Update both from a published version and go back
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ inputs.old }}
+        run: |
+          gh release download "v$OLD" --dir old --pattern '*.dmg' --pattern SHA256SUMS
+          (cd old && shasum -a 256 --check --ignore-missing SHA256SUMS)
+          for arch in arm64 x64; do
+            hdiutil attach -quiet -nobrowse -readonly -mountpoint "$PWD/old/disk" old/*-mac-$arch.dmg
+            mkdir old/$arch && cp -R old/disk/*.app old/$arch/
+            hdiutil detach -quiet "$PWD/old/disk"
+          done
+          node scripts/update.mjs old/arm64/*.app/Contents/MacOS/* release/mac-arm64/*.app/Contents/MacOS/* --visible
+          node scripts/update.mjs old/x64/*.app/Contents/MacOS/* release/mac/*.app/Contents/MacOS/* --visible
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-mac
