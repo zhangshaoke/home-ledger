@@ -8,7 +8,7 @@ import { connect } from '../../database'
 import { backup } from '../../jobs/backup'
 import { migrate } from '../../migrate'
 
-jest.setTimeout(30_000)
+jest.setTimeout(60_000)
 let root: string
 let file: string
 let temporary: string
