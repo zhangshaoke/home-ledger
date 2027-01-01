@@ -241,81 +241,9 @@
         "provider": "boc-credit-csv",
         "line": 12
       }
-    },
-    {
-      "providerId": "f3cd38d3eac7e1f064b1b0c6e9255722ed32718d5da0f0d4c8d50e8fb21d674f",
-      "originalId": "",
-      "merchantRef": "",
-      "date": "2026-01-09",
-      "type": "",
-      "status": "posted",
-      "method": "9876",
-      "counterparty": "EXAMPLE*GAMESJPN",
-      "description": "EXAMPLE*GAMESJPN",
-      "direction": "支出",
-      "cents": 664,
-      "fee": 0,
-      "private": false,
-      "card": {
-        "currency": "USD",
-        "postedAt": "2026-01-11"
-      },
-      "role": "purchase",
-      "origin": {
-        "provider": "boc-credit-csv",
-        "line": 13
-      }
-    },
-    {
-      "providerId": "3ffb2a1f553a55fabe283cf5834aa9949d3994cc3b99f470c9f7995473c11bc3",
-      "originalId": "",
-      "merchantRef": "",
-      "date": "2026-01-16",
-      "type": "",
-      "status": "posted",
-      "method": "9876",
-      "counterparty": "EXAMPLE*GAMESJPN",
-      "description": "EXAMPLE*GAMESJPN",
-      "direction": "收入",
-      "cents": 664,
-      "fee": 0,
-      "private": false,
-      "card": {
-        "currency": "USD",
-        "postedAt": "2026-01-17"
-      },
-      "role": "refund",
-      "origin": {
-        "provider": "boc-credit-csv",
-        "line": 14
-      }
-    },
-    {
-      "providerId": "b202fd46a5a64d5cc3f56ed8d9f3d5dab62b274297b5eb8aca566a320d61572c",
-      "originalId": "",
-      "merchantRef": "",
-      "date": "2026-01-21",
-      "type": "",
-      "status": "posted",
-      "method": "9876",
-      "counterparty": "EXAMPLE SHOPUSA",
-      "description": "EXAMPLE SHOPUSA",
-      "direction": "支出",
-      "cents": 1999,
-      "fee": 0,
-      "private": false,
-      "card": {
-        "currency": "USD",
-        "postedAt": "2026-01-23"
-      },
-      "role": "purchase",
-      "origin": {
-        "provider": "boc-credit-csv",
-        "line": 15
-      }
     }
   ],
-  "parsed": 13,
+  "parsed": 10,
   "skipped": 0,
   "rejected": 0,
   "headerTotal": null,
@@ -331,15 +259,6 @@
         "from": "2026-01-05",
         "to": "2026-01-23",
         "wholeFrom": "2026-01-06",
-        "wholeTo": "2026-01-22"
-      },
-      {
-        "account": "9876",
-        "currency": "USD",
-        "by": "posted",
-        "from": "2026-01-11",
-        "to": "2026-01-23",
-        "wholeFrom": "2026-01-12",
         "wholeTo": "2026-01-22"
       }
     ]

@@ -36,10 +36,11 @@ const overview = (rows: string[][]) => Object.entries(labels).map(([code, label]
   const owed = (cents: number) => cents ? `${cents > 0 ? '欠款/DEBT' : '存款/DEPOSIT'} ${yuan(Math.abs(cents))}` : '0.00'
   return [label, owed(before), yuan(out), yuan(into), owed(before + out - into), '0.00']
 })
-const cells = (from?: string, to?: string) => {
-  const all = rows(from, to)
-  return [['中国银行信用卡账单(2026年01月)'], ['示例白金卡(卡号：9876)'], ...overview(all), columns, ...all]
-}
+const bill = (all: string[][]) =>
+  [['中国银行信用卡账单(2026年01月)'], ['示例白金卡(卡号：9876)'], ...overview(all), columns, ...all]
+const cells = (from?: string, to?: string) => bill(rows(from, to))
+/** The same bill of a card that has only the account in yuan. */
+export const yuanCells = (from?: string, to?: string) => bill(rows(from, to).filter(row => row[6] === 'CNY'))
 
 const middles = [64.3, 157.6, 251, 344.3, 437.6, 531, 575]
 const size = (text: string) => [...text].reduce((sum, c) => sum + (c.charCodeAt(0) < 128 ? 3.5 : 7), 0)

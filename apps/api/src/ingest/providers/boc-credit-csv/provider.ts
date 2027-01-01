@@ -32,11 +32,13 @@ const table = tableProvider({
     const [received, paid, party] = [cell('存入'), cell('支出'), cell('交易描述')]
     if (!received && !paid && /减免/.test(party)) return '减免年费，没有金额'
     const cents = inOut(received, paid)
+    // bill-parser writes USD behind every row that is not in yuan, whatever the bill says.
+    if (currency(cell('币种')) !== 'CNY') throw new Reject('这个 CSV 把所有外币都写成美元，看不出是哪种外币。请导入中国银行原来的 PDF 账单')
     const posted = cell('银行记账日')
     // From a bill without years, bill-parser gives one to the day of the payment only, and a wrong one in a December bill.
     const made = /^\d{2}\//.test(posted) ? cell('交易日').replace(/^\d{4}-(\d{2})-/, '$1/') : cell('交易日')
     return {
-      line, date: dayOf(made, bill), postedAt: dayOf(posted, bill), cents, currency: currency(cell('币种')),
+      line, date: dayOf(made, bill), postedAt: dayOf(posted, bill), cents, currency: 'CNY',
       account: cell('卡号后四位') && lastFour(cell('卡号后四位')), text: repaid(party, cents) ? { type: '还款', party: '', note: '' } : { type: '', party, note: '' },
     }
   },
