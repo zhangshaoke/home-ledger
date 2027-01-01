@@ -46,7 +46,7 @@ export class MetricsService {
     const [books, unmatchedMonths] = await Promise.all([
       '$transaction' in this.db ? this.db.$transaction(load, { timeout: 30_000 }) : load(this.db), this.ports.unmatchedMonths?.() ?? [],
     ])
-    return new JournalLedger(books, { unmatchedMonths, investments: Boolean(this.ports.investments), moved: ['balances'] })
+    return new JournalLedger(books, { unmatchedMonths, investments: Boolean(this.ports.investments), moved: ['balances', 'totals'] })
   }
 
   private async sums() {
