@@ -207,6 +207,46 @@ it.each([['是另一笔 once more', 'captured'], ['是同一笔', 'not_charged']
   expect([await state(), await asked()]).toEqual([after, []])
 })
 
+it.each([
+  ['an exchange and an order, 是两笔', true, 'exchange'], ['an exchange and an order, 是同一笔', true, 'no_exchange'],
+  ['a chosen account and an order, 是两笔', false, 'captured'], ['a chosen account and an order, 是同一笔', false, 'not_charged'],
+])('a later file beside an answer is the same in the journal, the old figures and the export: %s', async (_, exchange, action) => {
+  const order: File = ['京东.csv', csvBytes(jd.file([{ ...kettle, day: '2026-01-10', cents: 500_000, paid: exchange ? card : '工商银行储蓄卡(9876)' }], '2026-01-01', '2026-03-31'))]
+  const wallet: File = ['wechat.csv', csv([row({ id: 'w1', date: '2026-01-10 10:00:03', label: '京东商城', amount: '5000.00', method: '/' })])]
+  const it = exchange ? await books(files.yuan, files.hkd) : await books(account('001 活期储蓄存款 人民币', ['2026-01-06', '示例店', -13_177]), wallet)
+  const act = async (action: string, value?: string) => {
+    const item = (await it.questions()).find(item => item.transactions.some(entry => entry.amountCents === 500_000) && item.actions.some(other => other.id === action))!
+    await it.inbox.find(part => part.types.includes(item.type))!.act(item.id, { action, ...value && { value } })
+  }
+  const state = async () => {
+    const [journal, sums] = [await it.pages('journal'), await it.pages('sums')]
+    expect(journal).toEqual(sums)
+    // There and back changes nothing.
+    expect(await it.pages('journal')).toEqual(journal)
+    expect((await compare(await readBooks(it.db))).differences).toEqual({})
+    const text = await it.file()
+    expect(readBack(text).faults).toEqual([])
+    await beanCheck(it.data, text)
+    return journal['2026-01'].expense.cents
+  }
+  const asked = async () => (await it.questions()).filter(item => /^你(回答|选)过/.test(item.detail))
+  // The other payment of January.
+  const rest = 13_177
+  if (exchange) await act('exchange')
+  else await act('funding_account', bank)
+  expect(await state()).toBe(exchange ? rest : rest + 500_000)
+  await it.add(order)
+  expect(await asked()).toHaveLength(1)
+  expect(await state()).toBe(500_000 + rest + (exchange ? 0 : 500_000))
+  const [{ id, type }] = await asked()
+  await it.inbox.find(part => part.types.includes(type))!.act(id, { action })
+  expect(await asked()).toEqual([])
+  const after = await state()
+  expect(after).toBe(500_000 + rest + (exchange || action === 'not_charged' ? 0 : 500_000))
+  await it.add(order)
+  expect([await state(), await asked()]).toEqual([after, []])
+})
+
 describe('the answer that a payment repays a loan holds until the owner changes it', () => {
   const credit: jd.Order = { ...kettle, day: '2026-02-01', cents: 300_000, paid: '京东白条', order: '300000000002' }
   const repaid = (paid: string): File => ['京东.csv', csvBytes(jd.file([credit, { day: '2026-02-20', shop: '京东金融', goods: '白条还款', cents: 300_000, way: '不计收支', paid, order: '300000000003' }], '2026-01-01', '2026-03-31'))]

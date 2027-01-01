@@ -11,6 +11,8 @@ export const possiblySameReason = 'possible_same_payment'
 export const contradictedReason = 'answer_contradicted'
 /** The owner said that a row of the bank is an exchange, and the file of a wallet has the same money as this row. Both count until they answer again. */
 export const exchangeContradicted = 'exchange_contradicted'
+/** The owner chose an account for this row, and a later file has the same money on another one. Both count until they answer again. */
+export const accountContradicted = 'account_contradicted'
 /** Starts the field of a correction, followed by a number. Its value is a payment that was in the books when the owner said that the row is another one. */
 export const otherField = 'other_payment:'
 /** The owner said that a payment repays a loan, and the file of a shop shows it as the repayment of its own debt. What the shop lists does not count until they answer again. */

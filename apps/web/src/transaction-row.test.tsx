@@ -20,5 +20,6 @@ test('a payment shows what the shop lists about it', () => {
   expect(transactionReason('exchange_contradicted')).toBe('和你说的换汇可能是同一笔钱，在「待处理」里等你确认')
   expect(transactionReason('loan_contradicted')).toBe('和你说的还贷款可能是同一笔钱，在「待处理」里等你确认')
   expect(transactionReason('loan_kept')).toBe('你说这笔钱是还贷款，所以不另外记')
+  expect(transactionReason('account_contradicted')).toBe('和另一个账户里的一笔可能是同一笔钱，在「待处理」里等你确认')
   expect(transactionReason('answer_contradicted')).toBe('你回答过「是另一笔」，后来的账单看来是同一笔，先按你的回答记')
 })

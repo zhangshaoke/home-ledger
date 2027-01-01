@@ -369,6 +369,29 @@ it('counts a family card payment once whichever file comes first, and leaves it 
   }
 })
 
+it('asks when the owner chose an account for a family card payment and the file of the payer has it on another one', async () => {
+  const [payer, card]: File[] = [['a.csv', alipayFile([ali('a-family', { amount: '8.80', type: '亲友代付', party: '合成超市', text: '亲情卡', method: '招商银行储蓄卡(1111)', at: '2026-03-09 18:00:00' })], headers.a)],
+    ['b.csv', alipayFile([ali('b-family', { amount: '8.80', direction: '不计收支', method: '亲情卡(合成甲)', party: '合成超市', at: '2026-03-09 18:00:01' }), ali('b-card', { amount: '1.00', method: '光大银行储蓄卡(1234)' })], headers.b)]]
+  for (const action of ['captured', 'not_charged']) {
+    const it = await ledger([card])
+    const act = async (action: string, value?: string) => {
+      const [item] = await it.inbox('unresolved')
+      await it.services.inbox.find(part => part.types.includes('unresolved'))!.act(item.id, { action, ...value && { value } })
+    }
+    await act('funding_account', 'bank:光大银行:1234')
+    expect([await it.totals(), await it.inbox('unresolved')]).toEqual([[0, 980], []])
+    await it.upload(...payer)
+    expect(await it.totals()).toEqual([0, 1860])
+    expect((await it.inbox('unresolved')).map(item => [item.detail, item.transactions.length])).toEqual([[expect.stringMatching(/^你选过这笔是从「.*1234.*」付的。但「a.csv」里，「.*1111.*」有同样金额的一笔/), 2]])
+    await act(action)
+    for (let round = 0; round < 2; round++) {
+      expect([await it.totals(), await it.inbox('unresolved')]).toEqual([[0, action === 'captured' ? 1860 : 980], []])
+      for (const file of [card, payer]) await it.upload(...file)
+    }
+    if (action === 'not_charged') expect((await it.row('b-family')).mergedIntoId).toBe((await it.row('a-family')).id)
+  }
+})
+
 it('treats 他人代付 like a family card, and never joins by a name alone', async () => {
   const at = '2026-03-12 12:00:00'
   const it = await ledger([

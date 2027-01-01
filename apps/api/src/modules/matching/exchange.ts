@@ -1,9 +1,10 @@
 import type { Prisma } from '../../generated/client'
 import { rebuildRows } from '../../ingest/ledger'
 import { isWallet } from '../../ingest/login-accounts'
-import { bookedKind, cardTransfer, exchangeContradicted } from '../../ingest/providers/booking'
-import { debitSources } from '../../ingest/providers/index'
-import { booking, complementary, type Event, type Graph, link, pairKey, transitId, unknownReason } from './candidates'
+import { accountContradicted, bookedKind, cardTransfer, exchangeContradicted } from '../../ingest/providers/booking'
+import { debitSources, isShop } from '../../ingest/providers/index'
+import { booking, complementary, type Event, type Graph, link, outsideReason, pairKey, transitId, unknownReason } from './candidates'
+import { couldPay, isLive, reasonOf } from './shops'
 
 /** Two rows that can be one exchange between two own accounts. Only the owner knows, so it is a question and never decided here. */
 export const possibleExchange = 'possible_exchange'
@@ -71,7 +72,8 @@ export async function applyExchange(tx: Prisma.TransactionClient, id: string, ot
   await tx.transaction.update({ where: { id: row.id }, data: { kind: 'transfer', state: 'posted', reason: null, category: cardTransfer } })
 }
 
-type Exchanged = { id: string; otherId: string; accountId: string; cents: bigint; currency: string; day: number }
+/** bank: the row as its file says it, as if nobody had called it an exchange. */
+type Exchanged = { id: string; otherId: string; accountId: string; cents: bigint; currency: string; day: number; bank: Event }
 /** The rows that the owner called one side of an exchange, with what each did to its own account. No other row joins them unasked. */
 export async function exchangedRows(tx: Prisma.TransactionClient) {
   const result = new Map<string, Exchanged>()
@@ -81,27 +83,29 @@ export async function exchangedRows(tx: Prisma.TransactionClient) {
   for (const [id, row] of rows) {
     const leg = ownLeg(row)
     const otherId = others.get(id)!
-    if (leg && rows.has(otherId)) result.set(id, { id, otherId, accountId: leg.accountId, cents: leg.amountCents, currency: leg.currency, day: dayOf(leg.effectiveAt) })
+    if (leg && rows.has(otherId)) result.set(id, { id, otherId, accountId: leg.accountId, cents: leg.amountCents, currency: leg.currency, day: dayOf(leg.effectiveAt),
+      bank: { ...row, source: row.sourceRecord!.source, kind: leg.amountCents < 0n ? 'expense' : 'income', reason: null, postings: [leg] } })
   }
   return result
 }
 
-/** Whether a wallet moved the same money on the same account. The bank books it up to three days later. */
-const isSameMoney = (postings: { accountId: string; amountCents: bigint; currency: string; effectiveAt: string }[], side: Exchanged) =>
-  postings.some(leg => leg.accountId === side.accountId && leg.amountCents === side.cents && leg.currency === side.currency && side.day - dayOf(leg.effectiveAt) >= 0 && side.day - dayOf(leg.effectiveAt) <= window)
+/** Whether a wallet moved the same money on the same account, which the bank books up to three days later, or a shop says or allows it. */
+const isSameMoney = (row: Event, side: Exchanged) => isShop(row.source) ? row.amountCents === side.bank.amountCents && couldPay(row, side.bank) :
+  row.postings.some(leg => leg.accountId === side.accountId && leg.amountCents === side.cents && leg.currency === side.currency && side.day - dayOf(leg.effectiveAt) >= 0 && side.day - dayOf(leg.effectiveAt) <= window)
 
-/** What the owner can join by hand, whatever the two rows say. Returns the wallet rows that speak against an exchange. */
+/** What the owner can join by hand, whatever the two rows say. Returns the rows of wallets and shops that speak against an exchange. */
 export function linkExchanged(events: Map<string, Event>, sides: Map<string, Exchanged>, graph: Graph) {
   const against = new Map<string, string[]>()
   if (!sides.size) return against
   for (const row of events.values()) {
-    if (!isWallet(row.source) || !row.sourceRecordId || row.state !== 'posted') continue
+    if (!row.sourceRecordId || !(isWallet(row.source) ? row.state === 'posted' : isShop(row.source) && isLive(row))) continue
     for (const side of sides.values()) {
       const bank = events.get(side.id)
-      if (!bank || !isSameMoney(row.postings, side)) continue
+      if (!bank || !isSameMoney(row, side)) continue
       against.set(row.id, [...against.get(row.id) ?? [], side.id])
       const id = pairKey(row.id, side.id)
-      if (!graph.get(row.id)?.some(pair => pair.id === id)) link(graph, { id, winner: row, loser: bank, transfer: row.kind === 'transfer' ? complementary(row, bank) : undefined, booked: booking(row, bank) })
+      if (graph.get(row.id)?.some(pair => pair.id === id)) continue
+      link(graph, isShop(row.source) ? { id, winner: bank, loser: row, shop: true } : { id, winner: row, loser: bank, transfer: row.kind === 'transfer' ? complementary(row, bank) : undefined, booked: booking(row, bank) })
     }
   }
   return against
@@ -109,41 +113,52 @@ export function linkExchanged(events: Map<string, Event>, sides: Map<string, Exc
 
 /** Takes the questions off, so that all pairs are found as if there were none. Returns the rows that had one. */
 export async function withdrawDoubts(tx: Prisma.TransactionClient) {
-  const rows = await tx.transaction.findMany({ where: { reason: exchangeContradicted }, select: { id: true, kind: true, parentId: true } })
-  for (const { id, kind, parentId } of rows) await tx.transaction.update({ where: { id }, data: { reason: kind === 'refund' && !parentId ? 'unlinked_refund' : null } })
+  const rows = await tx.transaction.findMany({ where: { reason: { in: [accountContradicted, exchangeContradicted] } }, include: { postings: true } })
+  const outside = new Set((await tx.ownerCorrection.findMany({ where: { field: 'counterpart', eventId: { in: rows.map(row => row.id) } } })).map(item => item.eventId))
+  for (const row of rows) await tx.transaction.update({ where: { id: row.id }, data: { reason: outside.has(row.id) ? outsideReason : reasonOf(row) } })
   return new Set(rows.map(row => row.id))
 }
 
-/** The exchanges that a wallet row speaks against, the closest first, with the file that brought it. */
+/** The exchanges that a row speaks against, the closest first, with the file that brought it. */
 async function doubtOf(tx: Prisma.TransactionClient, id: string, sides: Map<string, Exchanged>) {
-  const row = await tx.transaction.findUniqueOrThrow({ where: { id }, include: { postings: true } })
-  const kept = new Set((await tx.matchDecision.findMany({ where: { winnerId: id, status: 'undone' }, select: { loserId: true } })).map(item => item.loserId))
-  const gap = (side: Exchanged) => side.day - dayOf(row.effectiveAt)
-  return [...sides.values()].filter(side => !kept.has(side.id) && isSameMoney(row.postings, side)).sort((a, b) => gap(a) - gap(b) || a.id.localeCompare(b.id))
+  const row = await tx.transaction.findUniqueOrThrow({ where: { id }, include: { postings: true, sourceRecord: { select: { source: true } } } })
+  const event = { ...row, source: row.sourceRecord!.source }
+  const kept = new Set((await tx.matchDecision.findMany({ where: { OR: [{ winnerId: id }, { loserId: id }], status: 'undone' }, select: { id: true } })).map(item => item.id))
+  const gap = (side: Exchanged) => Math.abs(side.day - dayOf(row.effectiveAt))
+  return [...sides.values()].filter(side => !kept.has(pairKey(id, side.id)) && isSameMoney(event, side)).sort((a, b) => gap(a) - gap(b) || a.id.localeCompare(b.id))
 }
 
-/** For the questions: the row of the bank, the file that speaks against the answer, and whether the owner has hidden one side. */
+/** The file that brought a row. */
+export async function firstFile(tx: Prisma.TransactionClient, id: string) {
+  const first = await tx.observation.findFirst({ where: { sourceRecord: { transaction: { id } } }, orderBy: [{ batch: { createdAt: 'asc' } }, { id: 'asc' }], select: { batch: { select: { filename: true } } } })
+  return first?.batch.filename ?? null
+}
+
+/** For the questions: the row of the bank, whether the other one names its card, the file that speaks against the answer, and whether the owner has hidden one side. */
 export async function exchangeDoubts(tx: Prisma.TransactionClient, ids: string[], hidden: Set<string>) {
-  const result = new Map<string, { file: string | null; hidden: boolean; bankId: string }>()
+  const result = new Map<string, { file: string | null; hidden: boolean; bankId: string; card: boolean }>()
   if (!ids.length) return result
   const sides = await exchangedRows(tx)
   for (const id of ids) {
     const [side] = await doubtOf(tx, id, sides)
     if (!side) continue
-    const first = await tx.observation.findFirst({ where: { sourceRecord: { transaction: { id } } }, orderBy: [{ batch: { createdAt: 'asc' } }, { id: 'asc' }], select: { batch: { select: { filename: true } } } })
-    result.set(id, { file: first?.batch.filename ?? null, hidden: hidden.has(side.id) || hidden.has(side.otherId), bankId: side.id })
+    const card = await tx.posting.count({ where: { transactionId: id, accountId: side.accountId } }) > 0
+    result.set(id, { file: await firstFile(tx, id), hidden: hidden.has(side.id) || hidden.has(side.otherId), bankId: side.id, card })
   }
   return result
 }
 
 /** The exchange and the payment are two things. That is lasting, like what the owner took apart. */
-export async function keepExchange(tx: Prisma.TransactionClient, winnerId: string) {
-  const sides = await doubtOf(tx, winnerId, await exchangedRows(tx))
-  for (const { id: loserId } of sides) {
+export async function keepExchange(tx: Prisma.TransactionClient, id: string) {
+  const sides = await doubtOf(tx, id, await exchangedRows(tx))
+  const { sourceRecord } = await tx.transaction.findUniqueOrThrow({ where: { id }, select: { sourceRecord: { select: { source: true } } } })
+  for (const side of sides) {
+    // The payment of a wallet or a bank comes first, and what a shop lists second.
+    const [winnerId, loserId] = isShop(sourceRecord?.source) ? [side.id, id] : [id, side.id]
     const data = { winnerId, loserId, status: 'undone', patch: null }
     await tx.matchDecision.upsert({ where: { id: pairKey(winnerId, loserId) }, update: data, create: { id: pairKey(winnerId, loserId), ...data } })
   }
-  return [winnerId, ...sides.map(({ id }) => id)]
+  return [id, ...sides.map(side => side.id)]
 }
 
 /** The yes about an exchange no longer counts: both rows are again what their files say. Returns them. */
