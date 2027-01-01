@@ -55,8 +55,9 @@ test('the same month of an account in Hong Kong dollars is in the books once in 
 
 test('an exchange is a transfer, never income or spending', async () => {
   for (const word of ['个人购汇', '个人结汇', '结售汇']) for (const format of [sample, csv]) {
+    // The transfer prints another card, which is not the other side of an exchange.
     const cells = format.cells().map(row => row.map(cell => cell === '转账支出' || cell === '结息' ? word : cell))
-    expect((await read(format, cells)).statement.rows.filter(row => row.type === word).map(row => row.role)).toEqual(['own-transfer', 'own-transfer'])
+    expect((await read(format, cells)).statement.rows.filter(row => row.type === word).map(row => [row.role, row.peer])).toEqual([['own-transfer', undefined], ['own-transfer', undefined]])
   }
 })
 
