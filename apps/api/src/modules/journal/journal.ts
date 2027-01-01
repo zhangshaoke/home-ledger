@@ -105,9 +105,8 @@ class Writer {
  * The books as balanced entries. Always the same for the same books, whatever the order of the imports was.
  * Nothing is stored, and nobody edits an entry: a correction changes what the entries are worked out from.
  */
-export function journal(books: Books): Entry[] {
+export function journal(books: Books, loans = followLoans(books)): Entry[] {
   const writer = new Writer()
-  const loans = followLoans(books)
   const moved = payments(books, loans.counted, writer)
   balances(books, moved, writer)
   for (const state of loans.states) debt(state, writer)

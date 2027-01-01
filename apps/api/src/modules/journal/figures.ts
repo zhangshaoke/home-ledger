@@ -176,14 +176,13 @@ export class JournalLedger extends LedgerMetrics {
   /** Payments that could belong to a loan. */
   readonly unclear: Row[]
 
-  constructor(books: Books, { unmatchedMonths = [], investments = true, entries = journal(books), mark = true }:
-    { unmatchedMonths?: string[]; investments?: boolean; entries?: Entry[]; mark?: boolean } = {}) {
+  constructor(books: Books, { unmatchedMonths = [], investments = true, loans = followLoans(books), entries = journal(books, loans), mark = true }:
+    { unmatchedMonths?: string[]; investments?: boolean; loans?: ReturnType<typeof followLoans>; entries?: Entry[]; mark?: boolean } = {}) {
     super(books.rows, books.legs, books.accounts, books.snapshots, new Set(linkedOf(books.links)), clearingOf(books),
       investments ? new JournalHoldings(entries, books) : undefined, unmatchedMonths)
     this.entries = entries
-    const { states, unclear } = followLoans(books)
-    this.loans = states
-    this.unclear = unclear
+    this.loans = loans.states
+    this.unclear = loans.unclear
     const rows = new Map<string, Row>(books.rows.map(row => [row.id, row]))
     const transit: Line[] = []
     for (const entry of entries) {

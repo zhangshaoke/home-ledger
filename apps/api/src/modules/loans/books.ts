@@ -45,7 +45,16 @@ export function followLoans({ rows, legs, snapshots, loans: { list, choices } }:
   const payees = new Map<string, Loan[]>()
   for (const loan of list) for (const payee of new Set(loan.rules.map(rule => rule.payee))) payees.set(payee, [...payees.get(payee) ?? [], loan])
   const legsOf = new Map<string, Leg[]>()
-  for (const leg of legs) legsOf.set(leg.transactionId, [...legsOf.get(leg.transactionId) ?? [], leg])
+  for (const leg of legs) {
+    const own = legsOf.get(leg.transactionId)
+    if (own) own.push(leg)
+    else legsOf.set(leg.transactionId, [leg])
+  }
+  const keys = new Map<string, string | null>()
+  const keyOf = (name: string) => {
+    if (!keys.has(name)) keys.set(name, merchantKey(name))
+    return keys.get(name)!
+  }
   const payments = new Map<string, Payment[]>(list.map(loan => [loan.id, loan.outside.map(({ id, date, cents }) => ({ id, day: date, cents, kind: 'instalment', spending: false }))]))
   const unclear: Row[] = []
   const belongs = new Map<string, string>()
@@ -60,7 +69,7 @@ export function followLoans({ rows, legs, snapshots, loans: { list, choices } }:
     }
     const moved = row.principal ? -own.reduce((sum, leg) => sum + leg.cents, 0n) : into ? into.cents : abs(row.cents)
     const cents = moved || abs(row.cents)
-    const key = merchantKey(row.counterparty)
+    const key = keyOf(row.counterparty)
     const known = payees.get(key ?? '') ?? []
     const fitting = known.filter(loan => row.principal || loan.rules.some(rule => rule.payee === key && rule.cents === cents))
     const loan = choices.has(row.id) ? choices.get(row.id) : into ? into.accountId : fitting.length === 1 ? fitting[0].id : undefined
