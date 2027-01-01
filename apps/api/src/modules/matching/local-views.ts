@@ -1,10 +1,11 @@
 import type { Channel, TransactionView } from '@ledger/shared'
 import type { PrismaClient } from '../../generated/client'
 import type { TransactionViews } from '../../ports'
+import { isShop } from '../../ingest/providers/index'
 import { isCard } from '../categories/privacy'
 
 const channel = (source: string | undefined): Channel =>
-  source === 'wechat' || source === 'alipay' || isCard(source) ? source : 'manual'
+  source === 'wechat' || source === 'alipay' || isCard(source) || isShop(source) ? source : 'manual'
 
 // Plain views for matching on its own. The service uses those of the categories, which know categories and edits of the owner.
 export function localViews(db: PrismaClient): TransactionViews {

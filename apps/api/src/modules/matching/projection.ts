@@ -93,8 +93,8 @@ export async function project(tx: Prisma.TransactionClient, pair: Pair, status: 
     patch.legs.push({ id: booked.wallet.id, before, after })
     await tx.posting.update({ where: { id: booked.wallet.id }, data: after })
   }
+  if (pair.kind) field('kind', winner.kind, pair.kind)
   if (transfer) {
-    if (pair.household) field('kind', winner.kind, 'transfer')
     const { home, away } = transfer
     const existing = winner.postings.find(p => p.id !== home.id && p.amountCents === away.amountCents)
     if (!existing) await add(away, away.accountId, away.amountCents, 'counterpart')
@@ -118,12 +118,13 @@ export async function project(tx: Prisma.TransactionClient, pair: Pair, status: 
   if (winner.kind === 'transfer' && !transfer && !booked && status === 'confirmed') {
     field('reason', winner.reason, 'confirmed_transfer_conflict')
   }
-  const parentCorrection = winner.kind === 'refund' ? await tx.ownerCorrection.findFirst({
+  const refund = (pair.kind ?? winner.kind) === 'refund'
+  const parentCorrection = refund ? await tx.ownerCorrection.findFirst({
     where: { field: 'parent', eventId: { in: [winner.id, loser.id] } },
     orderBy: [{ updatedAt: 'desc' }, { eventId: 'desc' }],
   }) : null
-  const parentId = parentCorrection?.value ?? winner.parentId ?? loser.parentId
-  if (winner.kind === 'refund' && parentId) {
+  const parentId = parentCorrection?.value ?? pair.parentId ?? winner.parentId ?? loser.parentId
+  if (refund && parentId) {
     field('parentId', winner.parentId, parentId)
     if (winner.reason === 'unlinked_refund') field('reason', winner.reason, null)
   }

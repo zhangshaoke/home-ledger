@@ -36,7 +36,7 @@ export interface Transactions {
 export interface Coverage {
   hash: string
   /** locked_pdf: a PDF in an archive with a password of its own, listed as a separate batch */
-  source: 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | 'locked_pdf'
+  source: 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | `${string}_shop` | 'locked_pdf'
   parsed: number
   skipped: number
   rejected: number

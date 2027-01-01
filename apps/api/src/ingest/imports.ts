@@ -12,7 +12,7 @@ import type { EventPipeline, Intake } from '../ports'
 import { applyBanks } from './ledger'
 import type { BillRow } from './parser'
 import { needsCard, storedSpans } from './providers/engine'
-import { type BankSource, dailyPrefix, providerById, sourceName, storedFormat } from './providers/index'
+import { type BankSource, dailyPrefix, isShop, providerById, sourceName, storedFormat } from './providers/index'
 import type { Earlier } from './providers/overlap'
 import { isWallet } from './login-accounts'
 import { loginPeople, shownPeople } from './people'
@@ -63,7 +63,7 @@ async function coveredDays(tx: Prisma.TransactionClient, files: ParsedFile[]): P
   const providers = files.flatMap(({ statement }) => statement.provider ?? [])
   const batches = await tx.importBatch.findMany({ where: { status: { in: ['completed', 'waiting_login'] }, coverage: { contains: '"spans":' } }, select: { coverage: true } })
   const known: (Earlier & { hash: string })[] = batches.flatMap(coverageOf).flatMap(({ hash, source, provider, spans }) => provider && spans && providers.some(item => item.source === source) ? [{ hash, source, provider, spans }] : [])
-  const others = new Set(providers.flatMap(({ id, source }) => id === storedFormat(source) ? [] : [source]))
+  const others = new Set(providers.flatMap(({ id, source }) => id === storedFormat(source) || isShop(source) ? [] : [source]))
   for (const source of others) known.push(...await storedBefore(tx, source, new Set(known.map(item => item.hash))))
   return known
 }

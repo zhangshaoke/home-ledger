@@ -33,7 +33,16 @@ describe('choosing a provider', () => {
   })
   test('imports nothing when two know the file', () => { expect(() => find(table(1), [a, b])).toThrow('a、b') })
   test('refuses what cannot be booked yet', () => {
-    for (const product of ['wallet', 'shop', 'broker', 'exchange'] as const) expect(result({ rows: [entry(1, '2026-01-01', 1)] }, { product })).toBe('暂不支持这类账单')
+    for (const product of ['wallet', 'broker', 'exchange'] as const) expect(result({ rows: [entry(1, '2026-01-01', 1)] }, { product })).toBe('暂不支持这类账单')
+  })
+
+  test('a row of a shop says how it was paid and has no account, and no other row does', () => {
+    const row = entry(1, '2026-01-01', -1)
+    const wrong = '第 1 行：付款方式无法读取'
+    expect(result({ rows: [{ ...row, account: '', paid: '示例' }] }, { product: 'shop' })).toMatchObject({ parsed: 1 })
+    expect(result({ rows: [{ ...row, account: '' }] }, { product: 'shop' })).toBe(wrong)
+    expect(result({ rows: [{ ...row, account: '1234', paid: '示例' }] }, { product: 'shop' })).toBe(wrong)
+    for (const more of [{ paid: '示例' }, { order: '1' }, { refunded: 1 }]) expect(result({ rows: [{ ...row, ...more }] })).toBe(wrong)
   })
 })
 
