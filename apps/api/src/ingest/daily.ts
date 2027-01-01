@@ -2,6 +2,7 @@ import type { Prisma } from '../generated/client'
 import { payee } from '../modules/categories/person-name'
 import { merchant, sameMerchant } from '../modules/matching/names'
 import type { BillRow } from './parser'
+import { oneBill } from './providers/index'
 
 /** No statement confirms this row of the daily card mail, although the statement of its days is there. */
 export const unconfirmedReason = 'unconfirmed_daily_row'
@@ -159,7 +160,7 @@ export async function confirmDailies<T extends CardItem>(db: Prisma.TransactionC
   const covered = (date: number) => closings.some(closing => date <= closing && date > closing - longestMonth)
   const open = dailies.filter(daily => !partner.has(daily))
   const marked = new Set((await db.transaction.findMany({
-    where: { reason: unconfirmedReason, sourceRecord: { source: 'cmb_credit' } }, select: { id: true },
+    where: { reason: unconfirmedReason, sourceRecord: { source: oneBill.source } }, select: { id: true },
   })).map(row => row.id))
   for (const daily of open) {
     const from = day(daily.row.date)

@@ -1,6 +1,7 @@
-import { IntakeError, type Statement } from '../parser'
-import { debitStatement, isAmount, realDate, signedCents } from './debit'
-import { cell, compact, joinTouching, labelled, type Item } from './pdf'
+import { IntakeError, type Statement } from '../../parser'
+import { debitStatement, isAmount, realDate, signedCents } from '../../parsers/debit'
+import { cell, compact, joinTouching, labelled, type Item } from '../../parsers/pdf'
+import type { StoredProvider } from '../stored'
 
 const headerLabels = ['记账日期', '货币', '交易金额', '联机余额', '交易摘要', '对手信息']
 const headerEnglish = /^(?:(?:Transaction|Amount|Date|Currency|Balance|Type|Counter|Party|CounterParty)\s*)+$/i
@@ -52,9 +53,9 @@ const signed = (text: string) => {
   return signedCents(text)
 }
 
-export const isCmbDebit = (first: Item[]) => joinTouching(first).some(item => compact(item.text) === '招商银行交易流水')
+const isCmbDebit = (first: Item[]) => joinTouching(first).some(item => compact(item.text) === '招商银行交易流水')
 
-export function parseCmbDebit(raw: Item[][]): Statement {
+function read(raw: Item[][]): Statement {
   const pages = raw.map(joinTouching)
   const first = pages[0]
   const headerY = first.find(item => compact(item.text) === headerLabels[0])?.y ?? 0
@@ -79,3 +80,9 @@ export function parseCmbDebit(raw: Item[][]): Statement {
     }),
   })
 }
+
+export default {
+  id: 'cmb-debit-pdf', source: 'cmb_debit', bank: '招商银行', product: 'debit', name: '招行储蓄卡', kind: 'pages',
+  detect: ({ pages }) => isCmbDebit(pages[0] ?? []),
+  read: ({ pages }) => read(pages),
+} satisfies StoredProvider<'pages'>

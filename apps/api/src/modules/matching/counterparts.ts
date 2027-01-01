@@ -1,6 +1,6 @@
 import { Prisma } from '../../generated/client'
-import { bookedKind, debitBanks, debitSources } from '../../ingest/parsers/debit'
-import type { DebitSource } from '../../ingest/providers/index'
+import { bookedKind } from '../../ingest/providers/booking'
+import { bankOf, debitSources } from '../../ingest/providers/index'
 import { groupOf, MetricsService } from '../metrics/metrics.service'
 import { ambiguousReason, derivedPrefix, transitId, unknownReason } from './candidates'
 
@@ -62,7 +62,7 @@ export async function assignCounterparts(tx: Prisma.TransactionClient, open: Set
   }
   const legs: { id: string; leg: string; accountId: string }[] = []
   for (const { id, effectiveAt, sourceRecord, postings, ...row } of rows) {
-    const bank = debitBanks[sourceRecord!.source as DebitSource]
+    const bank = bankOf(sourceRecord!.source)!.bank
     const transit = postings.find(leg => leg.accountId === transitId && !leg.id.startsWith('match:'))
     const card = postings.find(leg => leg.accountId.startsWith(`bank:${bank}:`))
     if (!transit || !card) continue

@@ -16,7 +16,7 @@ import { Imports } from './imports'
 import { createIntake } from './intake'
 import { prepareLedger } from './startup'
 import { cardRow, dailyMail, type DailyRow, mail, section } from './parsers/cmb-credit.test-helper'
-import { parseCmbCredit } from './parsers/cmb-credit'
+import { readMail } from './providers/mail'
 import { dropTwoLogins } from './two-logins.test-helper'
 
 jest.setTimeout(120_000)
@@ -98,10 +98,10 @@ const wechat = (id: string, date: string, name: string, amount: string): File =>
   ['wechat.csv', csv([[date, '商户消费', name, '合成', '支出', amount, '招商银行信用卡(8848)', '支付成功', id, '', '']])]
 const permutations = <T>(items: T[]): T[][] => items.length < 2 ? [items]
   : items.flatMap((item, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map(rest => [item, ...rest]))
-const read = (bytes: Buffer) => parseCmbCredit('mail.eml', bytes, { remaining: 1 << 20, entries: 0 })
+const read = (bytes: Buffer) => readMail('mail.eml', bytes, { remaining: 1 << 20, entries: 0 })
 
-it('reads time, amount, card, type and merchant of every row', () => {
-  const statement = read(dailyMail('2026-01-05', [
+it('reads time, amount, card, type and merchant of every row', async () => {
+  const statement = await read(dailyMail('2026-01-05', [
     { time: '08:01:02', amount: 'CNY 1,234.50', name: '支付宝-合成 A&amp;B 店' }, { time: '09:00:00', amount: 'USD 12.00', card: '1234', name: 'SYNTHETIC SHOP' },
     { time: '10:00:00', amount: 'CNY -20.00', type: '退货' }, { time: '11:00:00', amount: '人民币 5.00', type: '预授权完成' }, { amount: 'CNY 0.00' },
   ], { subject: 'Fwd: 每日信用管家', footer: '<p>客服热线 400-000-0000，满100元可分期</p>' }))
@@ -110,8 +110,8 @@ it('reads time, amount, card, type and merchant of every row', () => {
     ['2026-01-05 08:01:02', 'purchase', '8848', '支付宝-合成 A&B 店', 123450, 'CNY'], ['2026-01-05 09:00:00', 'purchase', '1234', 'SYNTHETIC SHOP', 1200, 'USD'],
     ['2026-01-05 10:00:00', 'refund', '8848', '示例商户', 2000, 'CNY'], ['2026-01-05 11:00:00', 'purchase', '8848', '示例商户', 500, 'CNY'],
   ])
-  expect(read(dailyMail('2026-01-05', [])).rows).toEqual([])
-  expect(read(dailyMail('2026-01-05', [], { heading: '昨日没有消费记录' })).rows).toEqual([])
+  expect((await read(dailyMail('2026-01-05', []))).rows).toEqual([])
+  expect((await read(dailyMail('2026-01-05', [], { heading: '昨日没有消费记录' }))).rows).toEqual([])
 })
 
 it.each<[string, DailyRow[], Parameters<typeof dailyMail>[2]?]>([
@@ -125,9 +125,9 @@ it.each<[string, DailyRow[], Parameters<typeof dailyMail>[2]?]>([
   ['a time without seconds', [{}, { time: '12:00' }]],
   ['a purchase below zero', [{}, { amount: 'CNY -10.00' }]],
   ['rows in the footer', [{}], { footer: '<p>13:00:00</p><p>10.00元</p>' }],
-])('imports nothing of a mail with %s', (_, rows, options = {}) => {
+])('imports nothing of a mail with %s', async (_, rows, options = {}) => {
   const bytes = dailyMail('2026-01-05', rows, options)
-  expect(() => read(bytes)).toThrow('Unrecognized CMB daily mail')
+  await expect(read(bytes)).rejects.toThrow('Unrecognized CMB daily mail')
 })
 
 it('counts a daily row at once with its time, category and balance', async () => {

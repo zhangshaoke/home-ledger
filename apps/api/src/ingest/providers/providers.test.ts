@@ -17,14 +17,15 @@ import { builtUnpack } from '../unpack.test-helper'
 import { bookingOf } from './booking'
 import { roles } from './contract'
 import { find } from './engine'
-import { providers, sourceOf } from './index'
+import { providers, sourceOf, stored } from './index'
 import type { Sample } from './sample.test-helper'
 
 jest.setTimeout(60_000)
 
-const folders = readdirSync(__dirname, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== 'generated').map(entry => entry.name).sort()
-// The importers that have no folder yet own these names.
-const taken = new Set(['cmb_credit', 'cmb_debit', 'cgb_debit'])
+const all = readdirSync(__dirname, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== 'generated').map(entry => entry.name).sort()
+// The formats of version 1.0 have tests of their own.
+const old = ['alipay-wallet-csv', 'cgb-debit-pdf', 'cmb-credit-daily', 'cmb-credit-mail', 'cmb-debit-pdf', 'wechat-wallet-csv']
+const folders = all.filter(name => !old.includes(name))
 
 const built = providers.some(provider => provider.kind === 'pages') ? builtUnpack() : undefined
 afterAll(() => built?.close())
@@ -37,7 +38,12 @@ const content = ({ rows, ...statement }: Statement) => ({ ...statement, rows: ro
 
 test('the generated list has every folder', () => {
   expect(providers.map(provider => provider.id)).toEqual(folders)
-  expect(new Set(providers.map(sourceOf)).size).toBe(new Set(providers.map(({ bank, product }) => bank + product)).size)
+  expect(stored.map(provider => provider.id)).toEqual(old)
+  // One source is one product of one bank, in the older formats as well.
+  const products = [...providers.map(item => ({ ...item, source: sourceOf(item) })), ...stored]
+  const count = (values: string[]) => new Set(values).size
+  expect(count(products.map(({ source, bank, product }) => source + bank + product))).toBe(count(products.map(({ source }) => source)))
+  expect(count(products.map(({ bank, product }) => bank + product))).toBe(count(products.map(({ source }) => source)))
 })
 
 test('no provider knows a file of a wallet', () => {
@@ -77,7 +83,6 @@ describe.each(folders)('%s', id => {
   test('has a complete folder and a fixed name', () => {
     expect(id).toMatch(new RegExp(`^${provider.code}-${provider.product}-[a-z0-9]+(?:-\\d+)?$`))
     expect(provider.code).toMatch(/^[a-z0-9]+$/)
-    expect(taken.has(sourceOf(provider))).toBe(false)
     expect(bankName(provider.bank)).toBe(provider.bank)
     expect(provider.confirmed ?? '2026-01').toMatch(/^20\d\d-(?:0[1-9]|1[0-2])$/)
     expect(existsSync(join(folder, 'README.md'))).toBe(true)

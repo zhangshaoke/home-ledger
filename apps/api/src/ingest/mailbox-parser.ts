@@ -2,7 +2,7 @@ import { Uint8ArrayReader, ZipReader } from '@zip.js/zip.js'
 import { simpleParser, type ParsedMail } from 'mailparser'
 import { parentPort, workerData } from 'node:worker_threads'
 import { compressedLimit } from './archive'
-import { dailyFile, isDailySubject } from './parsers/cmb-daily'
+import { dailyFile, isDailySubject } from './providers/cmb-credit-daily/stored'
 
 export type Provider = 'wechat' | 'alipay' | 'cmb'
 /** cmbDaily is the sender of the daily card mail. null: not collected, missing: the same as cmb. */

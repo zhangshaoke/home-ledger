@@ -1,11 +1,10 @@
 import { resolve } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import type { Statement } from './parser'
-import { isCgbDebit, parseCgbDebit } from './parsers/cgb-debit'
 import { cgbPdf } from './parsers/cgb-debit.test-helper'
-import { isCmbDebit, parseCmbDebit } from './parsers/cmb-debit'
 import { debitPages, fragmented, pdf } from './parsers/cmb-debit.test-helper'
 import { inOrder, joinTouching, type Item, type Segment } from './parsers/pdf'
+import cgbDebit from './providers/cgb-debit-pdf/stored'
+import cmbDebit from './providers/cmb-debit-pdf/stored'
 
 /** The raw pieces and lines of a PDF, from the built reader. Jest cannot load it. */
 const openBuilt = (bytes: Buffer) => new Promise<{ pages: Item[][]; lines: Segment[][] }>((done, fail) => {
@@ -35,19 +34,17 @@ const cgb = () => openBuilt(cgbPdf(Array.from({ length: 9 }, (_, i) => ({
   note: i % 2 ? '示例附言' : '附言',
 })), { period: ['2026-03-01', '2026-03-31'] }))
 
-test.each([
-  ['CMB', cmb, isCmbDebit, (pages: Item[][]): Statement => parseCmbDebit(pages)],
-  ['CGB', cgb, isCgbDebit, (pages: Item[][], lines: Segment[][]): Statement => parseCgbDebit(pages, lines)],
-] as const)('%s gives the same rows in whatever order page 1 is drawn, and leaves the order alone', async (_, file, is, parse) => {
-  const { pages: [first, ...others], lines } = await file()
-  // Until now the detection sorted page 1 in place, so the importer got it like this.
-  const before = JSON.stringify(parse([inOrder(inOrder(first)), ...others], lines))
+test.each([['CMB', cmb, cmbDebit], ['CGB', cgb, cgbDebit]] as const)('%s gives the same rows in whatever order page 1 is drawn, and leaves the order alone', async (_, make, provider) => {
+  const { pages: [first, ...others], lines } = await make()
+  const file = (page: Item[]) => ({ kind: 'pages' as const, pages: [page, ...others], lines: () => Promise.resolve(lines) })
+  // In version 1.0 the detection sorted page 1 in place, so the importer got it like this.
+  const before = JSON.stringify(await provider.read(file(inOrder(inOrder(first)))))
   expect(JSON.parse(before).rows).toHaveLength(9)
   const { mixed } = mixer(1)
   for (const drawn of [first, [...first].reverse(), ...Array.from({ length: 200 }, () => mixed(first))]) {
     const copy = structuredClone(drawn)
-    expect(is(drawn)).toBe(true)
-    expect(JSON.stringify(parse([drawn, ...others], lines))).toBe(before)
+    expect(provider.detect(file(drawn))).toBe(true)
+    expect(JSON.stringify(await provider.read(file(drawn)))).toBe(before)
     expect(drawn).toEqual(copy)
   }
 })

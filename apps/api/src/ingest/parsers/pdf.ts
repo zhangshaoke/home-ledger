@@ -9,7 +9,7 @@ export type Item = { text: string; x: number; y: number; width: number }
 // Embedded fonts can report common characters as radicals or compatibility ideographs, such as ⾏ for 行.
 const ideographs = (text: string) => text.replace(/[\u2e80-\u2fdf\uf900-\ufaff]/g, c => c.normalize('NFKC'))
 
-/** A sorted copy: lines from top to bottom, and each line from left to right. */
+/** As the page is read, from the top left. */
 export const inOrder = (items: Item[]) => [...items].sort((a, b) => Math.abs(a.y - b.y) > 1 ? b.y - a.y : a.x - b.x)
 
 // A renderer can cut one word into several pieces that touch. Columns are always further apart.

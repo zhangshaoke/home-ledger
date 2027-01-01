@@ -8,7 +8,7 @@ import type { Intake } from '../ports'
 import { compressedLimit, digest, parseTimeoutMs } from './archive'
 import { createClient, enterMailbox, leaveMailbox, MailboxError } from './mailbox-connection'
 import type { MailContent, Senders } from './mailbox-parser'
-import { dailyFile } from './parsers/cmb-daily'
+import { dailyFile } from './providers/cmb-credit-daily/stored'
 import type { MailboxFound } from './mailbox-settings'
 
 const day = 86_400_000

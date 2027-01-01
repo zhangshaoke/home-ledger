@@ -1,7 +1,7 @@
 import type { Product, Provider } from './contract'
-import { providers } from './generated/list'
+import { providers, stored } from './generated/list'
 
-export { providers }
+export { providers, stored }
 
 /** Where the rows of a bank come from: bank and product, whatever the format of the file. */
 export type DebitSource = `${string}_debit`
@@ -13,10 +13,29 @@ const productNames: Partial<Record<Product, string>> = { debit: '储蓄卡', cre
 /** 工商银行储蓄卡 */
 export const productName = ({ bank, product }: Pick<Provider, 'bank' | 'product'>) => bank + (productNames[product] ?? '')
 
-const bySource = new Map(providers.map(provider => [sourceOf(provider) as string, provider]))
+type Bank = Pick<Provider, 'bank' | 'product'> & { /** what the pages call it */ name: string }
+const bySource = new Map<string, Bank>([
+  ...providers.map(provider => [sourceOf(provider), { bank: provider.bank, product: provider.product, name: productName(provider) }] as const),
+  ...stored.map(({ source, bank, product, name }) => [source, { bank, product, name }] as const),
+])
 const byId = new Map(providers.map(provider => [provider.id, provider]))
-/** One of the formats of a source, for what all of them have in common. Undefined for the importers that have no folder. */
-export const bankOf = (source: string | undefined): Pick<Provider, 'code' | 'bank' | 'product'> | undefined => bySource.get(source ?? '')
+/** What all formats of a source have in common. Undefined for a wallet and for rows that were typed in. */
+export const bankOf = (source: string | undefined) => {
+  const found = bySource.get(source ?? '')
+  return found?.product === 'wallet' ? undefined : found
+}
+/** 微信, 招行信用卡, 工商银行储蓄卡 */
+export const sourceName = (source: string) => bySource.get(source)?.name
 export const providerById = (id: string | undefined) => byId.get(id ?? '')
-export const isCredit = (source: string | undefined): source is CreditSource => source === 'cmb_credit' || bankOf(source)?.product === 'credit'
-export const sourcesOf = (product: Product) => [...bySource].flatMap(([source, provider]) => provider.product === product ? [source as BankSource] : [])
+export const isCredit = (source: string | undefined): source is CreditSource => bankOf(source)?.product === 'credit'
+export const isDebit = (source: string | undefined): source is DebitSource => bankOf(source)?.product === 'debit'
+export const sourcesOf = (product: Product) => [...bySource].flatMap(([source, bank]) => bank.product === product ? [source] : [])
+export const debitSources = sourcesOf('debit') as DebitSource[]
+/** Whether the older importers made rows of this source. */
+export const hasStored = (source: string) => stored.some(item => item.source === source)
+
+const joint = stored.find(item => item.oneBill)!
+/** The bank with one bill for all credit cards of a person. */
+export const oneBill = { bank: joint.bank, source: joint.source }
+/** Starts the source account of every row that came with the mail of its day, before the bill. */
+export const dailyPrefix = `${stored.find(item => item.daily)!.daily}:`
