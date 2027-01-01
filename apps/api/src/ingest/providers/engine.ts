@@ -13,11 +13,18 @@ export function find(doc: Doc, list = providers) {
   return found[0] as Provider | undefined
 }
 
-/** The rows of a file, checked against everything it prints. Any doubt rejects the whole file. */
-export function read(provider: Provider, doc: Doc): Statement {
+/** Whether a file prints no card number for some of its rows and nobody has said which card it is. */
+export const needsCard = ({ rows }: Statement) => rows.some(row => row.origin && !row.method)
+
+/**
+ * The rows of a file, checked against everything it prints. Any doubt rejects the whole file.
+ * card: the last four digits, as the owner said them, for the rows that print none. They are part of the identity of a row.
+ */
+export function read(provider: Provider, doc: Doc, card = ''): Statement {
   const { product, proves } = provider
   if (product !== 'debit' && product !== 'credit') throw new IntakeError('暂不支持这类账单')
   const parsed = provider.parse(doc)
+  if (card) parsed.rows = parsed.rows.map(row => row.account ? row : { ...row, account: card })
   if (!parsed.rows.length) throw new Reject('账单里没有流水')
   checkLines(parsed, doc)
   checkRows(parsed, provider)

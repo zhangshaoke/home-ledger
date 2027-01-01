@@ -6,10 +6,11 @@ import { Worker } from 'node:worker_threads'
 import type { ImportBatch, Prisma, PrismaClient } from '../generated/client'
 import { retryWrite } from '../database'
 import { replaceFile, syncPath } from '../files'
-import { compressedLimit, digest, parseTimeoutMs, type LockedPdf, type ParsedFile } from './archive'
+import { type Cards, compressedLimit, digest, parseTimeoutMs, type LockedPdf, type ParsedFile } from './archive'
 import type { Coverage } from '@ledger/shared'
 import type { EventPipeline, Intake } from '../ports'
 import { applyProviders, applyStatements } from './ledger'
+import { needsCard } from './providers/engine'
 import { productName, providerById } from './providers/index'
 import type { Earlier } from './providers/overlap'
 import { isWallet } from './login-accounts'
@@ -20,10 +21,10 @@ import { dailyFile } from './parsers/cmb-daily'
 
 type ParseResult = { files: ParsedFile[]; locked?: LockedPdf[] } | { error: string; passwordRequired: boolean }
 
-export function parseInWorker(filename: string, bytes: Buffer, password?: string): Promise<ParseResult> {
+export function parseInWorker(filename: string, bytes: Buffer, password?: string, cards?: Cards): Promise<ParseResult> {
   return new Promise(resolve => {
     const worker = new Worker(join(__dirname, 'parse-worker.js'), {
-      workerData: { filename, bytes, password },
+      workerData: { filename, bytes, password, cards },
       resourceLimits: { maxOldGenerationSizeMb: 192 },
     })
     const finish = (result: ParseResult) => {
@@ -140,6 +141,11 @@ export class Imports implements Intake {
     })
   }
 
+  /** Books a file after the owner said whose card each of its statements is. The caller holds the import lock. */
+  async answered(batch: ImportBatch) {
+    return this.process(batch, await readFile(join(this.originals, batch.id)))
+  }
+
   exclusive<T>(process: () => Promise<T>) {
     return withImportLock(dirname(this.originals), process)
   }
@@ -157,14 +163,28 @@ export class Imports implements Intake {
     }
   }
 
+  /** Nothing of the upload is booked before the owner has named every card. The original is read again then, so no row is kept here. */
+  private async askForCards(batch: ImportBatch, files: ParsedFile[], cards: Cards) {
+    const coverage = files.flatMap(({ hash, statement }): StoredCoverage[] => {
+      const { source, parsed, skipped, rejected, headerTotal, coverageNote, provider } = statement
+      const card = needsCard(statement) ? '' : cards[hash]
+      return card === undefined ? [] : [{ hash, source, parsed, skipped, rejected, headerTotal, coverageNote, provider: provider!.id, spans: provider!.spans, card }]
+    })
+    return this.publishOne(await retryWrite(() => this.db.importBatch.update({
+      where: { id: batch.id }, data: { status: 'waiting_card', error: null, coverage: JSON.stringify(coverage) },
+    })))
+  }
+
   private async process(batch: ImportBatch, bytes: Buffer, password?: string) {
-    const parsed = await this.parse(batch.filename, bytes, password)
+    const cards = Object.fromEntries(coverageOf(batch).flatMap(({ hash, card }) => card ? [[hash, card]] : []))
+    const parsed = await this.parse(batch.filename, bytes, password, cards)
     if ('error' in parsed) {
       const status = parsed.passwordRequired ? 'waiting_password' : 'rejected'
       const error = parsed.passwordRequired ? (!password ? null : /\.pdf$/i.test(batch.filename) ? 'Incorrect PDF password' : 'Incorrect archive password') : parsed.error
       const updated = await retryWrite(() => this.db.importBatch.update({ where: { id: batch.id }, data: { status, error } }))
       return this.publishOne(updated)
     }
+    if (parsed.files.some(file => needsCard(file.statement))) return this.askForCards(batch, parsed.files, cards)
     await this.markers.load()
     const owners = new Map(parsed.files.map(({ hash, statement }) => [hash, this.markers.take(statement)]))
     // A PDF with its own password becomes a batch of its own, so the archive never needs to be opened again.
@@ -173,7 +193,7 @@ export class Imports implements Intake {
     const coverage: StoredCoverage[] = [
       ...parsed.files.map(({ hash, statement: { source, parsed, skipped, rejected, headerTotal, coverageNote, owed, provider } }) =>
         ({ hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(owed && { owed }), ...(isWallet(source) && { login: undecided, markers: owners.get(hash) }),
-          ...(provider && { provider: provider.id, spans: provider.spans }) })),
+          ...(provider && { provider: provider.id, spans: provider.spans }), ...(cards[hash] && { card: cards[hash] }) })),
       ...locked.map(({ hash }) =>
         ({ hash, source: lockedSource, parsed: 0, skipped: 0, rejected: 0, headerTotal: null, coverageNote: null } as const)),
     ]

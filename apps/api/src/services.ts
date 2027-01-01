@@ -1,5 +1,6 @@
 import type { PrismaClient } from './generated/client'
 import type { createIntake } from './ingest/intake'
+import { CardInbox } from './ingest/card-question'
 import { LoginInbox } from './ingest/logins'
 import { ManualMailInbox } from './ingest/mailbox-inbox'
 import { AccountsService } from './modules/accounts/accounts.module'
@@ -16,7 +17,7 @@ import { UtilitiesService } from './modules/utilities/service'
 import type { InboxContributor } from './ports'
 
 /** Everything the pages and the AI tools use. A change by an AI tool gets a set of its own on top of its database transaction. */
-export function createServices(db: PrismaClient, { matching, categories, pipeline }: Pick<ReturnType<typeof createIntake>, 'matching' | 'categories' | 'pipeline'>) {
+export function createServices(db: PrismaClient, { imports, matching, categories, pipeline }: ReturnType<typeof createIntake>) {
   const investments = new InvestmentsService(db)
   const settings = new SettingsService(db, aiConfig())
   const contributors: InboxContributor[] = []
@@ -42,6 +43,7 @@ export function createServices(db: PrismaClient, { matching, categories, pipelin
     createTradeLinkInbox(db, categories),
     new ManualMailInbox(db),
     new LoginInbox(db, pipeline, categories),
+    new CardInbox(db, imports),
     new TopUpInbox(utilities),
   )
   const accounts = new AccountsService(db, metrics)

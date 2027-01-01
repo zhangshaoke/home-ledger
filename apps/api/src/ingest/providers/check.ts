@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { basename } from 'node:path'
 import { parseInWorker } from '../imports'
+import { needsCard } from './engine'
 import { productName, providerById } from './index'
 
 /** The first line of the input. A terminal does not show what is typed. */
@@ -36,12 +37,14 @@ async function main([file]: string[]) {
     process.exitCode = 1
     return
   }
-  for (const { statement: { provider, source, rows, parsed, skipped, rejected } } of result.files) {
+  for (const { statement } of result.files) {
+    const { provider, source, rows, parsed, skipped, rejected } = statement
     const format = providerById(provider?.id)
     console.log(format ? `${format.id} (${productName(format)})` : `${source}, read by an importer without a folder`)
     console.log(`  rows ${parsed}, no payment ${skipped}, unreadable ${rejected}`)
     if (!format) continue
     console.log(`  checked against: ${format.proves.join(', ') || 'nothing, the file prints no balance, total or count'}`)
+    if (needsCard(statement)) console.log('  prints no card number: the ledger will ask which card it is')
     const counts = new Map<string, number>()
     for (const { role, direction } of rows) {
       const key = `${role} ${direction === '收入' ? 'in' : 'out'}`

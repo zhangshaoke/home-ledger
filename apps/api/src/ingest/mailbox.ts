@@ -190,7 +190,7 @@ export class MailboxJob {
         for (const { filename, bytes } of content.files) {
           const result = await this.intake.receive(filename, Buffer.from(bytes))
           if (result.status === 'pending') return
-          waiting ||= ['waiting_password', 'waiting_login'].includes(result.status)
+          waiting ||= ['waiting_password', 'waiting_login', 'waiting_card'].includes(result.status)
           if (result.status === 'rejected') return this.failed(found, key, existing, filename === dailyFile ? 'daily_failed' : 'intake_failed')
         }
       } catch (error) {
