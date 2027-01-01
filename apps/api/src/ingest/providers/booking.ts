@@ -9,6 +9,8 @@ import { bankOf, oneBill, storedFormat } from './index'
 export const possiblySameReason = 'possible_same_payment'
 /** The owner said that it is another payment, and a later file says that it is the same one. It counts as the owner said until they answer again. */
 export const contradictedReason = 'answer_contradicted'
+/** The owner said that a row of the bank is an exchange, and the file of a wallet has the same money as this row. Both count until they answer again. */
+export const exchangeContradicted = 'exchange_contradicted'
 /** Starts the field of a correction, followed by a number. Its value is a payment that was in the books when the owner said that the row is another one. */
 export const otherField = 'other_payment:'
 export const cardTransfer = '转账汇款'

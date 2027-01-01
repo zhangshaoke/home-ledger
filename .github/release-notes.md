@@ -11,7 +11,7 @@ If you update from 1.0.0, you also get everything that [1.2.0](https://github.co
 - HSBC Hong Kong, debit and credit card (CSV)
 - BMO, debit and credit card, and TD, debit card (CSV). These files print no currency and are read as Canadian dollars, so do not upload the file of an account in US dollars
 
-**Exchange between your own accounts.** If money leaves one account and comes into another in a different currency within three days, and it may be an exchange, 「待处理」 asks. After a yes it is neither income nor spending.
+**Exchange between your own accounts.** If money leaves one account and comes into another in a different currency within three days, and it may be an exchange, 「待处理」 asks. After a yes it is neither income nor spending. If WeChat or Alipay then has a payment of the same amount from that card, you are asked whether it is the same money.
 
 [How to get each file](https://github.com/zhangshaoke/home-ledger/blob/main/docs/statements.md#how-to-export)
 
@@ -56,7 +56,7 @@ Make a backup before you update. The data stays where it is. [What is in a backu
 - 香港汇丰银行储蓄卡、信用卡（CSV）
 - 蒙特利尔银行（BMO）储蓄卡、信用卡，道明银行（TD）储蓄卡（CSV）。文件里不印币种，都按加元读，所以不要上传美元账户的文件
 
-**自己换汇。** 三天内一个账户转出、另一个不同币种的账户转入，又可能是换汇时，「待处理」里会问你。回答「是」之后，两笔都不算收入和支出。
+**自己换汇。** 三天内一个账户转出、另一个不同币种的账户转入，又可能是换汇时，「待处理」里会问你。回答「是」之后，两笔都不算收入和支出。微信或支付宝里又有一笔同一张卡、同样金额的付款时，会再问你是不是同一笔钱。
 
 [每一种怎么拿到](https://github.com/zhangshaoke/home-ledger/blob/main/docs/statements.zh-CN.md#怎样导出)
 

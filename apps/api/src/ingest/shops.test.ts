@@ -610,6 +610,193 @@ describe('beside an account in another currency', () => {
     cibFile('CNY', ['2026-01-15', '京东支付-白条还款', -13_177]), cibFile('HKD', ['2026-01-15', '示例银行', 14_000, '结汇']),
   ], { spent: 13_177, accounts: { [cibId]: -13_177, [`${cibId}:HKD`]: 14_000, 'in-transit': -14_000 }, open: ['unknown_transfer_counterpart 14000'] }))
 
+  describe('the answer 是自己换汇 holds until the owner changes it', () => {
+    const hkdId = `${cibId}:HKD`
+    const hkd = cibFile('HKD', ['2026-01-11', '示例银行', 540_000, '结汇'])
+    const taken = (more: Parameters<typeof wallet>[0] = {}) => wechat({ date: '2026-01-10 10:00:03', label: '示例公司', amount: '5000.00', method: '兴业银行储蓄卡(1357)', ...more })
+    const other = (file: File): File => [file[0].replace('.', ' 2.'), file[0].includes('xlsx') ? file[1] : Buffer.concat([file[1], Buffer.from('\r\n')])]
+    /** linked: the two would be joined if nobody had said that it is an exchange. */
+    const cases: Record<string, { yuan: Booked[]; file: File; linked: boolean; kept: object; one: object }> = {
+      'a payment that the bank does not name': { yuan: [['2026-01-10', '示例公司', -500_000, '示例摘要']], file: taken(), linked: false, kept: { spent: 500_000, income: 0 }, one: { spent: 500_000, income: 0 } },
+      'a payment that the bank books for the wallet': { yuan: [['2026-01-10', '财付通-示例支付公司', -500_000, '示例摘要']], file: taken(), linked: true, kept: { spent: 500_000, income: 0 }, one: { spent: 500_000, income: 0 } },
+      'a payment booked three days later': { yuan: [['2026-01-10', '财付通-示例支付公司', -500_000, '示例摘要']], file: taken({ date: '2026-01-07 10:00:03' }), linked: true, kept: { spent: 500_000, income: 0 }, one: { spent: 500_000, income: 0 } },
+      'a payment that Alipay has': { yuan: [['2026-01-10', '支付宝-示例公司', -500_000, '示例摘要']], linked: true, kept: { spent: 500_000, income: 0 }, one: { spent: 500_000, income: 0 },
+        file: alipay(['2026-01-10 10:00:03', '日用百货', '示例公司', '', '示例商品', '支出', '5000.00', '兴业银行储蓄卡(1357)', '交易成功', 'a1', '', '']) },
+    }
+    const asked = async (self: Awaited<ReturnType<typeof books>>) => (await self.inbox.list()).filter(item => item.detail.startsWith('你回答过「是自己换汇」'))
+    /** Uploads the files and says yes as soon as the ledger asks. */
+    async function answered(list: File[]) {
+      const self = await books()
+      for (const file of list) {
+        await self.add(file)
+        if ((await self.inbox.list()).some(item => item.detail === 'possible_exchange')) await self.answer(540_000, 'exchange')
+      }
+      return self
+    }
+    const sides = async (self: Awaited<ReturnType<typeof books>>) => (await self.db.ownerCorrection.count({ where: { field: 'exchange' } }))
+
+    describe.each(Object.entries(cases))('%s', (_, { yuan, file, linked, kept, one }) => {
+      const bank = cibFile('CNY', ...yuan)
+      const contradicted = () => answered([bank, hkd, file])
+
+      test('every order of the files asks once, or never if the two were one payment before', async () => {
+        for (const order of orders([bank, hkd, file])) {
+          const self = await answered(order)
+          const known = linked && order[2] !== file
+          for (const more of [[], order, order.map(other)]) {
+            await self.add(...more)
+            expect([await asked(self), await sides(self)].map(item => Array.isArray(item) ? item.length : item)).toEqual(known ? [0, 0] : [1, 2])
+            expect(await self.result()).toMatchObject(known ? one : kept)
+          }
+        }
+      })
+
+      test('the question names the file and both rows, and the month is incomplete', async () => {
+        const self = await contradicted()
+        const [item, ...more] = await asked(self)
+        expect(more).toEqual([])
+        expect(item).toMatchObject({ type: 'unresolved', month: '2026-01', detail: `你回答过「是自己换汇」。但「${file[0]}」里有一笔 ¥5,000.00，是同一张卡、同样的金额，看来是同一笔钱。现在两笔都先照原样记着。` })
+        expect(item.transactions.map(row => [row.kind, row.amountCents])).toEqual([['expense', 500_000], ['transfer', 500_000]])
+        expect(item.actions.map(({ id, label }) => [id, label])).toEqual([['exchange', '是两笔，以后不再问'], ['no_exchange', '是同一笔，不是换汇']])
+        const spending = async () => (await new MetricsService(self.db).read()).totals({ from: '2026-01-01', to: '2026-01-31' }).expense
+        expect(await spending()).toMatchObject({ cents: 500_000, partial: true, reasons: expect.arrayContaining(['unresolved_rows']) })
+        await expect(self.inbox.act(item.id, { action: 'captured' })).rejects.toThrow('Invalid')
+        await self.inbox.act(item.id, { action: 'exchange' })
+        expect((await spending()).reasons).not.toContain('unresolved_rows')
+      })
+
+      test('是两笔 keeps the exchange and the payment for good', async () => {
+        const self = await contradicted()
+        const before = await self.result()
+        await self.answer(500_000, 'exchange')
+        const after = await self.result()
+        expect(after).toEqual({ ...before, open: [] })
+        for (const more of [bank, hkd, file, other(file), other(bank), other(other(file))]) {
+          await self.add(more)
+          expect([await self.result(), await sides(self)]).toEqual([after, 2])
+        }
+        // By hand they can still be joined, and then it was no exchange.
+        const { winnerId, loserId } = await self.db.matchDecision.findFirstOrThrow({ where: { status: 'undone' } })
+        await self.merge(winnerId, loserId)
+        expect([await self.result(), await sides(self)]).toMatchObject([one, 0])
+      })
+
+      test('是同一笔 joins them, and the yes no longer counts', async () => {
+        const self = await contradicted()
+        await self.answer(500_000, 'no_exchange')
+        const after = await self.result()
+        expect(after).toMatchObject({ ...one, accounts: { [cibId]: -500_000, [hkdId]: 540_000, 'in-transit': -540_000 }, open: ['unknown_transfer_counterpart 540000'] })
+        expect(await sides(self)).toBe(0)
+        if (linked) expect(after).toEqual(await (await books(file, bank, hkd)).result())
+        for (const more of [bank, hkd, file, other(file), other(hkd), other(bank)]) {
+          await self.add(more)
+          expect(await self.result()).toEqual(after)
+        }
+      })
+
+      test('a bank row of its own explains the payment, before or after the question', async () => {
+        const both = cibFile('CNY', ...yuan, ['2026-01-10', file[0] === 'alipay.csv' ? '支付宝-示例公司' : '财付通-示例公司', -500_000, '快捷支付'])
+        for (const list of [[bank, hkd, both, file], [bank, hkd, file, both]]) {
+          const self = await answered(list)
+          expect([await asked(self), await sides(self)]).toEqual([[], 2])
+          expect(await self.result()).toMatchObject({ ...kept, open: [] })
+          expect(await self.db.transaction.count({ where: { mergedIntoId: { not: null } } })).toBe(1)
+        }
+      })
+
+      test.each(['expense', 'transfer'])('a hidden %s is not shown in the question', async kind => {
+        const self = await contradicted()
+        const before = await self.result()
+        const { id: transactionId } = await self.db.transaction.findFirstOrThrow({ where: { kind, currency: 'CNY' } })
+        await self.db.hiddenTransaction.create({ data: { transactionId, hiddenAt: new Date() } })
+        expect([await asked(self), (await self.result()).spent]).toEqual([[], before.spent])
+        await self.db.hiddenTransaction.update({ where: { transactionId }, data: { hiddenAt: null } })
+        expect(await asked(self)).toHaveLength(1)
+      })
+    })
+
+    test.each([
+      ['a withdrawal to the card', { kind: '零钱提现', label: '兴业银行', direction: '/', status: '提现已到账' }, 500_000, '财付通-提现'],
+      ['a payment on another day', { date: '2026-01-06 10:00:03' }, -500_000, '示例公司'],
+      ['another amount', { amount: '4999.99' }, -500_000, '示例公司'],
+      ['another card', { method: '工商银行储蓄卡(9876)' }, -500_000, '示例公司'],
+    ] as const)('what is no payment of this money: %s', async (which, more, cents, name) => {
+      const self = await answered([cibFile('CNY', ['2026-01-10', name, cents, '示例摘要']), cibFile('HKD', ['2026-01-11', '示例银行', cents < 0 ? 540_000 : -540_000, cents < 0 ? '结汇' : '购汇'])])
+      expect(await sides(self)).toBe(2)
+      await self.add(taken(more))
+      expect([await sides(self), (await asked(self)).length]).toEqual([2, which === 'a withdrawal to the card' ? 1 : 0])
+      if (which !== 'a withdrawal to the card') return
+      await self.answer(500_000, 'no_exchange')
+      const { accounts, income, spent } = await self.result()
+      expect({ accounts, income, spent }).toMatchObject({ income: 0, spent: 0, accounts: { [cibId]: 500_000 } })
+    })
+
+    test('two payments beside one exchange are asked one by one', async () => {
+      const two = wechat(...['10:00:03', '11:00:03'].map(time => ({ date: `2026-01-10 ${time}`, label: '示例公司', amount: '5000.00', method: '兴业银行储蓄卡(1357)' })))
+      const self = await answered([cibFile('CNY', ['2026-01-10', '财付通-示例支付公司', -500_000, '示例摘要']), hkd, two])
+      expect(await asked(self)).toHaveLength(2)
+      await self.inbox.act((await asked(self))[0].id, { action: 'exchange' })
+      expect([(await asked(self)).length, (await self.result()).spent]).toEqual([1, 1_000_000])
+      await self.inbox.act((await asked(self))[0].id, { action: 'no_exchange' })
+      expect([(await asked(self)).length, (await self.result()).spent, await sides(self)]).toEqual([0, 1_000_000, 0])
+    })
+  })
+
+  // Any exchanges and payments of the same amounts in any order of the files.
+  test.each(Array.from({ length: 16 }, (_, i) => i + 1))('no answer about an exchange goes unseen, %i', async seed => {
+    let state = seed
+    const pick = (n: number) => { state = Math.imul(state ^ state >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return Math.floor(((state ^ state >>> 13) >>> 0) / 2 ** 32 * n) }
+    const day = (n: number) => `2026-01-${String(n).padStart(2, '0')}`
+    const moved = Array.from({ length: 4 }, (_, i) => ({ day: 5 + i * 5 + pick(2), cents: [500_000, 600_000][pick(2)], paid: pick(4) > 0, named: pick(2) > 0, own: pick(4) === 0 }))
+    const bank = cibFile('CNY', ...moved.flatMap((item): Booked[] => [[day(item.day), item.named ? '财付通-示例支付公司' : '示例公司', -item.cents, '示例摘要'], ...item.own ? [[day(item.day), '财付通-示例商店', -item.cents, '快捷支付'] as Booked] : []]))
+    const hkd = cibFile('HKD', ...moved.map((item): Booked => [day(item.day + 1), '示例银行', item.cents + 40_000, '结汇']))
+    const paid = wechat(...moved.filter(item => item.paid).map(item => ({ date: `${day(item.day - pick(2))} 10:00:00`, label: '示例商店', amount: (item.cents / 100).toFixed(2), method: '兴业银行储蓄卡(1357)' })))
+    const files = pick(4) ? [...pick(2) ? [bank, hkd] : [hkd, bank], paid] : [bank, paid, hkd]
+    const self = await books()
+    const kept = new Set<string>()
+    const yes = new Set<string>()
+    const check = async () => {
+      const rows = await self.db.transaction.findMany({ include: { postings: true, sourceRecord: true } })
+      expect(rows.filter(row => yes.has(row.id) && (row.mergedIntoId || row.kind !== 'transfer')).map(row => row.id)).toEqual([])
+      const own = (row: typeof rows[number]) => row.postings.find(leg => leg.accountId === cibId)!
+      const days = (a: string, b: string) => (Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / 86_400_000
+      const expected = rows.filter(row => row.sourceRecord?.source === 'wechat' && !rows.some(other => other.mergedIntoId === row.id) && rows.some(other => yes.has(other.id) && other.currency === 'CNY' && !kept.has(`${row.id} ${other.id}`) &&
+        own(other).amountCents === own(row).amountCents && days(own(other).effectiveAt, row.effectiveAt) >= 0 && days(own(other).effectiveAt, row.effectiveAt) <= 3)).map(row => row.id).sort()
+      const open = (await self.inbox.list()).filter(item => item.detail.startsWith('你回答过'))
+      expect(open.map(item => item.transactions[0].id).sort()).toEqual(expected)
+      return open
+    }
+    for (const file of [...files, ...files]) {
+      await self.add(file)
+      for (let item; (item = (await self.inbox.list()).find(item => item.detail === 'possible_exchange'));) {
+        const action = pick(4) ? 'exchange' : 'no_exchange'
+        await self.inbox.act(item.id, { action })
+        if (action === 'exchange') for (const row of item.transactions) yes.add(row.id)
+        await check()
+      }
+      for (let item; (item = (await check())[0]) && pick(3);) {
+        const card = async () => Number((await self.db.posting.findMany({ where: { accountId: cibId, currency: 'CNY', transaction: { state: 'posted', mergedIntoId: null } } })).reduce((sum, leg) => sum + leg.amountCents, 0n))
+        const [before, held] = [await self.result(), await card()]
+        const [row, other] = item.transactions
+        const action = pick(2) ? 'exchange' : 'no_exchange'
+        await self.inbox.act(item.id, { action })
+        const after = await self.result()
+        expect(after.spent).toBe(before.spent)
+        if (action === 'exchange') {
+          kept.add(`${row.id} ${other.id}`)
+          expect(after.accounts).toEqual(before.accounts)
+        } else {
+          for (const eventId of [...yes]) if (!await self.db.ownerCorrection.count({ where: { eventId, field: 'exchange' } })) yes.delete(eventId)
+          expect(yes.has(other.id)).toBe(false)
+          expect(await card()).toBe(held + row.amountCents)
+        }
+      }
+    }
+    const end = await self.result()
+    await self.add(...files)
+    expect(await self.result()).toEqual(end)
+  })
+
   test('a payment is either an exchange or the one of the shop, whatever the owner says first', async () => {
     const files = [jdFile(order), cibFile('CNY', ['2026-01-05', '示例公司', -13_177, '示例摘要']), cibFile('HKD', ['2026-01-06', '示例银行', 14_000, '结汇'])]
     const longer = jdFile(order, { ...kettle, day: '2026-01-20', paid: '京东白条', cents: 500, order: '300000000002' })
