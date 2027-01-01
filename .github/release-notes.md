@@ -13,7 +13,7 @@ If you update from 1.0.0, you also get everything that [1.2.0](https://github.co
 
 **Exchange between your own accounts.** If money leaves one account and comes into another in a different currency within three days, and it may be an exchange, 「待处理」 asks. After a yes it is neither income nor spending. If WeChat, Alipay, 京东 or 美团 then has a payment of the same amount from that card, you are asked whether it is the same money.
 
-**The account you chose.** If you chose the account of a payment or of the other side of a transfer, and a later file has the same amount on another account, your answer still counts, and 「待处理」 asks whether it is the same money. An order of 京东 or 美团 no longer counts by itself when you left out the family card payment (亲情卡) that paid for it.
+**The account you chose.** If you chose the account of a payment or of the other side of a transfer, or said that it is not in the ledger, and a later file has the same amount on another account, your answer still counts, and 「待处理」 asks whether it is the same money. An order of 京东 or 美团 no longer counts by itself when you left out the family card payment (亲情卡) that paid for it.
 
 [How to get each file](https://github.com/zhangshaoke/home-ledger/blob/main/docs/statements.md#how-to-export)
 
@@ -60,7 +60,7 @@ Make a backup before you update. The data stays where it is. [What is in a backu
 
 **自己换汇。** 三天内一个账户转出、另一个不同币种的账户转入，又可能是换汇时，「待处理」里会问你。回答「是」之后，两笔都不算收入和支出。微信、支付宝、京东或美团里又有一笔同一张卡、同样金额的付款时，会再问你是不是同一笔钱。
 
-**你选过的账户。** 你选过一笔钱是从哪个账户付的，或者转账的另一边是哪个账户，后来的账单里另一个账户却有同样金额的一笔时，仍按你的回答记，并在「待处理」里问你是不是同一笔钱。亲情卡付的那笔你选了「不计入账本」，京东或美团的同一个订单也不再单独记一笔。
+**你选过的账户。** 你选过一笔钱是从哪个账户付的，或者转账的另一边是哪个账户、不在账本里，后来的账单里另一个账户却有同样金额的一笔时，仍按你的回答记，并在「待处理」里问你是不是同一笔钱。亲情卡付的那笔你选了「不计入账本」，京东或美团的同一个订单也不再单独记一笔。
 
 [每一种怎么拿到](https://github.com/zhangshaoke/home-ledger/blob/main/docs/statements.zh-CN.md#怎样导出)
 

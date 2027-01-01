@@ -10,7 +10,7 @@ import { isDebit, isShop } from '../../ingest/providers/index'
 import type { BillRow } from '../../ingest/parser'
 import { payee } from '../categories/person-name'
 import { isCard, privateName, privateEvidence } from '../categories/privacy'
-import { ambiguousReason, booking, candidates, complementary, type Event, type Graph, loadEvents, pairKey, settle, unknownReason, without } from './candidates'
+import { ambiguousReason, booking, candidates, complementary, contradictsOutside, type Event, type Graph, loadEvents, pairKey, settle, unknownReason, without } from './candidates'
 import { isAdded, takeOver, withdrawAdded } from './added'
 import { joinShops, linkShops, withdrawShops } from './shops'
 import { applyCorrections } from './corrections'
@@ -77,7 +77,8 @@ async function graphState(tx: Prisma.TransactionClient) {
       }
     }
   }
-  const graph = candidates(events.values())
+  const all = candidates(events.values())
+  const graph: Graph = new Map([...all].map(([id, pairs]) => [id, pairs.filter(pair => !contradictsOutside(pair))]))
   linkHousehold(events.values(), graph)
   linkShops(events.values(), graph)
   const sides = await exchangedRows(tx)

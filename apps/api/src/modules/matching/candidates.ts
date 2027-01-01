@@ -20,8 +20,8 @@ const day = (date: string) => Math.floor(Date.parse(date.slice(0, 10)) / dayMs)
 export const pairKey = (a: string, b: string) => digest(JSON.stringify([a, b].sort()))
 const priority = (source: string) => ['wechat', 'alipay'].includes(source) ? 0 : isCredit(source) ? 1 : 2
 
-export type Event = Transaction & { source: string; sourceAccount?: string; postings: Posting[]; captureLeg?: Posting; chosen?: string }
-// chosen is the account that the owner chose for the row.
+export type Event = Transaction & { source: string; sourceAccount?: string; postings: Posting[]; captureLeg?: Posting; chosen?: string; outside?: boolean }
+// chosen is the account that the owner chose for the row, outside their answer that the other one is not in the books.
 // group names the card, channel, kind, day and amount of a card row that was paid through a wallet.
 // move marks an ordinary debit card row for money moved between the card and a wallet, and how clearly its text says so.
 // own marks a transfer between two debit cards of the owner, booked by both banks.
@@ -53,9 +53,10 @@ export async function loadEvents(tx: Prisma.TransactionClient) {
   const postings = await tx.posting.findMany({ where: { transaction: { OR: [
     { kind: { in: ['expense', 'refund', 'transfer'] } }, { kind: 'income', sourceRecord: { source: { in: sources } } },
   ] } } })
-  for (const { eventId, value } of await tx.ownerCorrection.findMany({ where: { field: 'account' } })) {
+  for (const { eventId, field, value } of await tx.ownerCorrection.findMany({ where: { field: { in: ['account', 'counterpart'] } } })) {
     const event = byId.get(eventId)
-    if (event) event.chosen = value
+    if (event && field === 'account') event.chosen = value
+    else if (event) event.outside = true
   }
   for (const posting of postings) {
     const event = byId.get(posting.transactionId)
@@ -77,6 +78,9 @@ export function paidThrough(event: Event) {
 }
 
 const realLegs = (event: Event) => event.postings.filter(p => p.accountId !== transitId && p.amountCents !== 0n)
+/** A file that has the other side of a transfer, although the owner said that it is not in the books. They are asked before the two are joined. */
+export const contradictsOutside = ({ winner, loser }: Pair) => [[winner, loser], [loser, winner]].some(([row, other]) =>
+  row.outside && realLegs(other).some(leg => !row.postings.some(own => own.accountId === leg.accountId)))
 const isInside = (event: Event) => {
   const legs = realLegs(event)
   return legs.length === 2 && legs.every(leg => isAlipayWallet(leg.accountId))
@@ -85,7 +89,7 @@ function observed(event: Event) {
   const legs = realLegs(event)
   if (legs.length === 1) return legs[0]
   // The leg that the bank has booked is the one that the owner did not choose.
-  if (legs.length === 2 && event.chosen && isDebit(event.source)) return legs.find(leg => leg.accountId !== event.chosen)
+  if (legs.length === 2 && event.chosen && isCard(event.source)) return legs.find(leg => leg.accountId !== event.chosen)
   if (legs.length !== 2 || priority(event.source) !== 0) return undefined
   const wallet = legs.filter(leg => leg.accountId.startsWith(`${event.source}-`) || /^huabei(?::|$)/.test(leg.accountId))
   if (wallet.length === 1) return wallet[0]

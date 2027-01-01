@@ -38,7 +38,9 @@ async function unresolvedGroups(tx: Prisma.TransactionClient, hidden: Set<string
   const doubts = await exchangeDoubts(tx, found.flatMap(row => row.reason === exchangeContradicted ? [row.id] : []), hidden)
   const chosen = await chosenQuestions(tx, found.flatMap(row => row.reason === accountContradicted ? [row.id] : []), hidden)
   // Like an exchange, it is only asked while the owner can see both sides.
-  const rows = found.filter(row => !contradicted.get(row.id)?.hidden && !doubts.get(row.id)?.hidden && (row.reason !== accountContradicted || chosen.has(row.id)))
+  // That question also shows the other row, which does not ask for its own side at the same time.
+  const shown = new Set([...chosen.values()].flatMap(({ doubts }) => doubts.map(({ other }) => other.id)))
+  const rows = found.filter(row => !(shown.has(row.id) && row.reason === unknownReason) && !contradicted.get(row.id)?.hidden && !doubts.get(row.id)?.hidden && (row.reason !== accountContradicted || chosen.has(row.id)))
   const groups = new Map<string, typeof rows>()
   for (const row of rows) {
     if (row.state === 'posted' && row.kind === 'transfer' && row.reason === 'unknown_transfer_counterpart' &&
