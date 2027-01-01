@@ -2,21 +2,16 @@ import { Uint8ArrayReader, ZipReader } from '@zip.js/zip.js'
 import { simpleParser, type ParsedMail } from 'mailparser'
 import { parentPort, workerData } from 'node:worker_threads'
 import { compressedLimit } from './archive'
-import { dailyFile, isDailySubject } from './parsers/cmb-daily'
+import { mailRoutes, type MailRoute } from './providers/index'
 
-export type Provider = 'wechat' | 'alipay' | 'cmb'
-/** cmbDaily is the sender of the daily card mail. null: not collected, missing: the same as cmb. */
-export type Senders = Partial<Record<Provider, string>> & { cmbDaily?: string | null }
-export const dailySender = ({ cmb, cmbDaily }: Senders) => cmbDaily === undefined ? cmb ?? null : cmbDaily
+/** By the key of a mail route. null: not collected, missing: the same as the route that it is like. */
+export type Senders = Record<string, string | null | undefined>
+export const senderOf = ({ key, bill }: MailRoute, senders: Senders) =>
+  (bill.in === 'daily' && senders[key] === undefined ? senders[bill.like] : senders[key]) ?? null
 export type MailContent =
   | { status: 'ignored' | 'oversized' | 'manual' | 'parse_failed' }
   | { status: 'files'; files: { filename: string; bytes: Uint8Array }[] }
 
-const providerPatterns = {
-  wechat: /微信支付|微信账单|微信支付交易明细/,
-  alipay: /支付宝/,
-  cmb: /招商银行[\s\S]{0,30}信用卡|招行信用卡/,
-}
 const statementPattern = /账单|交易明细|流水证明|交易记录/
 const downloadLink = /https?:\/\/[^\s<>"']+/i
 
@@ -40,7 +35,8 @@ async function forwarded(mail: ParsedMail): Promise<MailContent> {
   if (mail.attachments.length > 128 || archives.reduce((total, part) => total + part.content.length, 0) > compressedLimit) return { status: 'oversized' }
   for (const { filename = '', content } of archives) {
     const name = [filename, mail.subject].join(' ')
-    if (await hasPassword(content)) files.push({ filename: `${/支付宝/.test(name) ? 'alipay' : /微信/.test(name) ? 'wechat' : 'forwarded'}-statement.zip`, bytes: content })
+    // A name with both words has always been 支付宝, the later of the two.
+    if (await hasPassword(content)) files.push({ filename: `${[...mailRoutes].reverse().find(({ bill, bank }) => bill.in === 'attached' && name.includes(bank))?.key ?? 'forwarded'}-statement.zip`, bytes: content })
   }
   return files.length ? { status: 'files', files } : { status: 'ignored' }
 }
@@ -50,28 +46,30 @@ export async function readMail(bytes: Buffer, senders: Senders, forwarder?: stri
     skipImageLinks: true, skipTextToHtml: true, skipHtmlToText: true, skipTextLinks: true,
   })
   const address = mail.from?.value.length === 1 ? mail.from.value[0].address?.toLowerCase() : null
-  const provider = (['wechat', 'alipay', 'cmb'] as const).find(key => address && address === senders[key])
-  if (address && address === dailySender(senders) && isDailySubject(mail.subject ?? '')) {
-    return bytes.length > compressedLimit ? { status: 'oversized' } : { status: 'files', files: [{ filename: dailyFile, bytes }] }
+  const subject = mail.subject ?? ''
+  const from = mailRoutes.filter(route => address && address === senderOf(route, senders))
+  // The mail of a day can have the sender of the bill, so its subject decides first.
+  for (const { bill } of from) if (bill.in === 'daily' && bill.isSubject(subject)) {
+    return bytes.length > compressedLimit ? { status: 'oversized' } : { status: 'files', files: [{ filename: bill.file, bytes }] }
   }
-  if (!provider) return address && address === forwarder ? forwarded(mail) : { status: 'ignored' }
-  if (provider === 'cmb' && isDailySubject(mail.subject ?? '')) return { status: 'ignored' }
+  const route = from.find(({ bill }) => bill.in !== 'daily')
+  if (!route) return address && address === forwarder ? forwarded(mail) : { status: 'ignored' }
+  const { key, bill, names } = route
   const content = [mail.subject, mail.text, mail.html].join('\n')
-  const statement = providerPatterns[provider].test(content) && statementPattern.test(content)
-  if (provider === 'cmb') {
-    if (!statement) return { status: 'ignored' }
+  const statement = names.test(content) && statementPattern.test(content)
+  if (bill.in === 'inline') {
+    if (!statement || mailRoutes.some(({ bill }) => bill.in === 'daily' && bill.like === key && bill.isSubject(subject))) return { status: 'ignored' }
     if (bytes.length > compressedLimit) return { status: 'oversized' }
-    if (!/到期还款日|本期应还|本期账单金额|最低还款额/.test([mail.text, mail.html].join(' ')) &&
-      downloadLink.test(content)) return { status: 'manual' }
+    if (!bill.prints.test([mail.text, mail.html].join(' ')) && downloadLink.test(content)) return { status: 'manual' }
     // The intake parser checks the structure of the inline statement.
-    return { status: 'files', files: [{ filename: 'cmb-statement.eml', bytes }] }
+    return { status: 'files', files: [{ filename: `${key}-statement.eml`, bytes }] }
   }
   const files = mail.attachments.flatMap(part => {
     const extension = part.filename?.match(/\.(csv|xlsx|zip)$/i)?.[1].toLowerCase()
     const recognizable = extension === 'csv'
       ? /(?:交易时间|支付宝|微信支付)/.test(part.content.subarray(0, 4096).toString('utf8'))
       : part.content.length >= 4 && part.content.readUInt32LE(0) === 0x04034b50
-    return extension && (statement || recognizable) ? [{ filename: `${provider}-statement.${extension}`, bytes: part.content }] : []
+    return extension && (statement || recognizable) ? [{ filename: `${key}-statement.${extension}`, bytes: part.content }] : []
   })
   if (mail.attachments.length > 128 || files.reduce((total, file) => total + file.bytes.length, 0) > compressedLimit) {
     return { status: 'oversized' }

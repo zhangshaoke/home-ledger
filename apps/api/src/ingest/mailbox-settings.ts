@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { storeKey } from '../modules/settings/ai-key'
 import { digest } from './archive'
 import { mailboxConfig, type MailboxConfig } from './mailbox'
+import { mailRoutes } from './providers/index'
 
 /** What the page saved. The code is in here, so this never leaves the server. */
 export interface SavedMailbox {
@@ -35,10 +36,7 @@ export const nothingFound: MailboxFound = { bills: 0, waiting: 0, failed: 0 }
 
 export const mailAddress = /^[^\s<>@"',;]+@[^\s<>@"',;]+$/
 
-/** The addresses that collectors of other people filter by. See docs/mailbox.md. */
-export const defaultSenders: MailboxSenders = {
-  wechat: 'wechatpay@tencent.com', alipay: 'service@mail.alipay.com', cmb: 'ccsvc@message.cmbchina.com', cmbDaily: 'ccsvc@message.cmbchina.com',
-}
+export const defaultSenders: MailboxSenders = Object.fromEntries(mailRoutes.map(({ key, sender }) => [key, sender]))
 
 export function maskAddress(address: string) {
   const at = address.lastIndexOf('@')

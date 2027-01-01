@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AccountDetail, AiChanges, CategoryKind, CategorySummary, McpAccess, Period, SnapshotResult, TransactionHiding, TransactionsPage } from '@ledger/shared'
-import { accounts, advice, overviewOf, aiChanges, mcpTokens, batches, dailyImports, categoryDetail, categoryNodes, categorySummary, inbox, investments,
+import { accounts, advice, overviewOf, aiChanges, mcpTokens, batches, dailyImports, replacement, categoryDetail, categoryNodes, categorySummary, inbox, investments,
   mailbox, marker, overview, rows, rules, settings } from './fixtures'
 import { utilities } from './utilities'
+
+const isReplacement = /^\/imports\/[^/]+\/replacement\/[^/]+$/
 
 export function fixtureServer() {
   const transactions = structuredClone(rows)
@@ -43,6 +45,7 @@ export function fixtureServer() {
       if (path === '/settings/family') return { body: { active: req.method === 'PUT' } }
       if (path === '/_fixture/expire') { expired = true; return ok }
       if (expired) return { status: 401, body: { message: '请登录' } }
+      if (isReplacement.test(path)) return { body: currentBatches[0] }
       if (path.startsWith('/hidden-transactions/')) {
         const id = decodeURIComponent(path.split('/')[2])
         if (input.action === 'hide') hiddenRows.add(id)
@@ -211,7 +214,8 @@ export function fixtureServer() {
       return { body: transactions.filter(row => row.id !== current?.id && !current?.mergedCopies.some(copy => copy.id === row.id)).slice(0, 2) }
     }
     if (path === '/imports') return { body: empty ? [] : currentBatches }
-    if (path === '/imports/daily') return { body: empty ? { total: 0, failed: 0, batches: [] } : dailyImports }
+    if (isReplacement.test(path)) return { body: replacement }
+    if (path === '/imports/daily') return { body: empty ? { ...dailyImports, total: 0, failed: 0, batches: [] } : dailyImports }
     if (path === '/inbox') return { body: empty ? [] : queue }
     if (path === '/rules') return { body: rules }
     if (path === '/settings') return { body: settings }

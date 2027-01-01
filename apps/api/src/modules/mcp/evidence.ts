@@ -6,6 +6,7 @@ import { statementSnapshot } from '../../ingest/ledger'
 import { isWallet } from '../../ingest/login-accounts'
 import { accountLabel, loginNames } from '../../ingest/people'
 import type { BillRow } from '../../ingest/parser'
+import { dailyPrefix, oneBill, sourceName } from '../../ingest/providers/index'
 import { bankInterest, personName } from '../categories/person-name'
 import { nodes } from '../categories/taxonomy'
 import { transactionViews, visibleId } from '../categories/transaction-view'
@@ -13,7 +14,7 @@ import { hiddenIds, isHidden, requireVisible } from '../hidden/hidden'
 import { isDay, shiftDay } from '../investments/dates'
 import { isAdded } from '../matching/added'
 import { groupOf, type LedgerMetrics, monthEnd, monthOffset, shanghaiToday } from '../metrics/metrics.service'
-import { names, paymentEvidence, periodGaps, plain, type Range, sourceNames, statementCoverage, uncovered, yuan } from './answers'
+import { names, paymentEvidence, periodGaps, plain, type Range, statementCoverage, uncovered, yuan } from './answers'
 import { accountNamed, badRequest, currentMonth, head, inboxNames, isMonth, kindNames, type LedgerServices, type LedgerTool, ownNames, toolList } from './common'
 
 type Evidence = Parameters<typeof names>[1]
@@ -153,7 +154,8 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
             WHERE t.sourceRecordId = r.id AND p.currency = 'CNY' AND p.accountId IN (${Prisma.join(credit)}) LIMIT 1) AS account,
           (SELECT ${isHidden} FROM transactions t WHERE t.sourceRecordId = r.id) AS hidden
         FROM observations o JOIN source_records r ON r.id = o.sourceRecordId
-        WHERE r.source = 'cmb_credit' AND o.exportedAt IS NOT NULL AND r.sourceAccount NOT LIKE 'cmb_daily:%' ORDER BY o.exportedAt, o.id`
+        WHERE r.source = ${oneBill.source} AND o.exportedAt IS NOT NULL AND substr(r.sourceAccount, 1, ${dailyPrefix.length}) <> ${dailyPrefix}
+          AND json_extract(o.payload, '$.origin') IS NULL ORDER BY o.exportedAt, o.id`
       const batches = await db.importBatch.findMany({ where: { id: { in: [...new Set(rows.map(row => row.batch))] } }, select: { id: true, coverage: true } })
       const owed = new Map(batches.flatMap(batch => (JSON.parse(batch.coverage ?? '[]') as Coverage[]).map(file => [file.hash, file.owed?.find(item => item.currency === 'CNY')?.cents ?? null])))
       // The same bill can have been imported from two files.
@@ -186,7 +188,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
       const shown = answers.slice(0, maxBills)
       const seen = await paymentRows(db, ledger, [...new Set(shown.flatMap(item => item.after.map(leg => leg.transactionId)))].filter(id => !ledger.hidden.has(id)))
       const without = cards.filter(card => !answers.some(item => item.card.id === card.id)).map(card => plain(accountLabel(card)))
-      if (without.length) gaps.add('no_bill', `No bill was imported in this range for: ${without.join('、')}. Only CMB (招商银行) bills can be read.`, 'bills')
+      if (without.length) gaps.add('no_bill', `No bill was imported in this range for: ${without.join('、')}. Only the bills that ${oneBill.bank} sends by mail can be read.`, 'bills')
       if (shown.some(item => item.printed === null)) gaps.add('no_printed_total', 'Some bills were imported before the printed total was kept, or do not print it. Purchases minus refunds is what the bill added.', 'printed_total_owed')
       return {
         ...head({ from: shown.at(-1)?.bill.closing ?? shanghaiToday(), to: shown[0]?.until ?? shanghaiToday() }, 'All amounts are positive. printed_total_owed is what the bill says is owed on its closing day, with anything left from before.'),
@@ -207,13 +209,13 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
     {},
     async () => {
       const [ledger, sources, files] = await Promise.all([metrics.read(), statementCoverage(db), db.$queryRaw<{ source: string; account: string; batch: string; filename: string; day: string | null; first: string; last: string; closing: string | null; daily: number }[]>`
-        SELECT r.source, CASE WHEN r.source = 'cmb_credit' THEN r.source ELSE r.sourceAccount END AS account, b.id AS batch, b.filename, b.day,
+        SELECT r.source, CASE WHEN r.source = ${oneBill.source} THEN r.source ELSE r.sourceAccount END AS account, b.id AS batch, b.filename, b.day,
           min(substr(json_extract(o.payload, '$.date'), 1, 10)) AS first, max(substr(json_extract(o.payload, '$.date'), 1, 10)) AS last,
-          max(substr(o.exportedAt, 1, 10)) AS closing, max(r.sourceAccount LIKE 'cmb_daily:%') AS daily
+          max(substr(o.exportedAt, 1, 10)) AS closing, max(substr(r.sourceAccount, 1, ${dailyPrefix.length}) = ${dailyPrefix}) AS daily
         FROM observations o JOIN source_records r ON r.id = o.sourceRecordId JOIN import_batches b ON b.id = o.batchId
         GROUP BY 1, 2, 3, o.statementHash ORDER BY first, last`])
       const touched = await db.$queryRaw<{ account: string; id: string }[]>`
-        SELECT DISTINCT CASE WHEN r.source = 'cmb_credit' THEN r.source ELSE r.sourceAccount END AS account, p.accountId AS id
+        SELECT DISTINCT CASE WHEN r.source = ${oneBill.source} THEN r.source ELSE r.sourceAccount END AS account, p.accountId AS id
         FROM source_records r JOIN transactions t ON t.sourceRecordId = r.id JOIN postings p ON p.transactionId = t.id`
       const quiet = await db.importBatch.findMany({ where: { day: { not: null }, status: 'completed' }, select: { day: true }, orderBy: { day: 'asc' } })
       const shownNames = new Map(ledger.accounts.filter(account => account.kind !== 'clearing').map(account => [account.id, plain(accountLabel(account))]))
@@ -223,11 +225,11 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
         ...head({ from: sources.flatMap(item => item.covered.map(part => part.from)).sort()[0] ?? today, to: today }, 'No amounts in this answer.'),
         sources: sources.map(source => {
           const own = files.filter(file => file.account === source.account)
-          const mails = source.source === 'cmb_credit' ? spans(quiet.map(item => item.day!)) : []
+          const mails = source.source === oneBill.source ? spans(quiet.map(item => item.day!)) : []
           return {
             source: plain(source.name), accounts: touched.filter(item => item.account === source.account).flatMap(item => shownNames.get(item.id) ?? []),
             files: own.filter(file => !file.daily).map(file => ({ file: plain(file.filename), from: file.first, to: file.source === 'wechat' || file.source === 'alipay' ? file.last : [file.last, file.closing ?? ''].sort()[1],
-              ...(file.source === 'cmb_credit' && file.closing && { closing_day: file.closing }) })),
+              ...(file.source === oneBill.source && file.closing && { closing_day: file.closing }) })),
             ...(mails.length && { daily_mails: mails }),
             covered: source.covered, not_covered: uncovered(source, { from: source.covered[0].from, to: today }),
           }
@@ -269,7 +271,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
           const item = byId.get(id)!
           const decision = decisions.find(decision => decision.loserId === id)
           return {
-            id: shortId(id), source: isAdded(id) ? addedSource : plain(logins.get(item.sourceRecord?.sourceAccount ?? '') ?? '') || sourceNames[item.sourceRecord?.source ?? ''] || 'part of another payment',
+            id: shortId(id), source: isAdded(id) ? addedSource : plain(logins.get(item.sourceRecord?.sourceAccount ?? '') ?? '') || sourceName(item.sourceRecord?.source ?? '') || 'part of another payment',
             date: item.effectiveAt.slice(0, 10), amount: yuan(Number(item.amountCents)), merchant: names({ ...entry, counterparty: item.counterparty, description: item.description }, evidence.get(id)!, own).merchant,
             files: files.filter(file => file.id === id).map(file => plain(file.filename)),
             ...(id === root ? { shown: true } : { shown: false, merged_by: decision?.status === 'confirmed' ? by('match_decisions', decision.id) ?? 'owner' : 'ledger' }),
@@ -288,7 +290,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
     'The entries of 待处理 that wait for an answer: possible duplicates, rows without an account, merchants without a category, balances that differ. A top_up only reminds of a prepaid balance that likely runs out (推算) and is no gap in the books. Each has a question_id, its payments and the possible actions. Files that wait for a password, a manual download or the name of their owner are only counted in get_data_status.',
     { type: z.enum(['match', 'unresolved', 'uncategorized', 'balance_gap', 'foreign_liability', 'trade_link', 'top_up']).optional().describe('Only questions of this type.') },
     async ({ type }) => {
-      const items = (await Promise.all(inbox.map(part => part.list()))).flat().filter(item => !['password', 'mail_manual', 'login'].includes(item.type) && (!type || item.type === type))
+      const items = (await Promise.all(inbox.map(part => part.list()))).flat().filter(item => !['password', 'mail_manual', 'login', 'card'].includes(item.type) && (!type || item.type === type))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
       const ledger = await metrics.read()
       const shown = items.slice(0, maxQuestions)
@@ -322,7 +324,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
   return tools
 }
 
-const sourceOf = (entry: TransactionView) => isAdded(entry.id) ? addedSource : [...new Set([entry.channel, ...entry.mergedCopies.filter(copy => !isAdded(copy.id)).map(copy => copy.channel)])].map(channel => sourceNames[channel] ?? channel).join('、')
+const sourceOf = (entry: TransactionView) => isAdded(entry.id) ? addedSource : [...new Set([entry.channel, ...entry.mergedCopies.filter(copy => !isAdded(copy.id)).map(copy => copy.channel)])].map(channel => sourceName(channel) ?? channel).join('、')
 
 /** Days in a row as one range. */
 function spans(days: string[]) {

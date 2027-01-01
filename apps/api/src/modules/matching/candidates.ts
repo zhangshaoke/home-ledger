@@ -2,7 +2,9 @@ import { Prisma, type Posting, type Transaction } from '../../generated/client'
 import { digest } from '../../ingest/archive'
 import { unconfirmedReason } from '../../ingest/daily'
 import { isAlipayWallet, isWallet, sharedWallets } from '../../ingest/login-accounts'
-import { debitBanks, debitKind, debitSources, isDebit, quickPayment, quickRefund, walletMove } from '../../ingest/parsers/debit'
+import { quickPayment, quickRefund, walletMove } from '../../ingest/parsers/debit'
+import { bookedKind } from '../../ingest/providers/booking'
+import { bankOf, debitSources, isCredit, isDebit } from '../../ingest/providers/index'
 import { isCard } from '../categories/privacy'
 import { merchant, sameMerchant } from './names'
 
@@ -16,7 +18,7 @@ export const derivedPrefix = 'derived:'
 const dayMs = 86_400_000
 const day = (date: string) => Math.floor(Date.parse(date.slice(0, 10)) / dayMs)
 export const pairKey = (a: string, b: string) => digest(JSON.stringify([a, b].sort()))
-const priority = (source: string) => ['wechat', 'alipay'].includes(source) ? 0 : source === 'cmb_credit' ? 1 : 2
+const priority = (source: string) => ['wechat', 'alipay'].includes(source) ? 0 : isCredit(source) ? 1 : 2
 
 export type Event = Transaction & { source: string; sourceAccount?: string; postings: Posting[]; captureLeg?: Posting }
 // group names the card, channel, kind, day and amount of a card row that was paid through a wallet.
@@ -82,13 +84,14 @@ function observed(event: Event) {
 
 const bankText = (bank: Event, leg: Posting) =>
   ({ type: bank.description, counterparty: bank.counterparty, direction: leg.amountCents < 0n ? '支出' : '收入' })
+const kindOf = (bank: Event, leg: Posting) => bookedKind({ ...bank, out: leg.amountCents < 0n })
 
 /** The card's own leg of a debit card row that moves money to or from another account of the holder. */
 function ownLeg(event: Event) {
   if (!isDebit(event.source) || event.kind !== 'transfer' || event.state !== 'posted') return undefined
-  const card = `bank:${debitBanks[event.source]}:`
+  const card = `bank:${bankOf(event.source)!.bank}:`
   const legs = realLegs(event).filter(leg => leg.accountId.startsWith(card))
-  return legs.length === 1 && debitKind(bankText(event, legs[0])) === 'self' ? legs[0] : undefined
+  return legs.length === 1 && kindOf(event, legs[0]) === 'self' ? legs[0] : undefined
 }
 
 /** Both sides of one transfer between two debit cards of the owner. */
@@ -132,7 +135,7 @@ function ordered(a: Event, b: Event) {
 
 /** A debit card row the bank books for a payment or refund made through another app. */
 const isBooking = (event: Event) => isDebit(event.source) &&
-  (quickPayment.test(event.description) || quickRefund.test(event.description))
+  (quickPayment.test(event.description) || quickRefund.test(event.description) || Boolean(event.method))
 
 export function booking(winner: Event, loser: Event): Pair['booked'] {
   if (!isWallet(winner.source) || !isBooking(loser)) return
@@ -197,9 +200,10 @@ function linkMoves(events: Event[], graph: Graph) {
     const [leg] = realLegs(bank)
     if (!leg) continue
     const text = bankText(bank, leg)
+    const kind = kindOf(bank, leg)
     for (let before = 0; before <= 3; before++) {
       for (const wallet of wallets.get(key(leg, day(leg.effectiveAt) - before)) ?? []) {
-        const move = walletMove(text, wallet.source as 'alipay' | 'wechat')
+        const move = walletMove(text, wallet.source as 'alipay' | 'wechat', kind)
         const transfer = move && complementary(wallet, bank)
         if (transfer) link(graph, { id: pairKey(wallet.id, bank.id), winner: wallet, loser: bank, transfer, move })
       }
@@ -398,8 +402,8 @@ export function candidates(events: Iterable<Event>): Graph {
       // A closed order was only paid if the bank kept the charge.
       if (event.captureLeg && other.reason === unconfirmedReason || other.captureLeg && event.reason === unconfirmedReason) continue
       if (event.id >= other.id ||
-          (event.captureLeg && other.source !== 'cmb_credit') ||
-          (other.captureLeg && event.source !== 'cmb_credit')) continue
+          (event.captureLeg && !isCredit(other.source)) ||
+          (other.captureLeg && !isCredit(event.source))) continue
       // Payments booked by the debit card are paired by linkBookings, on amount and date alone.
       if (!sign && (isWallet(event.source) && isDebit(other.source) || isWallet(other.source) && isDebit(event.source))) continue
       if (isMove(event, other) || isMove(other, event) || ownTransfer(event, other)) continue
@@ -408,7 +412,7 @@ export function candidates(events: Iterable<Event>): Graph {
       const channel = channels.get(card.id)
       if (channel && counterpart.source !== channel && (!sign || priority(counterpart.source) === 0)) continue
       // The card statement prints the trade date of a wallet payment, so the name is not needed as evidence.
-      const sameDay = Boolean(channel) && !sign && card.source === 'cmb_credit'
+      const sameDay = Boolean(channel) && !sign && isCredit(card.source)
       if (sameDay && offset !== 0) continue
       const [winner, loser] = ordered(event, other)
       const transfer = sign ? complementary(winner, loser) : undefined

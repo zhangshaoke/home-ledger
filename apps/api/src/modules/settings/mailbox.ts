@@ -1,9 +1,10 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Module, Post, Put } from '@nestjs/common'
-import type { MailboxFailure, MailboxInput, MailboxProvider, MailboxSenders, MailboxSettings } from '@ledger/shared'
+import type { MailboxFailure, MailboxInput, MailboxProvider, MailboxSettings } from '@ledger/shared'
 import type { MailboxConfig } from '../../ingest/mailbox'
 import { createClient, enterMailbox, leaveMailbox, MailboxError } from '../../ingest/mailbox-connection'
-import { dailySender } from '../../ingest/mailbox-parser'
+import { senderOf } from '../../ingest/mailbox-parser'
 import { defaultSenders, mailAddress, maskAddress, type MailboxFiles, type SavedMailbox } from '../../ingest/mailbox-settings'
+import { mailRoutes } from '../../ingest/providers/index'
 
 const hosts: Record<Exclude<MailboxProvider, 'other'>, string> = {
   163: 'imap.163.com', 126: 'imap.126.com', qq: 'imap.qq.com', icloud: 'imap.mail.me.com', gmail: 'imap.gmail.com',
@@ -49,9 +50,10 @@ export class MailboxSettingsService {
       folder: saved?.config.path ?? current?.folder ?? 'INBOX',
       saved: saved && {
         provider: saved.provider, host: saved.config.connection.host, port: saved.config.connection.port, forwarder: saved.config.forwarder ?? null,
-        senders: { wechat: null, alipay: null, cmb: null, ...saved.config.senders, cmbDaily: dailySender(saved.config.senders) },
+        senders: Object.fromEntries(mailRoutes.map(route => [route.key, senderOf(route, saved.config.senders)])),
       },
       defaultSenders,
+      senderNames: mailRoutes.map(({ key, label }) => ({ key, name: label })),
       collecting,
       last: current && { checkedAt: current.checkedAt, error: current.error && (saved && current.error === 'code' ? refused : failures[current.error]), ...current.found, lastBillAt: current.lastBillAt },
     }
@@ -96,16 +98,16 @@ export class MailboxSettingsService {
     const folder = text(input.folder, 200) || 'INBOX'
     if (/\p{Cc}/u.test(folder)) throw new BadRequestException('文件夹名称无效')
     const senders: MailboxConfig['senders'] = {}
-    for (const [key, name] of [['wechat', '微信支付发件人'], ['alipay', '支付宝发件人'], ['cmb', '招行信用卡发件人']] as const) {
-      const sender = address((input.senders as Partial<MailboxSenders> | undefined)?.[key], name)
-      if (sender) senders[key] = sender
+    for (const { key, label, bill } of mailRoutes) {
+      const typed = input.senders?.[key]
+      const sender = address(typed, `${label}发件人`)
+      // A page from before this mail was known sends nothing. Then the sender of the bill counts.
+      if (sender || bill.in === 'daily' && typed !== undefined) senders[key] = sender
     }
-    // A page from before this field sends nothing. Then the sender of the statement counts.
-    if (input.senders?.cmbDaily !== undefined) senders.cmbDaily = address(input.senders.cmbDaily, '每日信用管家发件人')
     const forwarder = address(input.forwarder, '转发地址') ?? undefined
-    // Both mails of the card may come from one address.
-    const cards = new Set([senders.cmb, senders.cmbDaily])
-    const trusted = [senders.wechat, senders.alipay, ...cards, forwarder].filter(Boolean)
+    // The bill and the mail of every day may come from one address.
+    const trusted = [...new Set(mailRoutes.flatMap(({ key, bill }) => senders[key] ? [`${bill.in === 'daily' ? bill.like : key} ${senders[key]}`] : []))].map(item => item.split(' ')[1])
+    if (forwarder) trusted.push(forwarder)
     if (!Object.values(senders).some(Boolean)) throw new BadRequestException('至少保留一个可信发件人')
     if (new Set(trusted).size !== trusted.length) throw new BadRequestException('可信发件人不能重复')
     return {

@@ -1,0 +1,253 @@
+{
+  "source": "citic_credit",
+  "exportedAt": "2026-01-22",
+  "rows": [
+    {
+      "providerId": "64a55c01bc9b40fc255ba434004c49741e5edd078d5229b4f20ef0e1ab1598f6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-04",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "财付通-示例咖啡店",
+      "description": "财付通-示例咖啡店",
+      "direction": "支出",
+      "cents": 2800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "5ec35d9d149dd038cb942a638e9de93540f0fac995fa4021dac3a0310af91c0b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-04",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "财付通-示例咖啡店",
+      "description": "财付通-示例咖啡店",
+      "direction": "支出",
+      "cents": 2800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "9ba714103becee525239d08003c3ebb2e0eaad02997604331deeee91f9747d08",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-07",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "支付宝-示例外卖",
+      "description": "支付宝-示例外卖",
+      "direction": "支出",
+      "cents": 4350,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "role": "wallet",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "759db503ab9ee2f4a0dea65edbbdf6adb9c7c2a15474b0f6d7c33a086e671a2f",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-10",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "信用卡还款",
+      "description": "信用卡还款",
+      "direction": "收入",
+      "cents": 50000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-10"
+      },
+      "role": "card-repayment",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "b2f915859e356519df28ed6cfc519ec510c1e911870c8fbb7a3d17271060118b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "EXAMPLE SHOP",
+      "description": "EXAMPLE SHOP",
+      "direction": "支出",
+      "cents": 7255,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-14",
+        "originalCurrency": "USD",
+        "originalCents": 1000
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "130c6512f4c119c9ccece0d71b68c64e3dcb8c454fcd17933342d7ba09fde650",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "支付宝-示例外卖",
+      "description": "支付宝-示例外卖",
+      "direction": "收入",
+      "cents": 4350,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-16"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "f67bb01fcd25ced33c88e4b8cdb66b70997bd63bcf6c7e437e3df1f5f1901670",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-18",
+      "type": "",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "示例加油站",
+      "description": "示例加油站",
+      "direction": "支出",
+      "cents": 30000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-19"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "1b583b09ba5b462fd7a889261946edb418231109e67b7f233a8906c996a8e3e0",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-20",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "笔笔返现金奖励",
+      "description": "笔笔返现金奖励",
+      "direction": "收入",
+      "cents": 188,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-20"
+      },
+      "role": "reward",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "fd6f191cca2f0bf85ffff64fcdfbeca515d7da76e2990fdc8ccaedcfccb06555",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-22",
+      "type": "",
+      "status": "posted",
+      "method": "4321",
+      "counterparty": "分期手续费",
+      "description": "分期手续费",
+      "direction": "支出",
+      "cents": 1200,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-22"
+      },
+      "role": "fee",
+      "origin": {
+        "provider": "citic-credit-xls",
+        "line": 11
+      }
+    }
+  ],
+  "parsed": 9,
+  "skipped": 0,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "citic-credit-xls",
+    "source": "citic_credit",
+    "spans": [
+      {
+        "account": "4321",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-05",
+        "to": "2026-01-22",
+        "wholeFrom": "2026-01-06",
+        "wholeTo": "2026-01-21"
+      },
+      {
+        "account": "5678",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-19",
+        "to": "2026-01-19",
+        "wholeFrom": "2026-01-20",
+        "wholeTo": "2026-01-18"
+      }
+    ]
+  }
+}

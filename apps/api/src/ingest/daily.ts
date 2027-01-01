@@ -2,6 +2,7 @@ import type { Prisma } from '../generated/client'
 import { payee } from '../modules/categories/person-name'
 import { merchant, sameMerchant } from '../modules/matching/names'
 import type { BillRow } from './parser'
+import { oneBill } from './providers/index'
 
 /** No statement confirms this row of the daily card mail, although the statement of its days is there. */
 export const unconfirmedReason = 'unconfirmed_daily_row'
@@ -28,13 +29,17 @@ export type CardItem = {
   mail?: BillRow
 }
 
+/** What a statement row does to the debt, in the words of the daily mail. */
+export const cardKind = ({ role, type, direction }: BillRow) =>
+  role === undefined ? type : direction === '支出' ? 'purchase' : /repayment$/.test(role) ? 'repayment' : 'refund'
+
 type Edge = { daily: CardItem; statement: CardItem; cost: number[] }
 
 /** How well a statement row fits a daily row. It is undefined when they cannot be the same payment. */
 function fit(daily: CardItem, statement: CardItem): number[] | undefined {
   const [a, b] = [daily.row, statement.row]
   const [mail, booked] = [a.card!, b.card!]
-  if (a.type !== b.type) return
+  if (a.type !== cardKind(b)) return
   const settled = mail.currency === booked.currency && a.cents === b.cents
   // A payment abroad can be billed in yuan. The statement then prints what the shop charged next to it.
   const charged = booked.originalCents === a.cents && (booked.originalCurrency ?? mail.currency) === mail.currency
@@ -159,7 +164,7 @@ export async function confirmDailies<T extends CardItem>(db: Prisma.TransactionC
   const covered = (date: number) => closings.some(closing => date <= closing && date > closing - longestMonth)
   const open = dailies.filter(daily => !partner.has(daily))
   const marked = new Set((await db.transaction.findMany({
-    where: { reason: unconfirmedReason, sourceRecord: { source: 'cmb_credit' } }, select: { id: true },
+    where: { reason: unconfirmedReason, sourceRecord: { source: oneBill.source } }, select: { id: true },
   })).map(row => row.id))
   for (const daily of open) {
     const from = day(daily.row.date)

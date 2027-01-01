@@ -3,6 +3,7 @@ import type { AccountGroupKey, AccountMode, InboxItem, RuleInput, SecurityType }
 import * as z from 'zod/v4'
 import type { Account } from '../../generated/client'
 import { rebuildRows } from '../../ingest/ledger'
+import { sourceName } from '../../ingest/providers/index'
 import type { Services } from '../../services'
 import { categoryKind, loanPrincipal, nodes } from '../categories/taxonomy'
 import { transactionViews, visibleId } from '../categories/transaction-view'
@@ -13,7 +14,7 @@ import { matchWrite } from '../matching/matching'
 import { accountLabel, withPeople } from '../../ingest/people'
 import { groupNames, groupOf, MetricsService, shanghaiToday } from '../metrics/metrics.service'
 import type { Caller } from './access'
-import { names, paymentEvidence, plain, sourceNames, yuan } from './answers'
+import { names, paymentEvidence, plain, yuan } from './answers'
 import type { Changes, Fields, Work } from './changes'
 import { accountNamed, badRequest, categoryNamed, currentMonth } from './common'
 import { findPayment, isPastDay, paymentRows, shortId } from './evidence'
@@ -93,7 +94,7 @@ async function paymentFields(s: Services, id: string, masked: boolean): Promise<
     日期: entry.effectiveAt.slice(0, 10), 商户: merchant, 类型: entry.categoryId === loanPrincipal ? '还贷款本金' : kindTitles[entry.kind] ?? entry.kind,
     金额: entry.currency === 'CNY' ? money(entry.amountCents) : `${entry.currency} ${yuan(entry.amountCents)}`, 账户: from || null, 分类: entry.categoryName, 备注: entry.note && masked ? plain(entry.note) : entry.note,
     状态: entry.state === 'posted' ? '已入账' : entry.state === 'voided' ? '未发生' : '待核对',
-    合并的记录: entry.mergedCopies.map(copy => `${copy.effectiveAt.slice(0, 10)} ${isAdded(copy.id) ? 'AI 补记' : sourceNames[copy.channel] ?? copy.channel}`).join('、') || null,
+    合并的记录: entry.mergedCopies.map(copy => `${copy.effectiveAt.slice(0, 10)} ${isAdded(copy.id) ? 'AI 补记' : sourceName(copy.channel) ?? copy.channel}`).join('、') || null,
     ...(parent?.parent && { 原消费: masked ? parent.parent.effectiveAt.slice(0, 10) : `${parent.parent.effectiveAt.slice(0, 10)} ${parent.parent.counterparty}` }),
   }
 }

@@ -6,6 +6,8 @@
  * --tree     a folder with node_modules that is shipped as it is. Every package in it counts, needed or not.
  * --package  a package that is compiled into one file, such as the web page. Its dependencies are followed.
  * --text     the license of something that does not come from npm, such as the runtime.
+ *
+ * The files in third-party/ are always added. They are about code and names that were taken into this repository.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
@@ -146,15 +148,19 @@ export function notices({ trees = [], packages = [], texts = [] }) {
   return { text, problems, count: list.length }
 }
 
+/** What was taken from other projects into this repository. */
+export const taken = (folder = join(import.meta.dirname, '../third-party')) =>
+  readdirSync(folder).filter(name => name.endsWith('.txt')).sort().map(name => [basename(name, '.txt'), readFileSync(join(folder, name), 'utf8')])
+
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const { values } = parseArgs({ options: {
     out: { type: 'string' }, tree: { type: 'string', multiple: true }, package: { type: 'string', multiple: true }, text: { type: 'string', multiple: true },
   } })
   if (!values.out || !values.tree && !values.package) throw new Error('Usage: notices.mjs --out FILE [--tree DIR] [--package DIR] [--text NAME=FILE]')
-  const { text, problems, count } = notices({ trees: values.tree, packages: values.package, texts: values.text?.map(item => {
+  const { text, problems, count } = notices({ trees: values.tree, packages: values.package, texts: [...taken(), ...(values.text ?? []).map(item => {
     const at = item.indexOf('=')
     return [item.slice(0, at), readFileSync(item.slice(at + 1), 'utf8')]
-  }) })
+  })] })
   if (problems.length) {
     console.error('These licenses do not fit. Remove the package or decide on it in scripts/notices.mjs:\n' + problems.join('\n'))
     process.exit(1)

@@ -1,6 +1,7 @@
 import type { Account, Channel, TransactionView } from '@ledger/shared'
 import { Prisma } from '../../generated/client'
 import { personOf, shownPeople } from '../../ingest/people'
+import { dailyPrefix } from '../../ingest/providers/index'
 import { isCard } from './privacy'
 import { loanPrincipal, nodes } from './taxonomy'
 
@@ -33,7 +34,7 @@ export const guessedSql = Prisma.sql`(annotation.userCategory IS NULL AND coales
 export const unbilledReason = 'foreign_unbilled'
 /** A row of the daily card mail in another currency. The statement brings its amount in yuan. */
 const isUnbilled = (sourceAccount: string | undefined, { state, currency }: { state: string; currency: string }) =>
-  state === 'posted' && currency !== 'CNY' && Boolean(sourceAccount?.startsWith('cmb_daily:'))
+  state === 'posted' && currency !== 'CNY' && Boolean(sourceAccount?.startsWith(dailyPrefix))
 
 export async function transactionViews(db: Prisma.TransactionClient, ids: string[]): Promise<TransactionView[]> {
   if (!ids.length) return []

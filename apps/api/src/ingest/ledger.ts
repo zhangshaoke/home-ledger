@@ -5,7 +5,10 @@ import { type CardItem, confirmDailies, unconfirmedReason } from './daily'
 import { type Account, accountPlacer, alipayId, bankName, huabei, isWallet, type Login, moveCorrections, nameCredit } from './login-accounts'
 import { payee } from '../modules/categories/person-name'
 import type { BillRow, Statement } from './parser'
-import { debitBanks, debitKind, debitSources, depositText, fundCompany, isDebit, quickRefund, type DebitSource } from './parsers/debit'
+import { debitKind, depositText, fundCompany, quickRefund } from './parsers/debit'
+import { accountOf, bookingOf, possiblySameReason, walletOf } from './providers/booking'
+import { bankOf, dailyPrefix, debitSources, type DebitSource, isCredit, isDebit, oneBill } from './providers/index'
+import { type Earlier, type Overlap, withholdCovered } from './providers/overlap'
 
 type Source = Statement['source']
 type Store = Prisma.TransactionClient
@@ -220,7 +223,7 @@ function cardEvent(row: BillRow, conflict: string | null): Event {
   }
 }
 
-const bankCard = (source: DebitSource, last4: string): Account => bankAccount(`${debitBanks[source]}储蓄卡(${last4})`)!
+const bankCard = (source: DebitSource, last4: string): Account => bankAccount(`${bankOf(source)!.bank}储蓄卡(${last4})`)!
 
 function debitEvent(source: DebitSource, row: BillRow, conflict: string | null): Event {
   const account = bankCard(source, row.method)
@@ -247,6 +250,17 @@ function debitEvent(source: DebitSource, row: BillRow, conflict: string | null):
     case 'quick': return fundCompany.test(row.counterparty) ? transfer('投资理财', fundTransitReason) : plain('expense')
     default: return plain(out ? 'expense' : 'income')
   }
+}
+
+/** Two formats of one bank print the same payment in different words, so that is no conflict here. */
+function providerEvent(source: Source, row: BillRow): Event {
+  const account = accountOf(source, row)
+  const into = row.direction === '收入'
+  const { kind, category } = bookingOf(bankOf(source)!.product as 'debit' | 'credit', row)
+  const legs = [{ account, cents: into ? row.cents : -row.cents }]
+  const reason = kind === 'refund' ? 'unlinked_refund' : kind !== 'transfer' ? null : row.role === 'investment' ? fundTransitReason : 'unknown_transfer_counterpart'
+  if (kind === 'transfer') legs[into ? 'unshift' : 'push']({ account: transit, cents: into ? -row.cents : row.cents })
+  return { kind, category, legs, state: 'posted', reason }
 }
 
 // Printed balances become snapshots. Ids with this prefix were read from a statement, others were typed in.
@@ -283,46 +297,78 @@ function* chunks<T>(values: T[], size = 48) {
 
 type Item = { record: Prisma.SourceRecordCreateManyInput & { id: string }; observation: Prisma.ObservationCreateManyInput }
 
+/** The record of every row of a file. Equal rows without a number are counted. */
+export function recordsOf({ source, rows }: Pick<Statement, 'source' | 'rows'>, login?: Login) {
+  const occurrences = new Map<string, number>()
+  return rows.map(row => {
+    const sourceAccount = row.origin || isDebit(source) ? `${source}:${row.method}`
+      : row.card ? `${row.card.daily ? dailyPrefix : `${source}:`}${row.card.currency}:${row.method || 'billing'}` : login ?? source
+    // What the owner is asked about a row is no part of what it is.
+    const contentHash = digest(JSON.stringify({ ...row, unclear: undefined }))
+    const occurrence = (occurrences.get(contentHash) ?? 0) + 1
+    occurrences.set(contentHash, occurrence)
+    const id = digest(JSON.stringify([source, sourceAccount, row.providerId ? ['id', row.providerId] : ['content', contentHash, occurrence]]))
+    return { row, payload: JSON.stringify(row), record: { id, source, sourceAccount, providerId: row.providerId || null, contentHash: row.providerId ? id : contentHash, occurrence: row.providerId ? 1 : occurrence } }
+  })
+}
+
+/**
+ * Stores the files of banks. If a source comes in two formats, its files are stored one after the other, because each of them can
+ * cover days of the next.
+ */
+export async function applyBanks(db: Store, batchId: string, files: ParsedFile[], earlier: Earlier[]) {
+  const formats = (source: string) => new Set([...earlier, ...files.flatMap(({ statement }) => statement.provider ? [{ source: statement.source, provider: statement.provider.id }] : [])]
+    .flatMap(item => item.source === source ? [item.provider] : []))
+  const alone = files.filter(({ statement: { source, provider } }) => !provider || formats(source).size < 2)
+  const changed = await applyStatements(db, batchId, alone)
+  const overlaps = new Map<string, Overlap>()
+  for (const file of files) {
+    const { statement } = file
+    const { source, provider } = statement
+    if (alone.includes(file) || !provider) continue
+    const { rows, overlap } = await withholdCovered(db, statement, earlier, new Map(recordsOf(statement).map(({ row, record }) => [row, record.id])))
+    if (overlap) overlaps.set(file.hash, overlap)
+    changed.push(...await applyStatements(db, batchId, [{ ...file, statement: { ...statement, rows } }]))
+    earlier.push({ source, provider: provider.id, spans: provider.spans })
+  }
+  return { changed, overlaps }
+}
+
+/** Stores rows of one file as it says them. Returns the records that were not seen in this file before. */
+export async function storeRows(db: Store, batchId: string, { hash, statement: { source, exportedAt } }: ParsedFile, rows: ReturnType<typeof recordsOf>) {
+  const pending = new Map<string, Item>()
+  for (const { row, payload, record } of rows) {
+    const id = observationId(hash, record.id, payload)
+    pending.set(id, { record, observation: { id, sourceRecordId: record.id, batchId, statementHash: hash, exportedAt, status: row.status, payload } })
+  }
+  const ids: string[] = []
+  for (const candidates of chunks([...pending.values()])) {
+    if (isWallet(source)) await keepIds(db, candidates)
+    const alreadyObserved = new Set((await db.observation.findMany({
+      where: { id: { in: candidates.map(item => item.observation.id) } }, select: { id: true }, take: candidates.length,
+    })).map(item => item.id))
+    const fresh = candidates.filter(item => !alreadyObserved.has(item.observation.id))
+    if (!fresh.length) continue
+    const records = new Map(fresh.map(item => [item.record.id, item.record]))
+    const existing = await db.sourceRecord.findMany({
+      where: { id: { in: [...records.keys()] } }, select: { id: true }, take: records.size,
+    })
+    for (const { id } of existing) records.delete(id)
+    if (records.size) await db.sourceRecord.createMany({ data: [...records.values()] })
+    await db.observation.createMany({ data: fresh.map(item => item.observation) })
+    for (const item of fresh) ids.push(item.record.id)
+  }
+  return ids
+}
+
 /** login: whose wallet the files are of. A file of a bank names its card. */
 export async function applyStatements(db: Store, batchId: string, files: ParsedFile[], login?: Login) {
   const changed = new Map<Source, Set<string>>()
-  for (const { hash, statement } of files) {
-    const { source, exportedAt } = statement
-    const occurrences = new Map<string, number>()
-    const pending = new Map<string, Item>()
-    for (const row of statement.rows) {
-      const sourceAccount = row.card ? `${row.card.daily ? 'cmb_daily' : 'cmb_credit'}:${row.card.currency}:${row.method || 'billing'}`
-        : isDebit(source) ? `${source}:${row.method}` : login ?? source
-      const payload = JSON.stringify(row)
-      const contentHash = digest(payload)
-      const occurrence = (occurrences.get(contentHash) ?? 0) + 1
-      occurrences.set(contentHash, occurrence)
-      const key = row.providerId ? ['id', row.providerId] : ['content', contentHash, occurrence]
-      const id = digest(JSON.stringify([source, sourceAccount, key]))
-      const observed = observationId(hash, id, payload)
-      pending.set(observed, {
-        record: { id, source, sourceAccount, providerId: row.providerId || null, contentHash: row.providerId ? id : contentHash, occurrence: row.providerId ? 1 : occurrence },
-        observation: { id: observed, sourceRecordId: id, batchId, statementHash: hash, exportedAt, status: row.status, payload },
-      })
-    }
+  for (const file of files) {
+    const { source } = file.statement
     const ids = changed.get(source) ?? new Set<string>()
     changed.set(source, ids)
-    for (const candidates of chunks([...pending.values()])) {
-      if (isWallet(source)) await keepIds(db, candidates)
-      const alreadyObserved = new Set((await db.observation.findMany({
-        where: { id: { in: candidates.map(item => item.observation.id) } }, select: { id: true }, take: candidates.length,
-      })).map(item => item.id))
-      const fresh = candidates.filter(item => !alreadyObserved.has(item.observation.id))
-      if (!fresh.length) continue
-      const records = new Map(fresh.map(item => [item.record.id, item.record]))
-      const existing = await db.sourceRecord.findMany({
-        where: { id: { in: [...records.keys()] } }, select: { id: true }, take: records.size,
-      })
-      for (const { id } of existing) records.delete(id)
-      if (records.size) await db.sourceRecord.createMany({ data: [...records.values()] })
-      await db.observation.createMany({ data: fresh.map(item => item.observation) })
-      for (const item of fresh) ids.add(item.record.id)
-    }
+    for (const id of await storeRows(db, batchId, file, recordsOf(file.statement, login))) ids.add(id)
   }
   const affected: string[] = []
   for (const [source, ids] of changed) if (ids.size) affected.push(...await reconcile(db, source, ids, login))
@@ -330,7 +376,7 @@ export async function applyStatements(db: Store, batchId: string, files: ParsedF
   return affected
 }
 
-const observationId = (hash: string, recordId: string, payload: string) => digest(JSON.stringify([hash, recordId, digest(payload)]))
+export const observationId = (hash: string, recordId: string, payload: string) => digest(JSON.stringify([hash, recordId, digest(payload)]))
 
 /** A row that was moved to its login keeps the id it was stored with, so it is looked up by what it says. */
 async function keepIds(db: Store, items: Item[]) {
@@ -400,7 +446,6 @@ export async function moveStatements(db: Store, source: 'wechat' | 'alipay', fro
 async function dropRecord(db: Store, id: string, heir: string) {
   const row = await db.transaction.findUnique({ where: { sourceRecordId: id }, select: { id: true } })
   if (row) {
-    const ids = [row.id, `${row.id}:fee`]
     for (const { eventId, field, value } of await db.ownerCorrection.findMany({ where: { eventId: row.id } })) {
       const key = { eventId: heir, field }
       if (!await db.ownerCorrection.findUnique({ where: { eventId_field: key } })) await db.ownerCorrection.create({ data: { ...key, value } })
@@ -410,15 +455,21 @@ async function dropRecord(db: Store, id: string, heir: string) {
     if (note && !await db.transactionAnnotation.findUnique({ where: { transactionId: heir } })) await db.transactionAnnotation.update({ where: { transactionId: row.id }, data: { transactionId: heir } })
     else if (note) await db.transactionAnnotation.delete({ where: { transactionId: row.id } })
     await db.ownerCorrection.updateMany({ where: { field: 'parent', value: row.id }, data: { value: heir } })
-    await db.holdingTrade.updateMany({ where: { cashTransactionId: row.id }, data: { cashTransactionId: null } })
-    await db.matchDecision.deleteMany({ where: { OR: [{ winnerId: row.id }, { loserId: row.id }] } })
-    await db.transaction.updateMany({ where: { mergedIntoId: row.id }, data: { mergedIntoId: null } })
-    await db.transaction.updateMany({ where: { parentId: row.id }, data: { parentId: null } })
-    await db.classification.deleteMany({ where: { transactionId: { in: ids } } })
-    await db.posting.deleteMany({ where: { transactionId: { in: ids } } })
-    await db.transaction.deleteMany({ where: { id: { in: ids } } })
+    await deleteTransaction(db, row.id)
   }
   await db.sourceRecord.delete({ where: { id } })
+}
+
+/** Removes a transaction with its fee from everything that names it. What the owner said about it is up to the caller. */
+export async function deleteTransaction(db: Store, id: string) {
+  const ids = [id, `${id}:fee`]
+  await db.holdingTrade.updateMany({ where: { cashTransactionId: id }, data: { cashTransactionId: null } })
+  await db.matchDecision.deleteMany({ where: { OR: [{ winnerId: id }, { loserId: id }] } })
+  await db.transaction.updateMany({ where: { mergedIntoId: id }, data: { mergedIntoId: null } })
+  await db.transaction.updateMany({ where: { parentId: id }, data: { parentId: null } })
+  await db.classification.deleteMany({ where: { transactionId: { in: ids } } })
+  await db.posting.deleteMany({ where: { transactionId: { in: ids } } })
+  await db.transaction.deleteMany({ where: { id: { in: ids } } })
 }
 
 type Selected = CardItem & {
@@ -463,7 +514,7 @@ async function selectObservations(db: Store, source: Source, login?: Login) {
           grouped.set(sourceRecordId, group)
         }
         group.multipleFiles ||= group.latest.statementHash !== statementHash &&
-          (source !== 'cmb_credit' || group.latest.exportedAt !== exportedAt)
+          (!isCredit(source) || group.latest.exportedAt !== exportedAt)
         if (exportedAt === null) group.missing.add(payload)
         if ((exportedAt ?? '') > (group.latest.exportedAt ?? '')) {
           group.latest = observation
@@ -516,10 +567,10 @@ export async function rebuildOpen(db: Store) {
 
 /** Reads the rows of the daily card mail again: their merchants, and the account of all cards. */
 export async function rebuildDailies(db: Store) {
-  const rows = await db.sourceRecord.findMany({ where: { sourceAccount: { startsWith: 'cmb_daily:' } }, select: { id: true, confirmedById: true } })
+  const rows = await db.sourceRecord.findMany({ where: { sourceAccount: { startsWith: dailyPrefix } }, select: { id: true, confirmedById: true } })
   if (!rows.length) return []
   await foldDailyAccounts(db)
-  return reconcile(db, 'cmb_credit', new Set(rows.map(row => row.confirmedById ?? row.id)))
+  return reconcile(db, oneBill.source, new Set(rows.map(row => row.confirmedById ?? row.id)))
 }
 
 /** Reads these transactions again as their files say. Whatever was corrected in them has to be applied after it. */
@@ -546,11 +597,11 @@ function creditCardBank(source: Source, row: BillRow) {
 }
 
 /** login is given for wallets, whose logins have nothing to do with each other here. */
-async function reconcile(db: Store, source: Source, changed: Set<string>, login: Login | undefined = isWallet(source) ? source : undefined) {
+export async function reconcile(db: Store, source: Source, changed: Set<string>, login: Login | undefined = isWallet(source) ? source : undefined) {
   const observed = await selectObservations(db, source, login)
   const used = new Set(observed.map(item => item.txId))
-  const selected = source === 'cmb_credit' ? await confirmDailies(db, observed, changed) : observed
-  const isRefundRow = (row: BillRow) => source === 'cmb_credit' ? row.type === 'refund'
+  const selected = source === oneBill.source ? await confirmDailies(db, observed, changed) : observed
+  const isRefundRow = (row: BillRow) => row.role ? row.role === 'refund' : isCredit(source) ? row.type === 'refund'
     : isDebit(source) ? row.direction === '收入' && quickRefund.test(row.type) : isRefund(source, row)
   const originals = new Map(selected.filter(item => !isRefundRow(item.row) && item.row.providerId).map(item => [item.row.providerId, item]))
   const byMerchantRef = new Map<string, string | null>()
@@ -586,7 +637,7 @@ async function reconcile(db: Store, source: Source, changed: Set<string>, login:
   const oldFees: string[] = []
   const oldPostings: string[] = []
   const cards = await accountPlacer(db, login)
-  const printed = (row: BillRow) => source === 'cmb_credit' ? creditCard(row.method, false) : isDebit(source) ? undefined : funding(source, row.method)
+  const printed = (row: BillRow) => source === oneBill.source ? creditCard(row.method, false) : bankOf(source) ? undefined : funding(source, row.method)
   cards.prefer(affected.map(({ row }) => { const account = printed(row); return account ? cardDigits(account) : null }))
   const cardsOf = new Map<string, Map<string, Account>>()
   for (const { bank, account } of paidBy) {
@@ -612,15 +663,17 @@ async function reconcile(db: Store, source: Source, changed: Set<string>, login:
     item.txId = id
     used.add(id)
     const parent = item.parent ? byId.get(item.parent) : undefined
-    const projected = source === 'cmb_credit' ? cardEvent(row, item.conflict ?? (item.unconfirmed ? unconfirmedReason : null))
+    const projected = row.origin ? providerEvent(source, row) : isCredit(source) ? cardEvent(row, item.conflict ?? (item.unconfirmed ? unconfirmedReason : null))
       : isDebit(source) ? debitEvent(source, row, item.conflict)
       : event(source, row, item.conflict, parent?.row, captured.has(item.id), creditCards)
+    // Its legs count as soon as the owner says that it is another payment.
+    if (row.unclear) Object.assign(projected, { state: 'unresolved', reason: possiblySameReason })
     const currency = row.card?.currency ?? 'CNY'
     // The mail writes the wallet or device into the merchant. A row that a statement alone knows stays as printed.
     const paid = item.mail || row.card?.daily ? payee(row.counterparty) : null
     const data = {
       card: item.mail?.method || projected.legs.flatMap(leg => cardDigits(leg.account) ?? [])[0] || null,
-      method: otherPayer(source, row.method) ?? (paid && (paid.method ?? (item.mail ? payee(item.mail.counterparty).method : null))),
+      method: (row.origin ? walletOf(row) : otherPayer(source, row.method)) ?? (paid && (paid.method ?? (item.mail ? payee(item.mail.counterparty).method : null))),
       originalCurrency: row.card?.originalCurrency ?? null,
       originalAmountCents: row.card?.originalCents === undefined ? null : BigInt(row.card.originalCents),
       kind: projected.kind, state: projected.state, reason: projected.reason,

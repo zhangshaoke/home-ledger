@@ -11,6 +11,7 @@ import { isHidden } from '../hidden/hidden'
 import { shiftDay } from '../investments/dates'
 import { unconfirmedReason } from '../../ingest/daily'
 import { fundTransitReason, isFundTransitDescription } from '../../ingest/ledger'
+import { dailyPrefix } from '../../ingest/providers/index'
 
 /** person: the name of whose it is, once there are two people. */
 type Account = StoredAccount & { person?: string }
@@ -107,7 +108,7 @@ export class MetricsService {
       db.$queryRaw<Entry[]>`
         SELECT t.id, t.counterparty, t.description, t.effectiveAt AS date, ${kindSql} AS kind, ${principalSql} AS principal, t.state, t.reason, t.parentId, t.amountCents AS cents, t.currency,
           ${categoryIdSql} AS categoryId, (SELECT source FROM source_records WHERE id = t.sourceRecordId) AS source,
-          (SELECT sourceAccount LIKE 'cmb_daily:%' FROM source_records WHERE id = t.sourceRecordId) AS daily, ${isHidden} AS hidden
+          (SELECT substr(sourceAccount, 1, ${dailyPrefix.length}) = ${dailyPrefix} FROM source_records WHERE id = t.sourceRecordId) AS daily, ${isHidden} AS hidden
         FROM transactions t ${categoryJoins} WHERE t.mergedIntoId IS NULL ORDER BY t.effectiveAt DESC, t.id
       `,
       db.$queryRaw<Leg[]>`

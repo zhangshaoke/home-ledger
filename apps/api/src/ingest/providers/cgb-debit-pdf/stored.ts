@@ -1,6 +1,8 @@
-import { IntakeError, type Statement } from '../parser'
-import { debitStatement, isAmount, realDate, signedCents, type DebitLine } from './debit'
-import { cell, compact, joinTouching, lineAt, type Item, type Segment } from './pdf'
+// Written for version 1.0 of this ledger.
+import { IntakeError, type Statement } from '../../parser'
+import { debitStatement, isAmount, realDate, signedCents, type DebitLine } from '../../parsers/debit'
+import { cell, compact, inOrder, joinTouching, lineAt, type Item, type Segment } from '../../parsers/pdf'
+import type { StoredProvider } from '../stored'
 
 const labels = ['交易时间', '币种', '交易金额', '账户余额', '对方姓名', '对方账号', '商户名称', '摘要', '附言']
 const again = '整个文件未导入。请从广发银行重新导出流水。'
@@ -11,7 +13,7 @@ const pageNumber = /第(\d+)页[,，]?共(\d+)页/
 const timePattern = /^(\d{4}-\d{2}-\d{2})(\d{2}:\d{2}:\d{2})$/
 const looksLikeRow = (text: string) => /^[-+]\d[\d,]*\.\d{2}$/.test(text) || /^\d{4}-\d{2}-\d{2}\d{2}:/.test(text)
 
-export function isCgbDebit(first: Item[]) {
+function isCgbDebit(first: Item[]) {
   const items = joinTouching(first)
   return items.some(item => compact(item.text) === '个人账户交易流水证明') && items.some(item => compact(item.text).includes('广发银行'))
 }
@@ -101,10 +103,11 @@ function pageRows(raw: Item[], segments: Segment[], first: boolean) {
 }
 
 /** Reads the account statement of China Guangfa Bank. The newest row is printed first. */
-export function parseCgbDebit(pages: Item[][], segments: Segment[][]): Statement {
+function read(pages: Item[][], segments: Segment[][]): Statement {
   const printed: string[][] = []
   let head: string | undefined
-  for (const [index, raw] of pages.entries()) {
+  for (const [index, page] of pages.entries()) {
+    const raw = inOrder(page)
     const items = joinTouching(raw)
     const line = items.map(item => heading.exec(lineAt(items, item.y))).find(Boolean)
     if (!line || head !== undefined && line[0] !== head) throw new IntakeError(unreadable)
@@ -135,3 +138,9 @@ export function parseCgbDebit(pages: Item[][], segments: Segment[][]): Statement
     broken: index => `广发流水第 ${lines.length - index} 条的余额与上一笔交易对不上，${again}`,
   })
 }
+
+export default {
+  id: 'cgb-debit-pdf', source: 'cgb_debit', bank: '广发银行', product: 'debit', name: '广发储蓄卡', kind: 'pages',
+  detect: ({ pages }) => isCgbDebit(pages[0] ?? []),
+  read: async ({ pages, lines }) => read(pages, await lines()),
+} satisfies StoredProvider<'pages'>

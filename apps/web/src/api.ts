@@ -1,6 +1,6 @@
 import type {
   Advice, AiChanges, AiProgress, AiUndoResult, ChatEvent, ChatMessage, AccountDetail, AccountInput, AccountSummary, AccountsOverview, FamilyLogin, Role, CategoryDetail, CategoryKind, CategoryNode, CategorySummary,
-  HoldingInput, HoldingView, DailyImports, ImportBatch, InboxActionInput, InboxItem, MailboxInput, MailboxSettings, McpAccess, McpToken, Overview, OwnerLogin, Setup, Period, Recurring, RecurringInput,
+  HoldingInput, HoldingView, DailyImports, ImportBatch, InboxActionInput, InboxItem, MailboxInput, MailboxSettings, McpAccess, McpToken, Overview, OwnerLogin, Setup, Period, Recurring, RecurringInput, Replacement,
   HideInput, Rule, RuleInput, Settings, SettingsPatch, SnapshotInput, SnapshotResult, Trade, TradeInput, TransactionHiding, TransactionPatch,
   TransactionsPage, TransactionView, Utilities, UtilityBillsInput, UtilityReadingInput, UtilityTariffInput, VisibleInvestments,
 } from '@ledger/shared'
@@ -63,6 +63,8 @@ export const api = {
     return request<ImportBatch>('/imports/upload', { method: 'POST', body })
   },
   password: (key: string, password: string) => request<ImportBatch>(`/imports/${id(key)}/password`, json({ password })),
+  replacement: (key: string, hash: string) => request<Replacement>(`/imports/${id(key)}/replacement/${id(hash)}`),
+  replaceFormat: (key: string, hash: string, plan: string) => request<ImportBatch>(`/imports/${id(key)}/replacement/${id(hash)}`, json({ plan })),
   transactions: (filters: URLSearchParams) => request<TransactionsPage>(`/transactions?${filters}`),
   patchTransaction: (key: string, input: TransactionPatch) => request<TransactionView>(`/transactions/${id(key)}`, json(input, 'PATCH')),
   merge: (key: string, otherId: string) => request<TransactionView>(`/transactions/${id(key)}/merge`, json({ otherId })),

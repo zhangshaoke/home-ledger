@@ -36,7 +36,7 @@ export interface Transactions {
 export interface Coverage {
   hash: string
   /** locked_pdf: a PDF in an archive with a password of its own, listed as a separate batch */
-  source: 'wechat' | 'alipay' | 'cmb_credit' | 'cmb_debit' | 'cgb_debit' | 'locked_pdf'
+  source: 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | 'locked_pdf'
   parsed: number
   skipped: number
   rejected: number
@@ -46,11 +46,19 @@ export interface Coverage {
   owed?: { currency: string; cents: number }[]
   /** whose Alipay or WeChat file it is, once the accounts belong to two people. null while nobody has said. */
   person?: string | null
+  /** the wallet, or the bank and the kind of card */
+  name?: string
+  /** no real statement of this format was read yet */
+  unconfirmed?: boolean
+  /** the file prints nothing to check its rows against */
+  unproven?: boolean
+  /** rows of days that another format of the same account covers. unmatched: of these, not found in the books. unclear: asked in the inbox. */
+  overlap?: { rows: number; unmatched: number; unclear: number }
 }
 export interface ImportBatch {
   id: string
   filename: string
-  status: 'pending' | 'waiting_password' | 'waiting_login' | 'completed' | 'rejected'
+  status: 'pending' | 'waiting_password' | 'waiting_login' | 'waiting_card' | 'completed' | 'rejected'
   createdAt: string
   completedAt: string | null
   error: string | null
@@ -58,8 +66,22 @@ export interface ImportBatch {
   /** the day of a daily card mail */
   day: string | null
 }
+/**
+ * GET /api/imports/:id/replacement/:hash . What happens when the days that this file covers completely are booked from it and no
+ * longer from another format of the same account. POST to the same address does it, with the plan that was shown.
+ */
+export interface Replacement {
+  plan: string
+  /** payments that both have. Everything the owner said about them stays. */
+  kept: number
+  added: number
+  /** payments that the file does not have. lost: what the owner said about them. */
+  removed: { date: string; name: string; cents: number; currency: string; lost: string[] }[]
+  /** removed ones that the owner has hidden */
+  hidden: number
+}
 /** GET /api/imports/daily . The mails 每日信用管家, which GET /api/imports leaves out. batches has the newest days, at most 100. */
-export interface DailyImports { total: number; failed: number; batches: ImportBatch[] }
+export interface DailyImports { /** what the page calls these mails */ name: string; total: number; failed: number; batches: ImportBatch[] }
 
 /** The name of an account in a text that has no room for a tag. */
 export const accountLabel = ({ name, person }: { name: string; person?: string }) => person ? `${name}（${person}）` : name

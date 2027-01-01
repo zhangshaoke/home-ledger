@@ -4,7 +4,8 @@ import type { Prisma, PrismaClient } from '../../generated/client'
 import { unconfirmedReason } from '../../ingest/daily'
 import { fundTransitReason, isFundTransitDescription, paidByOtherReason } from '../../ingest/ledger'
 import { accountLabel, withPeople } from '../../ingest/people'
-import { debitSources } from '../../ingest/parsers/debit'
+import { debitSources } from '../../ingest/providers/index'
+import { possiblySameReason } from '../../ingest/providers/booking'
 import { digest } from '../../ingest/archive'
 import type { EventPipeline, InboxContributor, TransactionViews } from '../../ports'
 import { type Event, outsideReason, transitId, unknownReason } from '../matching/candidates'
@@ -35,7 +36,7 @@ async function unresolvedGroups(tx: Prisma.TransactionClient, hidden: Set<string
         row.sourceRecord?.source === 'alipay' && row.category === '投资理财' && isFundTransitDescription(row.description)) continue
     // A refund counts in its month under the category of its merchant, with or without its purchase. The transaction list shows the mark.
     if (row.state === 'posted' && row.kind === 'refund' && row.reason === 'unlinked_refund') continue
-    const key = row.reason === paidByOtherReason ? paidByOtherReason + row.kind : row.kind === 'refund' || isOwnTransfer(row) || row.reason === unconfirmedReason ? row.id : JSON.stringify([row.counterparty, row.kind, row.category, row.reason])
+    const key = row.reason === paidByOtherReason ? paidByOtherReason + row.kind : row.kind === 'refund' || isOwnTransfer(row) || [unconfirmedReason, possiblySameReason].includes(row.reason ?? '') ? row.id : JSON.stringify([row.counterparty, row.kind, row.category, row.reason])
     const group = groups.get(key)
     if (group) group.push(row)
     else groups.set(key, [row])
@@ -125,6 +126,7 @@ export class MatchingContributor implements InboxContributor {
           month: latest.slice(0, 7), createdAt: latest, transactions: group.flatMap(entry => entries.get(entry.id) ?? []),
           batchId: null, accountId: row.postings.find(posting => posting.accountId !== transitId)?.accountId ?? null,
           actions: row.reason === unconfirmedReason ? [action('captured', '标为已扣款', 'none'), action('not_charged', '标为未扣款', 'none')]
+            : row.reason === possiblySameReason ? [action('captured', '是另一笔，记下来', 'none'), action('not_charged', '是同一笔，不再记', 'none')]
             : row.reason === paidByOtherReason ? [action('not_charged', '不计入账本', 'none'), action('funding_account', '选择付款的账户', 'account')] : [
             ...(row.kind === 'transfer' && !(statement && row.state === 'unresolved') ? [] : [action('captured', '标为已扣款', 'none')]),
             ...(statement ? [] : [action('not_charged', '标为未扣款', 'none')]),

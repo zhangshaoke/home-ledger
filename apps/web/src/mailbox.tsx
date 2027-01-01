@@ -24,7 +24,6 @@ export const mailboxProviders: Record<MailboxProvider, { name: string; code: str
   other: { name: '其他', code: '授权码或密码', hint: ['邮箱需要支持 IMAP 加密连接（SSL/TLS）和授权码登录。服务器地址在邮箱的帮助页面里。'] },
 }
 
-const senderNames = [['wechat', '微信支付'], ['alipay', '支付宝'], ['cmb', '招行信用卡月账单'], ['cmbDaily', '招行「每日信用管家」']] as const
 const when = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
 
 function foundText({ bills, waiting, failed }: NonNullable<Mailbox['last']>) {
@@ -46,7 +45,7 @@ export function MailboxStatus({ mailbox: { source, address, folder, collecting, 
 }
 
 export function MailboxForm({ mailbox, done, cancel }: { mailbox: Mailbox; done: (saved: Mailbox) => void; cancel?: () => void }) {
-  const { saved, defaultSenders } = mailbox
+  const { saved, defaultSenders, senderNames } = mailbox
   const [provider, setProvider] = useState<MailboxProvider>(saved?.provider ?? '163')
   const [busy, setBusy] = useState<'test' | 'save'>()
   const [error, setError] = useState('')
@@ -60,7 +59,7 @@ export function MailboxForm({ mailbox, done, cancel }: { mailbox: Mailbox; done:
     const input: MailboxInput = {
       provider, address: field(data, 'mailbox-address'), code: field(data, 'mailbox-code'), folder: field(data, 'mailbox-folder'),
       ...(provider === 'other' && { host: field(data, 'mailbox-host'), port: Number(field(data, 'mailbox-port')) }),
-      senders: { wechat: field(data, 'wechat') || null, alipay: field(data, 'alipay') || null, cmb: field(data, 'cmb') || null, cmbDaily: field(data, 'cmbDaily') || null },
+      senders: Object.fromEntries(senderNames.map(({ key }) => [key, field(data, key) || null])),
       forwarder: field(data, 'forwarder') || null,
     }
     setBusy(action)
@@ -93,7 +92,7 @@ export function MailboxForm({ mailbox, done, cancel }: { mailbox: Mailbox; done:
     <label>文件夹<Input name="mailbox-folder" maxLength={200} defaultValue={mailbox.folder} placeholder="INBOX" autoComplete="off" spellCheck={false} /></label>
     <details><summary>可信发件人</summary><div className={styles.mcpCommands}>
       <p className={styles.muted}>只导入这些地址发来的账单，其他邮件只看发件人。留空表示不收。招行的两种邮件可以填同一个地址。</p>
-      {senderNames.map(([key, name]) => <label key={key}>{name}<Input name={key} type="email" maxLength={254} defaultValue={senders[key] ?? ''} autoComplete="off" spellCheck={false} /></label>)}
+      {senderNames.map(({ key, name }) => <label key={key}>{name}<Input name={key} type="email" maxLength={254} defaultValue={senders[key] ?? ''} autoComplete="off" spellCheck={false} /></label>)}
       <label>我自己转发账单用的地址（选填）<Input name="forwarder" type="email" maxLength={254} defaultValue={saved?.forwarder ?? ''} autoComplete="off" spellCheck={false} /></label>
       <p className={styles.muted}>手动转发时才需要填，并请保留原主题。发件地址可以伪造，所以这个地址只收带密码的微信、支付宝压缩包，招行账单请用自动转发或手动上传。自动转发会保留原发件人，不用填。</p>
     </div></details>

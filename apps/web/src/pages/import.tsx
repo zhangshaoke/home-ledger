@@ -6,17 +6,17 @@ import { Button, Card, formatDate, Input, PageHeader, PersonTag, Pill, Segmented
 import { api, message } from '../api'
 import { MailboxLine } from '../mailbox'
 import { batchError, hasLockedPdf, passwordForm } from '../password'
+import { ReplaceFormat } from '../replace-format'
 import { Link } from '../router'
 import { Inbox } from './inbox'
 import styles from '../styles/ui.module.css'
 
 type ImportFilter = 'all' | 'waiting' | 'completed'
-const sources: Record<string, string> = { wechat: '微信', alipay: '支付宝', cmb: '招商银行', cmb_credit: '招商银行', cmb_debit: '招行储蓄卡', cgb_debit: '广发储蓄卡' }
-const batchStatus = { pending: '待重试', waiting_password: '等待解压密码', waiting_login: '等待确认是谁的', completed: '已完成', rejected: '已拒绝' }
+const batchStatus = { pending: '待重试', waiting_password: '等待解压密码', waiting_login: '等待确认是谁的', waiting_card: '等待确认是哪张卡', completed: '已完成', rejected: '已拒绝' }
 const status = (batch: ImportBatch) => <Pill tone={batch.status === 'completed' ? 'blue' : batch.status === 'pending' ? 'neutral' : 'orange'}>{batchStatus[batch.status]}</Pill>
 const lockedNote = '压缩包里有 PDF 需要单独的打开密码，请在该 PDF 的导入记录中填写。'
 
-const isWaiting = ({ status }: ImportBatch) => status === 'waiting_password' || status === 'waiting_login' || status === 'pending'
+const isWaiting = ({ status }: ImportBatch) => status !== 'completed' && status !== 'rejected'
 
 /** A mail comes every day, so all of them are one entry that opens. */
 function DailyMails() {
@@ -25,7 +25,7 @@ function DailyMails() {
   const last = data.batches.find(batch => batch.day)?.day
   return <article className={styles.batch}>
     <div className={styles.batchHead}>
-      <div><strong>招行每日邮件</strong><small className={styles.detail}>共 {data.total} 封{last && ` · 最近 ${last}`}</small></div>
+      <div><strong>{data.name}</strong><small className={styles.detail}>共 {data.total} 封{last && ` · 最近 ${last}`}</small></div>
       <Pill tone={data.failed ? 'orange' : 'blue'}>{data.failed ? `${data.failed} 封未导入` : '已完成'}</Pill>
     </div>
     <details><summary>{data.total > data.batches.length ? `最近 ${data.batches.length} 封` : '每封邮件'}</summary>
@@ -45,13 +45,14 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
   const [filter, setFilter] = useState<ImportFilter>('all')
   const [file, setFile] = useState<File>()
   const [passwordError, setPasswordError] = useState('')
+  const [replacing, setReplacing] = useState<{ batch: ImportBatch; hash: string }>()
   const busy = upload.isPending || password.isPending
   const filtered = batches.filter(batch => filter === 'all' || (filter === 'waiting'
     ? isWaiting(batch) : batch.status === 'completed'))
   const dailies = useDailyImports().data
   const showDailies = page === 1 && Boolean(filter === 'waiting' ? dailies?.batches.some(isWaiting) : dailies?.total)
   return <main className={styles.page}>
-    <PageHeader title="导入" description="上传微信、支付宝、招行信用卡账单和「每日信用管家」邮件，或招行储蓄卡、广发储蓄卡流水。" />
+    <PageHeader title="导入" description="上传微信、支付宝、招行信用卡账单和「每日信用管家」邮件，招行、广发、工商银行储蓄卡流水，或中信银行信用卡账单。" />
     <MailboxLine />
     <div className={styles.importGrid}>
       <Card title="上传账单">
@@ -59,8 +60,8 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           e.preventDefault()
           if (file) upload.mutate(file, { onSuccess: () => setPage(1) })
         }}>
-          <label>选择文件<Input type="file" accept=".csv,.xlsx,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
-          <p className={styles.note}>支持 CSV、XLSX、PDF、ZIP 和 EML，单个文件最多 8 MB。PDF 支持招行储蓄卡和广发储蓄卡流水。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
+          <label>选择文件<Input type="file" accept=".csv,.xlsx,.xls,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
+          <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。PDF 支持招行储蓄卡和广发储蓄卡流水，工商银行储蓄卡用 CSV，中信银行信用卡用 XLS，招行的两种卡也可以用 CSV。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
           <Button type="submit" disabled={!file || busy}>{upload.isPending ? '导入中…' : '开始导入'}</Button>
         </form>
         {upload.error && <p role="alert" className={styles.error}>{message(upload.error)}</p>}
@@ -81,12 +82,19 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           </div>
           {hasLockedPdf(batch) && <p className={styles.note}>{lockedNote}</p>}
           {batch.coverage.filter(item => item.source !== 'locked_pdf').map(item => <div className={styles.coverage} key={item.hash}>
-            <small>{sources[item.source] ?? item.source}<PersonTag person={item.person} />{item.person === null && '（还不知道是谁的）'} · 解析 {item.parsed} · 跳过 {item.skipped} · 拒绝 {item.rejected}</small>
+            <small>{item.name ?? item.source}<PersonTag person={item.person} />{item.person === null && '（还不知道是谁的）'} · 解析 {item.parsed} · 跳过 {item.skipped} · 拒绝 {item.rejected}</small>
             {item.coverageNote && <p className={styles.error}>账单标注 {item.headerTotal} 条，实际读取 {item.parsed + item.skipped + item.rejected} 条。</p>}
+            {item.unconfirmed && <p className={styles.note}>还没用真账单核对过。请看一下笔数和金额对不对。</p>}
+            {item.unproven && <p className={styles.note}>这种账单不印余额和合计，少了几笔也看不出来。</p>}
+            {item.overlap && item.overlap.rows > 0 && <p className={styles.note}>有 {item.overlap.rows} 笔所在的日子，另一种格式的账单已经记过，没有再记。</p>}
+            {item.overlap && item.overlap.unmatched > 0 && <p className={styles.error}>其中 {item.overlap.unmatched} 笔在账本里找不到同样的，请核对。</p>}
+            {item.overlap && item.overlap.unclear > 0 && <p className={styles.note}>有 {item.overlap.unclear} 笔可能和账本里的是同一笔，请在「待处理」中选择。</p>}
+            {item.overlap && item.overlap.rows > 0 && batch.status === 'completed' && <Button secondary onClick={() => setReplacing({ batch, hash: item.hash })}>改用这份账单</Button>}
           </div>)}
           {batch.error && <p role="alert" className={styles.error}>{batchError(batch.error)}</p>}
           {batch.status === 'pending' && <small className={styles.muted}>重新上传同一个文件可继续处理。</small>}
           {batch.status === 'waiting_login' && <p className={styles.note}>还不能确定这份账单是谁的，请在下方「待处理」中选择。选择前这份账单不计入账本。</p>}
+          {batch.status === 'waiting_card' && <p className={styles.note}>这份账单没有印卡号，请在下方「待处理」中说明是哪张卡。在这之前一笔都不计入账本。</p>}
           {batch.status === 'waiting_password' && <form className={styles.inlineForm} onSubmit={async e => {
             e.preventDefault()
             const form = e.currentTarget
@@ -114,6 +122,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
       </Card>
     </div>
     <Inbox />
+    {replacing && <ReplaceFormat {...replacing} close={() => setReplacing(undefined)} />}
   </main>
 }
 

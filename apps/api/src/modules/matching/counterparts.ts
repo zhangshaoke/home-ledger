@@ -1,5 +1,6 @@
 import { Prisma } from '../../generated/client'
-import { debitBanks, debitKind, debitSources, type DebitSource } from '../../ingest/parsers/debit'
+import { bookedKind } from '../../ingest/providers/booking'
+import { bankOf, debitSources } from '../../ingest/providers/index'
 import { groupOf, MetricsService } from '../metrics/metrics.service'
 import { ambiguousReason, derivedPrefix, transitId, unknownReason } from './candidates'
 
@@ -44,7 +45,7 @@ export async function assignCounterparts(tx: Prisma.TransactionClient, open: Set
   const result = new Map<string, string>()
   const rows = (await tx.transaction.findMany({
     where: { kind: 'transfer', state: 'posted', mergedIntoId: null, reason: unknownReason, sourceRecord: { source: { in: debitSources } } },
-    select: { id: true, effectiveAt: true, description: true, counterparty: true, sourceRecord: { select: { source: true } },
+    select: { id: true, effectiveAt: true, kind: true, category: true, description: true, counterparty: true, sourceRecord: { select: { source: true } },
       postings: { select: { id: true, accountId: true, amountCents: true } } },
   })).filter(row => !open.has(row.id))
   if (!rows.length) return result
@@ -60,12 +61,12 @@ export async function assignCounterparts(tx: Prisma.TransactionClient, open: Set
     return await checks.get(after.id) === 0
   }
   const legs: { id: string; leg: string; accountId: string }[] = []
-  for (const { id, effectiveAt, description, counterparty, sourceRecord, postings } of rows) {
-    const bank = debitBanks[sourceRecord!.source as DebitSource]
+  for (const { id, effectiveAt, sourceRecord, postings, ...row } of rows) {
+    const bank = bankOf(sourceRecord!.source)!.bank
     const transit = postings.find(leg => leg.accountId === transitId && !leg.id.startsWith('match:'))
     const card = postings.find(leg => leg.accountId.startsWith(`bank:${bank}:`))
     if (!transit || !card) continue
-    const kind = debitKind({ type: description, counterparty, direction: card.amountCents < 0n ? '支出' : '收入' })
+    const kind = bookedKind({ ...row, source: sourceRecord!.source, out: card.amountCents < 0n })
     let accountId: string | undefined
     if (kind === 'deposit') {
       accountId = depositPrefix + bank

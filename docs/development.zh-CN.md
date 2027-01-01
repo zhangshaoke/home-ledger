@@ -70,7 +70,7 @@ pnpm dist --mac --arm64
 | `deploy` | 镜像里的启动和维护命令 |
 | `scripts` | 截图、许可清单、公开前的检查 |
 
-每种账单的解析在 `apps/api/src/ingest`。加一种新账单时，请同时写一个生成虚构文件的 `*.test-helper.ts`，不要放入任何真实文件。
+账单的解析在 `apps/api/src/ingest`。一家新银行是 `apps/api/src/ingest/providers` 里的一个文件夹，[那里的说明](../apps/api/src/ingest/providers/README.md)（英文）写了需要知道的一切。不要放入任何真实文件。
 
 ## 数据库
 

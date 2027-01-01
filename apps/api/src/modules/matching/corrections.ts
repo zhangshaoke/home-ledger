@@ -2,9 +2,10 @@ import { BadRequestException, NotFoundException } from '@nestjs/common'
 import type { InboxActionInput } from '@ledger/shared'
 import type { Prisma } from '../../generated/client'
 import { unconfirmedReason } from '../../ingest/daily'
-import { funding, paidByOtherReason } from '../../ingest/ledger'
+import { funding, fundTransitReason, paidByOtherReason } from '../../ingest/ledger'
 import { accountPlacer, alipayId, isWallet, ownId } from '../../ingest/login-accounts'
 import type { BillRow, Statement } from '../../ingest/parser'
+import { possiblySameReason } from '../../ingest/providers/booking'
 import { isCard } from '../categories/privacy'
 import { hiddenIds } from '../hidden/hidden'
 import { outsideReason, transitId, unknownReason } from './candidates'
@@ -23,9 +24,9 @@ export async function saveCorrection(tx: Prisma.TransactionClient, id: string, i
   const inTransit = async () => (await tx.posting.findMany({ where: { transactionId: id, accountId: transitId }, select: { id: true } }))
     .some(leg => !leg.id.startsWith('match:'))
   if (state) {
-    if (entry.kind === 'transfer' && state === 'posted') throw new BadRequestException('Choose the transfer counterpart')
+    if (entry.kind === 'transfer' && state === 'posted' && entry.reason !== possiblySameReason) throw new BadRequestException('Choose the transfer counterpart')
     // A bank statement lists only what was booked. The daily mail also lists what the bank gave back later.
-    if (state === 'voided' && entry.reason !== unconfirmedReason && isCard(entry.sourceRecord?.source ?? '')) throw new BadRequestException('A row of a bank statement was charged')
+    if (state === 'voided' && ![unconfirmedReason, possiblySameReason].includes(entry.reason ?? '') && isCard(entry.sourceRecord?.source ?? '')) throw new BadRequestException('A row of a bank statement was charged')
     field = 'state'
     value = state
   } else if (input.action === 'funding_account' && input.value) {
@@ -87,7 +88,7 @@ export async function applyCorrections(tx: Prisma.TransactionClient, id: string)
   if (!accountId && (values.has('state') || parentId) && row.postings.length === 0 && row.kind !== 'transfer') {
     const parent = parentId && await tx.posting.findFirst({ where: { transactionId: typeof data.parentId === 'string' ? data.parentId : parentId } })
     accountId = parent ? parent.accountId : undefined
-    if (!accountId && row.sourceRecord && row.sourceRecord.source !== 'cmb_credit') {
+    if (!accountId && row.sourceRecord) {
       const observation = await tx.observation.findFirst({
         where: { sourceRecordId: row.sourceRecord.id }, orderBy: [{ exportedAt: 'desc' }, { id: 'asc' }],
       })
@@ -117,7 +118,9 @@ export async function applyCorrections(tx: Prisma.TransactionClient, id: string)
     if (['unknown_funding_account', 'unproven_split_funding', paidByOtherReason].includes(reason ?? '')) reason = null
   }
   if (values.has('state')) {
-    reason = row.kind === 'refund' && !row.parentId && !parentId ? 'unlinked_refund'
+    const open = row.kind === 'transfer' && !requestedAccount && row.postings.some(leg => leg.accountId === transitId)
+    reason = row.reason === possiblySameReason && open ? row.category === '投资理财' ? fundTransitReason : unknownReason
+      : row.kind === 'refund' && !row.parentId && !parentId ? 'unlinked_refund'
       : row.kind !== 'transfer' && row.postings.length === 0 && !accountId ? 'unknown_funding_account' : null
   }
   await tx.transaction.update({ where: { id: row.id }, data: { ...data, state, reason } })

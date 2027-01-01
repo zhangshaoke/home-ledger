@@ -9,7 +9,7 @@ import { connect } from '../../database'
 import type { Prisma } from '../../generated/client'
 import { applyStatements } from '../../ingest/ledger'
 import { csv, row } from '../../ingest/fixtures.test-helper'
-import { parse } from '../../ingest/parser'
+import { unpack } from '../../ingest/archive'
 import type { InvestmentSource } from '../../ports'
 import { AccountsModule, AccountsService } from '../accounts/accounts.module'
 import { CategoriesService } from '../categories/categories.service'
@@ -332,7 +332,7 @@ it('retains owner fields through rebuilt postings, merged IDs, and prioritized r
   const newer = csv([row({ id: 'stable', detail: 'revised' })], { exportAt: '2026-04-01 00:00:00' })
   const importStatement = async (id: string, bytes: Buffer) => {
     await db.importBatch.create({ data: { id, filename: 'fixture.csv', status: 'completed' } })
-    const statement = await parse(bytes, 'csv')
+    const [{ statement }] = await unpack('a.csv', bytes)
     await db.$transaction(async tx => {
       await applyStatements(tx, id, [{ hash: id, statement }])
       const ids = await tx.transaction.findMany({ select: { id: true } })
