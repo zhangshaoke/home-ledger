@@ -2,7 +2,7 @@ import type { Prisma } from '../../generated/client'
 import { merchantKey } from '../categories/merchants'
 import type { Account, Entry as Row, Leg } from '../metrics/ledger'
 import type { BalanceSnapshot } from '../../generated/client'
-import { follow, type Course, type Loan, type Payment } from './loan'
+import { falling, follow, type Course, type Loan, type Payment, type Rule } from './loan'
 
 export interface Loans {
   list: Loan[]
@@ -24,7 +24,7 @@ export async function readLoans(tx: Prisma.TransactionClient): Promise<Loans> {
   const own = <T extends { loanId: string }>(items: T[], id: string) => items.filter(item => item.loanId === id)
   return { choices: new Map(choices.map(({ id, loanId }) => [id, loanId])), list: loans.map(({ accountId: id, dueDay, converted, previousGroup, previousRepaymentDay }): Loan => ({
     id, dueDay, converted, previousGroup, previousRepaymentDay, rates: own(rates, id).map(({ from, rate }) => ({ from, rate })),
-    rules: own(rules, id).map(({ payee, amountCents }) => ({ payee, cents: amountCents })), outside: own(payments, id).map(({ id, date, amountCents }) => ({ id, date, cents: amountCents })),
+    rules: own(rules, id).map(({ payee, amountCents, fallsFrom }) => ({ payee, cents: amountCents, fallsFrom })), outside: own(payments, id).map(({ id, date, amountCents }) => ({ id, date, cents: amountCents })),
   })) }
 }
 
@@ -35,10 +35,11 @@ export interface LoanState { loan: Loan; course?: Course }
 export const saysLoan = ({ counterparty, description }: Pick<Row, 'counterparty' | 'description'>) => /贷款还款|还贷|房贷|按揭/.test(counterparty + ' ' + description)
 const abs = (value: bigint) => value < 0n ? -value : value
 
-/** Every loan with its payments, and the payments that could belong to one. counted: which payment moves which loan. */
-export function followLoans({ rows, legs, snapshots, loans: { list, choices } }: LoanBooks): { states: LoanState[]; counted: Map<string, string>; unclear: Row[] } {
+/** Every loan with its payments, and the payments that could belong to one. counted: which payment moves which loan. belongs: the same, also before the first typed principal. */
+export function followLoans({ rows, legs, snapshots, loans: { list, choices } }: LoanBooks): { states: LoanState[]; counted: Map<string, string>; belongs: Map<string, string>; unclear: Row[] } {
   const counted = new Map<string, string>()
-  if (!list.length) return { states: [], counted, unclear: [] }
+  const belongs = new Map<string, string>()
+  if (!list.length) return { states: [], counted, belongs, unclear: [] }
   const ids = new Set(list.map(({ id }) => id))
   const starts = new Map(list.map(({ id }) => [id, snapshots.find(item => item.accountId === id)?.effectiveAt.slice(0, 10) ?? '9999']))
   const first = [...starts.values()].sort()[0]
@@ -57,28 +58,36 @@ export function followLoans({ rows, legs, snapshots, loans: { list, choices } }:
   }
   const payments = new Map<string, Payment[]>(list.map(loan => [loan.id, loan.outside.map(({ id, date, cents }) => ({ id, day: date, cents, kind: 'instalment', spending: false }))]))
   const unclear: Row[] = []
-  const belongs = new Map<string, string>()
+  /** What the payment took from the bank, and the day it did. */
+  const paidBy = (row: Row) => {
+    const own = legsOf.get(row.id) ?? []
+    const into = own.find(leg => ids.has(leg.accountId))
+    const moved = row.principal ? -own.reduce((sum, leg) => sum + leg.cents, 0n) : into ? into.cents : abs(row.cents)
+    // Principal counts where the money left the bank, so that both sides of it are in one month.
+    return { into, cents: moved || abs(row.cents), day: (row.kind === 'expense' ? row.date : own.map(leg => leg.date).sort()[0] ?? row.date).slice(0, 10) }
+  }
+  const lines = new Map<Rule, ReturnType<typeof falling>>()
+  for (const { id, dueDay, rules } of list) for (const rule of rules) if (rule.fallsFrom) {
+    const known = rows.filter(row => row.state === 'posted' && row.currency === 'CNY' && row.kind === 'expense' && !row.principal && keyOf(row.counterparty) === rule.payee && (!choices.has(row.id) || choices.get(row.id) === id))
+    lines.set(rule, falling({ day: rule.fallsFrom, cents: rule.cents }, known.map(paidBy), dueDay ?? Number(rule.fallsFrom.slice(8))))
+  }
+  const fits = (rule: Rule, day: string, cents: bigint) => lines.get(rule)?.(day, cents) ?? rule.cents === cents
   const refunds: Row[] = []
   for (const row of rows) {
     if (row.state !== 'posted' || row.currency !== 'CNY') continue
-    const own = legsOf.get(row.id) ?? []
-    const into = own.find(leg => ids.has(leg.accountId))
+    const { into, cents, day } = paidBy(row)
     if (row.kind !== 'expense' && !row.principal && !(row.kind === 'transfer' && into)) {
       if (row.kind === 'refund' && row.parentId) refunds.push(row)
       continue
     }
-    const moved = row.principal ? -own.reduce((sum, leg) => sum + leg.cents, 0n) : into ? into.cents : abs(row.cents)
-    const cents = moved || abs(row.cents)
     const key = keyOf(row.counterparty)
     const known = payees.get(key ?? '') ?? []
-    const fitting = known.filter(loan => row.principal || loan.rules.some(rule => rule.payee === key && rule.cents === cents))
+    const fitting = known.filter(loan => row.principal || loan.rules.some(rule => rule.payee === key && fits(rule, day, cents)))
     const loan = choices.has(row.id) ? choices.get(row.id) : into ? into.accountId : fitting.length === 1 ? fitting[0].id : undefined
     if (loan && ids.has(loan)) {
       belongs.set(row.id, loan)
-      const usual = list.find(({ id }) => id === loan)!.rules.some(rule => rule.cents === cents)
-      // Principal counts where the money left the bank, so that both sides of it are in one month.
-      const day = (row.kind === 'expense' ? row.date : own.map(leg => leg.date).sort()[0] ?? row.date).slice(0, 10)
-      payments.get(loan)!.push({ id: row.id, day, cents, kind: row.principal || into && !usual ? 'prepayment' : 'instalment', spending: row.kind === 'expense',
+      const usual = list.find(({ id }) => id === loan)!.rules.some(rule => fits(rule, day, cents))
+      payments.get(loan)!.push({ id: row.id, day, cents, kind: row.principal || into && !usual ? 'prepayment' : 'instalment', spending: row.kind === 'expense', ...usual && { usual },
         ...cents < 0n && row.parentId && { of: row.parentId } })
     } else if (loan === undefined && !row.hidden && cents > 0n && row.date.slice(0, 10) > first && (known.length || row.principal || saysLoan(row))) unclear.push(row)
   }
@@ -99,7 +108,7 @@ export function followLoans({ rows, legs, snapshots, loans: { list, choices } }:
     }
     return { loan, course }
   })
-  return { states, counted, unclear }
+  return { states, counted, belongs, unclear }
 }
 
 /**

@@ -33,7 +33,7 @@ export function loansInbox(db: PrismaClient, metrics: MetricsService, loans: Loa
         detail: gone ? `「${nameOf(gone)}」已经还清，这笔钱是之后付的。如果还没还清，请在「账户」里填新的剩余本金。` : `${row.date.slice(0, 10)} 付了 ${yuan(row.cents)}，可能是还贷款：金额和平时不一样，或者不止一笔贷款对得上。`,
         transactions: [view], batchId: null, accountId: null, actions: [
           ...gone ? [] : ledger.loans.flatMap(({ loan }) => [action('loan:' + loan.id, `是「${nameOf(loan.id)}」的还款`),
-            ...row.principal || !merchantKey(row.counterparty) ? [] : [action('usual:' + loan.id, `是「${nameOf(loan.id)}」的还款，以后这个金额都是`)]]),
+            ...row.principal || !merchantKey(row.counterparty) ? [] : [action('usual:' + loan.id, `是「${nameOf(loan.id)}」的还款，以后每月都是这个金额`), action('falling:' + loan.id, `是「${nameOf(loan.id)}」的还款，以后每月递减`)]]),
           action('none', '不是还贷款'),
         ] })
     }
@@ -63,11 +63,11 @@ export function loansInbox(db: PrismaClient, metrics: MetricsService, loans: Loa
       const [view] = item.transactions
       const loanId = input.action === 'none' ? null : input.action.slice(input.action.indexOf(':') + 1)
       await retryWrite(() => db.$transaction(async tx => {
-        if (input.action.startsWith('usual:')) {
+        if (/^(usual|falling):/.test(input.action)) {
           const rule = { payee: merchantKey(view.counterparty)!, amountCents: BigInt(Math.abs(view.amountCents)) }
           const known = await tx.loanRule.findUnique({ where: { payee_amountCents: rule } })
           if (!known) {
-            await tx.loanRule.create({ data: { ...rule, loanId: loanId! } })
+            await tx.loanRule.create({ data: { ...rule, loanId: loanId!, fallsFrom: input.action.startsWith('falling:') ? item.createdAt.slice(0, 10) : null } })
             return
           }
         }

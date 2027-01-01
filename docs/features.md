@@ -120,7 +120,10 @@ A mortgage or another loan can be recorded as a debt, so that net worth also con
 
 Click 「记贷款」 (Record a loan) on the 「账户」 (Accounts) page. You need only the 「剩余本金」 (remaining principal) from the app of your bank and its date. The yearly rate may stay empty. The ledger proposes which payments in your books belong to the loan. Before you switch it on, it shows every figure that changes, before and after.
 
+For each of these payments you choose 「每月一样」 (The same every month) or 「每月递减」 (Less every month, when you repay the same principal each month). The ledger proposes it from your books. It then recognises the ordinary months by itself. After a new rate, 「待处理」 (To do) asks about the first payment. An early repayment, or another payment to the same bank, is asked about too.
+
 - **The number you type is right.** It means the end of that day. Until you type the next one, the ledger estimates with the rate how the debt falls, and says 「估算」 (estimated). Without a rate it stays as you typed it, and only payments of principal alone lower it. Type it again now and then.
+- **A wrong number or date**: click 「修改」 (Change) next to it on the page of the loan. You see every changed figure first. You can also delete it there, but not the only one.
 - 「**已还本金**」 and 「**利息**」 (Principal repaid, interest) count from the first day you typed.
 - 「**等账单**」 (Waiting for statements): the typed number and the payments do not fit yet, because statements are missing. If they still do not fit when all statements are there, 「待处理」 (To do) asks.
 - **Early repayment**: give it the category 「还贷款本金」 (Loan principal). It lowers the debt and is not spending.

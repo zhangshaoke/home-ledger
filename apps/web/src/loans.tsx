@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { AccountDetail, AccountSummary, Amount, LoanInput, LoanNote, LoanPayee, LoanPaymentView, LoanPreview, LoanProposal, LoanView } from '@ledger/shared'
+import type { AccountDetail, AccountSummary, Amount, LoanInput, LoanNote, LoanPayee, LoanPaymentView, LoanPreview, LoanPrincipalInput, LoanProposal, LoanView } from '@ledger/shared'
 import { api, message } from './api'
 import { AreaChart } from './charts'
 import { Button, Card, Input, PersonTag, Pill, Table } from './components'
@@ -41,8 +41,9 @@ export function loanInput(form: FormData, { payments, accounts }: Pick<LoanPropo
   const rate = field(form, 'rate').replace('%', '').trim()
   if (rate && !/^\d{1,2}(\.\d{1,3})?$/.test(rate)) throw new Error('请填写每年的利率，比如 3.6，最多三位小数。')
   return { name: field(form, 'name'), accountId: account?.id ?? null, principalCents: known ? null : cents(principal), date: known ? null : date, rate: rate ? Number(rate) : null,
-    payments: payments.filter((_, index) => form.has('payment-' + index)).map(({ payee, cents }) => ({ payee, cents })) }
+    payments: payments.filter((_, index) => form.has('payment-' + index)).map(({ payee, cents }) => ({ payee, cents, falling: field(form, `way-${payee} ${cents}`) === 'falling' })) }
 }
+const ways = [['same', '每月一样'], ['falling', '每月递减']] as const
 const looksLikeLoan = ({ name }: LoanPayee) => /贷|按揭/.test(name)
 
 export function LoanForm({ close }: { close: () => void }) {
@@ -50,6 +51,7 @@ export function LoanForm({ close }: { close: () => void }) {
   const [chosen, setChosen] = useState<LoanInput>()
   const [checked, setChecked] = useState<{ input: LoanInput; preview: LoanPreview }>()
   const [account, setAccount] = useState('')
+  const [ticks, setTicks] = useState<Record<number, boolean>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   return <Dialog title="记贷款" close={close} drawer><ReadState query={proposal}>{proposal.data && (() => {
@@ -89,10 +91,18 @@ export function LoanForm({ close }: { close: () => void }) {
       <label>年利率（%，不知道可以空着）<Input name="rate" inputMode="decimal" autoComplete="off" placeholder="3.6" defaultValue={chosen?.rate ?? ''} /></label>
       <small>填了利率，两次填写之间的剩余本金会自动估算。不填就等下次填剩余本金时再算。</small>
       <fieldset className={styles.choices}><legend>哪些还款是还这笔贷款的</legend>
-        {payments.length ? payments.map((payment, index) => <label key={payment.cents + payment.payee} className={styles.check}>
-          <input type="checkbox" name={'payment-' + index} defaultChecked={chosen ? chosen.payments.some(({ payee, cents }) => payee === payment.payee && cents === payment.cents) : looksLikeLoan(payment)} />
-          <span>{payment.name} · {money(payment.cents)}<small className={styles.detail}>{payment.count} 笔 · 多在每月 {payment.day} 日 · 最近 {longDate(payment.last)}</small></span>
-        </label>) : <small>账本里还没有看起来像还贷款的流水。以后导入了，会在待处理里问你。</small>}
+        {payments.length ? payments.map((payment, index) => {
+          const before = chosen?.payments.find(({ payee, cents }) => payee === payment.payee && cents === payment.cents)
+          const ticked = ticks[index] ?? (chosen ? before !== undefined : looksLikeLoan(payment))
+          const way = `way-${payment.payee} ${payment.cents}`
+          return <div key={way}><label className={styles.check}>
+            <input type="checkbox" name={'payment-' + index} checked={ticked} onChange={event => setTicks({ ...ticks, [index]: event.target.checked })} />
+            <span>{payment.name} · {money(payment.cents)}<small className={styles.detail}>{payment.count} 笔 · 多在每月 {payment.day} 日 · 最近 {longDate(payment.last)}{payment.fallCents !== null && ` · 每月约少 ${money(payment.fallCents)}`}</small></span>
+          </label>
+          {ticked && <div className={styles.ways} role="radiogroup" aria-label={`${payment.name} ${money(payment.cents)} 每月还多少`}>{ways.map(([id, name]) => <label key={id} className={styles.check}>
+            <input type="radio" name={way} value={id} defaultChecked={(before ? before.falling === true : payment.fallCents !== null) === (id === 'falling')} />{name}</label>)}</div>}</div>
+        }) : <small>账本里还没有看起来像还贷款的流水。以后导入了，会在待处理里问你。</small>}
+        {payments.length > 0 && <small>等额本息是每月一样，等额本金是每月递减。利率变了以后，第一笔会在待处理里问你一次。</small>}
       </fieldset>
       <Button type="submit" disabled={busy}>{busy ? '正在计算…' : '看看哪些数字会变'}</Button>
       {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -151,12 +161,12 @@ export function LoanStats({ view }: { view: LoanView }) {
 
 function LoanHistory({ view }: { view: LoanView }) {
   const [all, setAll] = useState(false)
-  const [dialog, setDialog] = useState<'rate' | 'payment' | 'remove'>()
+  const [dialog, setDialog] = useState<'rate' | 'payment' | 'remove' | LoanView['principals'][number]>()
   const payments = all ? view.payments : view.payments.slice(0, 12)
   const close = () => setDialog(undefined)
   return <>
-    <Card title="填过的剩余本金">{view.principals.map(item => <LineItem key={item.id} name={longDate(item.date)} value={money(item.cents)}
-      detail={[states[item.state], item.interestCents !== null && `这段时间的利息 ${money(item.interestCents)}`, item.correctionCents !== 0 && item.state === 'clear' && `比估算${item.correctionCents > 0 ? '少' : '多'}欠 ${money(Math.abs(item.correctionCents))}`].filter(Boolean).join(' · ')} />)}</Card>
+    <Card title="填过的剩余本金">{view.principals.map(item => <div key={item.id} className={styles.loanPayment}><LineItem name={longDate(item.date)} value={money(item.cents)}
+      detail={[states[item.state], item.interestCents !== null && `这段时间的利息 ${money(item.interestCents)}`, item.correctionCents !== 0 && item.state === 'clear' && `比估算${item.correctionCents > 0 ? '少' : '多'}欠 ${money(Math.abs(item.correctionCents))}`].filter(Boolean).join(' · ')} /><Button secondary onClick={() => setDialog(item)} aria-label={`修改 ${longDate(item.date)}的剩余本金`}>修改</Button></div>)}</Card>
     <Card title="还款" aside={<Button secondary onClick={() => setDialog('payment')}>补记账本以外的还款</Button>}>
       {!view.payments.length && <p className={styles.note}>从开始记的那天起，还没有还款。</p>}
       {payments.map(item => <div key={item.id} className={styles.loanPayment}><LineItem name={item.name || '还款'} value={money(item.cents)}
@@ -165,7 +175,7 @@ function LoanHistory({ view }: { view: LoanView }) {
       {view.payments.length > payments.length && <Button secondary onClick={() => setAll(true)}>全部 {view.payments.length} 笔</Button>}
     </Card>
     <Card title="设置">
-      <p className={styles.muted}>{view.payees.length ? <>每月自动算作还款的：{view.payees.map(({ payee, cents }) => `${payee} ${money(cents)}`).join('、')}。其他像还贷款的流水会在待处理里问你。</> : '还没有自动算作还款的流水。像还贷款的流水会在待处理里问你。'}</p>
+      <p className={styles.muted}>{view.payees.length ? <>每月自动算作还款的：{view.payees.map(({ payee, cents, falling }) => falling ? `${payee}，每月递减，最近一笔 ${money(cents)}` : `${payee} ${money(cents)}`).join('、')}。其他像还贷款的流水会在待处理里问你。</> : '还没有自动算作还款的流水。像还贷款的流水会在待处理里问你。'}</p>
       <div className={`${styles.actions} ${styles.sectionGap}`}><Button secondary onClick={() => setDialog('rate')}>{view.rate === null ? '填年利率' : '利率变了'}</Button><Button secondary onClick={() => setDialog('remove')}>不再记这笔贷款</Button></div>
     </Card>
     {dialog === 'rate' && <Dialog title="年利率" close={close}><SaveForm done={close} save={form => api.setLoanRate(view.id, { rate: Number(field(form, 'rate').replace('%', '')), from: field(form, 'from') || today() })}>
@@ -178,7 +188,48 @@ function LoanHistory({ view }: { view: LoanView }) {
       <label>日期<Input name="date" type="date" max={today()} required defaultValue={today()} /></label>
     </SaveForm></Dialog>}
     {dialog === 'remove' && <RemoveLoan view={view} close={close} />}
+    {typeof dialog === 'object' && <PrincipalDialog view={view} principal={dialog} close={close} />}
   </>
+}
+
+type Correction = { input: LoanPrincipalInput | null; preview: LoanPreview }
+/** Corrects or deletes what was typed, after showing every figure that changes. */
+export function PrincipalDialog({ view, principal, close, start }: { view: LoanView; principal: LoanView['principals'][number]; close: () => void; start?: Correction }) {
+  const [typed, setTyped] = useState<LoanPrincipalInput>(principal)
+  const [checked, setChecked] = useState(start)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function check(read: () => LoanPrincipalInput | null) {
+    setError('')
+    setBusy(true)
+    try {
+      const input = read()
+      if (input) setTyped(input)
+      setChecked({ input, preview: await api.previewLoanPrincipal(view.id, principal.id, input) })
+    } catch (error) { setError(message(error)) }
+    finally { setBusy(false) }
+  }
+  const was = `${longDate(principal.date)}的 ${money(principal.cents)}`
+  return <Dialog title="修改剩余本金" close={close} drawer>{checked ? <>
+    <p>{checked.input ? `${was} 改成 ${longDate(checked.input.date)}的 ${money(checked.input.cents)}。` : `删除 ${was}。就像没有填过它一样。`}</p>
+    <Changes preview={checked.preview} />
+    <div className={`${styles.actions} ${styles.sectionGap}`}>
+      <SaveForm label={checked.input ? '保存' : '删除'} save={() => checked.input ? api.setLoanPrincipal(view.id, principal.id, checked.input) : api.removeLoanPrincipal(view.id, principal.id)} done={close} />
+      <Button secondary onClick={() => setChecked(undefined)}>返回修改</Button>
+    </div>
+  </> : <form className={styles.form} aria-busy={busy} onSubmit={event => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    void check(() => ({ date: field(form, 'date'), cents: cents(plain(field(form, 'principal'))) }))
+  }}>
+    <p className={styles.muted}>日期或数字填错了，在这里改。{principalHint}</p>
+    <label>剩余本金（元）<Input name="principal" inputMode="decimal" autoComplete="off" required defaultValue={(typed.cents / 100).toFixed(2)} /></label>
+    <label>日期<Input name="date" type="date" max={today()} required defaultValue={typed.date} /></label>
+    <div className={styles.actions}><Button type="submit" disabled={busy}>{busy ? '正在计算…' : '看看哪些数字会变'}</Button>
+      {view.principals.length > 1 && <Button type="button" secondary disabled={busy} onClick={() => void check(() => null)}>删除这个数字</Button>}</div>
+    {view.principals.length === 1 && <small>只填过这一个，所以不能删除。不想再记的话，请用「不再记这笔贷款」。</small>}
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+  </form>}</Dialog>
 }
 
 function RemoveLoan({ view, close }: { view: LoanView; close: () => void }) {

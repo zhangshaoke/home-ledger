@@ -231,7 +231,7 @@ it('walks every GET route of the application', async () => {
   }
   expect(routes.length).toBeGreaterThan(18)
   const missing = routes.filter(route => !visited.some(path => new RegExp('^' + route.replace(/:\w+/g, '[^/]+') + '$').test(path)))
-  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/loans/:id/removal', '/api/session', '/api/settings/password', '/api/setup'])
+  expect(missing.sort()).toEqual(['/api/hidden-transactions', '/api/hidden-transactions/:id', '/api/loans/:id/principals/:principal/removal', '/api/loans/:id/removal', '/api/session', '/api/settings/password', '/api/setup'])
 })
 
 it('hides each kind of row everywhere and changes no figure', async () => {

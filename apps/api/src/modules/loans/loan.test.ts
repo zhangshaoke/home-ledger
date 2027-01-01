@@ -1,6 +1,6 @@
-import { follow, interestOf, periodOf, type Loan, type Payment, type Principal } from './loan'
+import { falling, follow, interestOf, periodOf, type Loan, type Payment, type Principal } from './loan'
 
-const loan = (change: Partial<Loan> = {}): Loan => ({ id: 'home', dueDay: 20, rates: [{ from: '', rate: 3600 }], rules: [{ payee: 'bank', cents: 500_000n }], outside: [],
+const loan = (change: Partial<Loan> = {}): Loan => ({ id: 'home', dueDay: 20, rates: [{ from: '', rate: 3600 }], rules: [{ payee: 'bank', cents: 500_000n, fallsFrom: null }], outside: [],
   converted: false, previousGroup: null, previousRepaymentDay: null, ...change })
 const typed = (day: string, yuan: number, accepted = false): Principal => ({ id: 'typed ' + day, day, cents: BigInt(Math.round(yuan * 100)), accepted })
 const paid = (day: string, yuan = 5000, change: Partial<Payment> = {}): Payment => ({ id: 'paid ' + day, day, cents: BigInt(Math.round(yuan * 100)), kind: 'instalment', spending: true, ...change })
@@ -33,13 +33,13 @@ describe('typed principals say the interest to the cent', () => {
   })
 
   it('two loans', () => {
-    const [a, b] = [loan({ rules: [{ payee: 'bank', cents: 350_000n }] }), loan({ rates: [{ from: '', rate: 2850 }], rules: [{ payee: 'bank', cents: 200_000n }] })]
+    const [a, b] = [loan({ rules: [{ payee: 'bank', cents: 350_000n, fallsFrom: null }] }), loan({ rates: [{ from: '', rate: 2850 }], rules: [{ payee: 'bank', cents: 200_000n, fallsFrom: null }] })]
     expect(stretches(a, [typed('2026-01-20', 600_000), typed('2026-02-20', 598_300)], [paid('2026-02-20', 3500)])).toEqual([[1800, true]])
     expect(stretches(b, [typed('2026-01-20', 400_000), typed('2026-02-20', 398_950)], [paid('2026-02-20', 2000)])).toEqual([[950, true]])
   })
 
   it('a rate of 4.20 % for 12 months', () => {
-    expect(stretches(loan({ rates: [{ from: '', rate: 4200 }], rules: [{ payee: 'bank', cents: 530_000n }] }), [typed('2026-01-20', 830_000), typed('2027-01-20', 800_700.23)], months(12).map(day => paid(day, 5300))))
+    expect(stretches(loan({ rates: [{ from: '', rate: 4200 }], rules: [{ payee: 'bank', cents: 530_000n, fallsFrom: null }] }), [typed('2026-01-20', 830_000), typed('2027-01-20', 800_700.23)], months(12).map(day => paid(day, 5300))))
       .toEqual([[34_300.23, true]])
   })
 })
@@ -63,7 +63,7 @@ describe('the estimate', () => {
     expect(yuan(later.stretches[0].correction)).toBe(399.48)
   })
   it('with the old rate for a year is corrected on one day, and asks', () => {
-    const five = loan({ rules: [{ payee: 'bank', cents: 530_000n }] })
+    const five = loan({ rules: [{ payee: 'bank', cents: 530_000n, fallsFrom: null }] })
     const payments = months(12).map(day => paid(day, 5300))
     expect(left(five, [typed('2026-01-20', 830_000)], payments)).toBe(795_718.02)
     const [stretch] = follow(five, [typed('2026-01-20', 830_000), typed('2027-01-20', 800_700.23)], payments)!.stretches
@@ -166,3 +166,50 @@ it('is the same for every order of the payments', () => {
   expect(follow(loan(), principals, [...payments].reverse())).toEqual(follow(loan(), principals, payments))
 })
 it('is nothing without a typed principal', () => { expect(follow(loan(), [], [paid('2026-02-20')])).toBeUndefined() })
+
+describe('a payment that falls every month', () => {
+  /** What the bank asks for with the same principal every month: 3,000.00 and the interest of what is left. */
+  const fallingPayments = (count: number, { debt = 720_000, principal = 3000, rate = 3.6, first = 2 } = {}) =>
+    months(count, first).map((day, i) => ({ day, cents: BigInt(Math.round((principal + (debt - i * principal) * rate / 1200) * 100)) }))
+  const all = fallingPayments(240)
+  const fits = (anchor: number, known: typeof all) => { const line = falling({ ...all[anchor] }, known, 20); return all.map(({ day, cents }) => line(day, cents)) }
+
+  it('is known in every month of 20 years, before and after the one the owner confirmed', () => {
+    expect([all[0].cents, all[1].cents]).toEqual([516_000n, 515_100n])
+    for (const anchor of [0, 7, 120, 239]) expect(fits(anchor, all)).toEqual(all.map(() => true))
+    // With three known payments the whole rest is known too, although the bank rounds.
+    const odd = fallingPayments(240, { debt: 361_111, principal: 1504.63, rate: 2.85 })
+    const line = falling(odd[2], odd.slice(0, 3), 20)
+    expect(odd.every(({ day, cents }) => line(day, cents))).toBe(true)
+  })
+
+  it('is known after a month that is missing, and when it is paid some days late', () => {
+    const known = all.filter((_, i) => i < 12 && i !== 4 && i !== 7)
+    const line = falling(all[3], known, 20)
+    expect(known.every(({ day, cents }) => line(day, cents))).toBe(true)
+    expect(line('2026-06-28', all[4].cents)).toBe(true)
+    // The amount of one month is wrong in another.
+    expect(line(all[4].day, all[6].cents)).toBe(false)
+  })
+
+  it.each([
+    ['an early repayment', 5_000_000n], ['a small payment', 20_000n], ['more than before', 516_500n], ['a little less', 510_000n], ['a new rate', 480_300n], ['the amount of the month before', 513_300n],
+  ])('does not take %s for an ordinary month', (_, cents) => {
+    const known = all.slice(0, 4)
+    expect(falling(all[3], [...known, { day: '2026-06-20', cents }], 20)('2026-06-20', cents)).toBe(false)
+  })
+
+  it('needs no second payment to know the first, and learns from the next one', () => {
+    const line = (known: typeof all) => falling(all[0], known, 20)
+    expect(line([all[0]])(all[0].day, all[0].cents)).toBe(true)
+    expect(line([all[0]])(all[1].day, all[1].cents)).toBe(false)
+    expect(line(all.slice(0, 2))(all[1].day, all[1].cents)).toBe(true)
+    // More than one percent a month is no such loan, and neither is the same amount.
+    for (const cents of [510_000n, 516_000n, 517_000n]) expect(line([all[0], { day: all[1].day, cents }])(all[1].day, cents)).toBe(false)
+  })
+
+  it('is the same for every order, and one odd payment does not lead the others astray', () => {
+    const known = [...all.slice(0, 6), { day: '2026-04-21', cents: 514_900n }]
+    for (const list of [known, [...known].reverse()]) expect(all.slice(0, 6).every(({ day, cents }) => falling(all[1], list, 20)(day, cents))).toBe(true)
+  })
+})

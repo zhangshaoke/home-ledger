@@ -38,8 +38,8 @@ describe('setting up a loan', () => {
     await payments(it)
     await it.pay('food', '2026-03-22', 80_00, { counterparty: '合成餐厅', category: 'food-1' })
     expect(await it.loans.proposal()).toEqual({ available: true, accounts: [], payments: [
-      { payee: lender, name: lender, cents: 5_000_00, count: 4, last: '2026-03-20', day: 20 },
-      { payee: '合成房东', name: '合成房东', cents: 3_000_00, count: 1, last: '2026-03-21', day: 21 },
+      { payee: lender, name: lender, cents: 5_000_00, count: 4, last: '2026-03-20', day: 20, fallCents: null },
+      { payee: '合成房东', name: '合成房东', cents: 3_000_00, count: 1, last: '2026-03-21', day: 21, fallCents: null },
     ] })
     await it.db.hiddenTransaction.create({ data: { transactionId: 'rent', hiddenAt: new Date() } })
     expect((await it.loans.proposal()).payments.map(({ payee }) => payee)).toEqual([lender])

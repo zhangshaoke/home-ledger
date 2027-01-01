@@ -173,6 +173,8 @@ export class JournalLedger extends LedgerMetrics {
   /** 未平: where an entry lacks something. Only a fault of the program puts something here. */
   readonly open: OpenEntry[] = []
   readonly loans: LoanState[]
+  /** The loan of each payment. */
+  readonly ofLoans: Map<string, string>
   /** Payments that could belong to a loan. */
   readonly unclear: Row[]
 
@@ -182,6 +184,7 @@ export class JournalLedger extends LedgerMetrics {
       investments ? new JournalHoldings(entries, books) : undefined, unmatchedMonths)
     this.entries = entries
     this.loans = loans.states
+    this.ofLoans = loans.belongs
     this.unclear = loans.unclear
     const rows = new Map<string, Row>(books.rows.map(row => [row.id, row]))
     const transit: Line[] = []

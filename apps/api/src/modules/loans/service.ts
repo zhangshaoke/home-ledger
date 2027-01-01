@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
-import type { FigureSource, LoanInput, LoanPayee, LoanPaymentInput, LoanPreview, LoanProposal, LoanRateInput, LoanView } from '@ledger/shared'
+import type { FigureSource, LoanInput, LoanPayee, LoanPaymentInput, LoanPreview, LoanPrincipalInput, LoanProposal, LoanRateInput, LoanView } from '@ledger/shared'
 import { randomUUID } from 'node:crypto'
 import { retryWrite } from '../../database'
 import type { Prisma, PrismaClient } from '../../generated/client'
@@ -11,10 +11,10 @@ import { nodes } from '../categories/taxonomy'
 import { cents } from '../categories/transaction-view'
 import { JournalLedger } from '../journal/figures'
 import { figureSource } from '../journal/source'
-import { groupOf, MetricsService, shanghaiToday, snapshotTime, type Account, type LedgerMetrics, type MetricsPorts } from '../metrics/metrics.service'
+import { groupOf, MetricsService, shanghaiToday, snapshotTime, type Account, type Entry as Row, type LedgerMetrics, type MetricsPorts } from '../metrics/metrics.service'
 import { statementCoverage, uncovered } from '../mcp/answers'
 import { saysLoan } from './books'
-import type { Course, Stretch } from './loan'
+import { falling, periodOf, type Course, type Stretch } from './loan'
 import { changesOf } from './preview'
 
 const housing = nodes.get('housing-1')!.id
@@ -35,11 +35,16 @@ function rateOf(value: unknown) {
 function checked(body: Partial<LoanInput> | null) {
   const { name, accountId, principalCents, date, rate, payments } = body ?? {}
   if (typeof name !== 'string' || !name.trim() || name.length > 100 || accountId != null && typeof accountId !== 'string' ||
-      !Array.isArray(payments) || payments.length > 20 || payments.some(item => typeof item?.payee !== 'string' || !item.payee || item.payee.length > 200 || !isAmount(item.cents))) throw new BadRequestException('Invalid loan')
+      !Array.isArray(payments) || payments.length > 20 || payments.some(item => typeof item?.payee !== 'string' || !item.payee || item.payee.length > 200 || !isAmount(item.cents) || item.falling !== undefined && typeof item.falling !== 'boolean')) throw new BadRequestException('Invalid loan')
   const typed = principalCents != null || date != null
   if (typed ? !isAmount(principalCents) || !isDay(date) : !accountId) throw new BadRequestException('请填写剩余本金和它的日期，日期不能晚于今天。')
   return { name: name.trim(), accountId: accountId ?? null, typed: typed ? { cents: BigInt(principalCents!), date: date! } : null, rate: rate == null ? null : rateOf(rate),
-    payments: [...new Map(payments.map(({ payee, cents }) => [`${cents} ${payee}`, { payee, cents }])).values()] }
+    payments: [...new Map(payments.map(({ payee, cents, falling = false }) => [`${cents} ${payee}`, { payee, cents, falling }])).values()] }
+}
+
+function principalOf({ date, cents }: Partial<LoanPrincipalInput>) {
+  if (!isDay(date) || !(isAmount(cents) || cents === 0)) throw new BadRequestException('请填写剩余本金和它的日期，日期不能晚于今天。')
+  return { date, cents: BigInt(cents) }
 }
 
 /** Ends the database transaction of a preview without keeping anything. */
@@ -57,24 +62,17 @@ export class LoansService {
     if (await this.source() === 'sums') return { available: false, accounts: [], payments: [] }
     const ledger = await this.journal(this.db)
     const taken = new Set(ledger.loans.flatMap(({ loan }) => loan.rules.map(({ payee, cents }) => `${cents} ${payee}`)))
-    const groups = new Map<string, LoanPayee & { days: number[]; said: boolean }>()
+    const payees = new Map<string, Paid[]>()
     for (const row of ledger.rows) {
-      if (row.state !== 'posted' || row.hidden || row.currency !== 'CNY' || row.kind !== 'expense' || !saysLoan(row) && row.categoryId !== housing) continue
+      if (row.state !== 'posted' || row.hidden || row.currency !== 'CNY' || row.kind !== 'expense' || ledger.ofLoans.has(row.id) || !saysLoan(row) && row.categoryId !== housing) continue
       const payee = merchantKey(row.counterparty)
-      if (!payee) continue
       const size = Math.abs(cents(row.cents))
-      const key = `${size} ${payee}`
-      if (taken.has(key)) continue
-      const day = row.date.slice(0, 10)
-      const group = groups.get(key) ?? { payee, name: row.counterparty, cents: size, count: 0, last: day, day: 0, days: [], said: false }
-      group.count++
-      group.days.push(Number(day.slice(8)))
-      group.said ||= saysLoan(row)
-      if (day > group.last) group.last = day
-      groups.set(key, group)
+      if (!payee || taken.has(`${size} ${payee}`)) continue
+      payees.set(payee, [...payees.get(payee) ?? [], { name: row.counterparty, day: row.date.slice(0, 10), cents: BigInt(size), said: saysLoan(row) }])
     }
-    const payments = [...groups.values()].sort((a, b) => Number(b.said) - Number(a.said) || b.count - a.count || b.last.localeCompare(a.last)).slice(0, 20)
-      .map(({ payee, name, cents, count, last, days }) => ({ payee, name, cents, count, last, day: usualDay(days)! }))
+    const payments = [...payees].flatMap(([payee, paid]) => seriesOf(paid).map(({ own, step }) => ({ payee, own, step, said: own.some(({ said }) => said) })))
+      .sort((a, b) => Number(b.said) - Number(a.said) || b.own.length - a.own.length || b.own[0].day.localeCompare(a.own[0].day) || Number(b.own[0].cents - a.own[0].cents)).slice(0, 20)
+      .map(({ payee, own, step }): LoanPayee => ({ payee, name: own.at(-1)!.name, cents: cents(own[0].cents), count: own.length, last: own[0].day, day: usualDay(own.map(({ day }) => Number(day.slice(8))))!, fallCents: step }))
     const accounts = ledger.accounts.filter(canBecomeLoan).map(account => {
       const last = ledger.snapshots.get(account.id)?.at(-1)
       return { id: account.id, name: accountLabel(account), cents: last ? cents(last.balanceCents) : null, date: last?.effectiveAt.slice(0, 10) ?? null }
@@ -117,6 +115,24 @@ export class LoansService {
     return this.view(id)
   }
 
+  /** Every figure before and after a correction. null: as if it had never been typed. */
+  async previewPrincipal(id: string, principal: string, body: Partial<LoanPrincipalInput> | null): Promise<LoanPreview> {
+    const typed = body && principalOf(body)
+    await this.allowed()
+    return this.attempt(tx => this.retype(tx, id, principal, typed))
+  }
+  async setPrincipal(id: string, principal: string, body: Partial<LoanPrincipalInput>) {
+    const typed = principalOf(body)
+    await this.allowed()
+    await retryWrite(() => this.db.$transaction(tx => this.retype(tx, id, principal, typed)))
+    return this.view(id)
+  }
+  async removePrincipal(id: string, principal: string) {
+    await this.allowed()
+    await retryWrite(() => this.db.$transaction(tx => this.retype(tx, id, principal, null)))
+    return this.view(id)
+  }
+
   /** A payment that no statement of the books shows, for example from the housing fund. */
   async addPayment(id: string, body: LoanPaymentInput | null) {
     const { date, cents } = body ?? {}
@@ -146,10 +162,15 @@ export class LoansService {
     const states = await this.states(ledger as JournalLedger, state.loan.id)
     return {
       ...note, id, name: ledger.accounts.find(account => account.id === id)!.name, converted: loan.converted, rate: loan.rates.length ? loan.rates.at(-1)!.rate / 1000 : null,
-      payees: loan.rules.filter(rule => {
-        const own = ledger.rows.filter(row => merchantKey(row.counterparty) === rule.payee)
-        return !own.length || own.some(row => !row.hidden)
-      }).map(({ payee, cents: size }) => ({ payee, cents: cents(size) })),
+      payees: loan.rules.flatMap<LoanView['payees'][number]>(({ payee, cents: size, fallsFrom }, index) => {
+        const own = ledger.rows.filter(row => merchantKey(row.counterparty) === payee)
+        if (own.length && own.every(row => row.hidden)) return []
+        if (!fallsFrom) return [{ payee, cents: cents(size), falling: false }]
+        // After a new rate there are several rules for one series.
+        if (loan.rules.findIndex(rule => rule.payee === payee && rule.fallsFrom) !== index) return []
+        const last = course.paid.filter(({ payment }) => payment.usual && !ledger.hidden.has(payment.id) && own.some(({ id }) => id === payment.id)).at(-1)
+        return [{ payee, cents: cents(last?.payment.cents ?? size), falling: true }]
+      }),
       repaidCents: open ? null : cents(repaid), interestCents: open ? null : cents(paid - repaid), openCents: cents(open),
       principals: [{ id: course.start.id, date: course.start.day, cents: cents(course.start.cents), interestCents: null, correctionCents: 0, state: 'first' as const },
         ...course.stretches.map(stretch => ({ id: stretch.to.id, date: stretch.to.day, cents: cents(stretch.to.cents), interestCents: states.get(stretch) === 'clear' && !stretch.explained && !stretch.open ? cents(stretch.interest) : null,
@@ -169,12 +190,12 @@ export class LoansService {
 
   /** Whether an open amount waits for a statement, or the owner has to look. */
   async states(ledger: JournalLedger, id: string) {
-    const { loan, course } = ledger.loans.find(state => state.loan.id === id)!
+    const { course } = ledger.loans.find(state => state.loan.id === id)!
     const result = new Map<Stretch, 'clear' | 'waiting' | 'question'>()
     const unclear = course?.stretches.filter(({ clear, explained }) => !clear && !explained) ?? []
     for (const stretch of course?.stretches ?? []) result.set(stretch, 'clear')
     if (!unclear.length) return result
-    const sources = await this.payingSources(ledger, loan.rules, course!)
+    const sources = await this.payingSources(ledger, id)
     for (const stretch of unclear) {
       const range = { from: new Date(Date.parse(stretch.from.day) + 86_400_000).toISOString().slice(0, 10), to: stretch.to.day }
       result.set(stretch, sources.some(source => !uncovered(source, range).length) ? 'question' : 'waiting')
@@ -183,9 +204,8 @@ export class LoansService {
   }
 
   /** The statements of the accounts that paid this loan. */
-  private async payingSources(ledger: JournalLedger, rules: { payee: string; cents: bigint }[], course: Course) {
-    const ids = new Set([...course.paid.map(({ payment }) => payment.id), ...ledger.rows.filter(row => row.kind === 'expense' && rules.some(rule => rule.cents === (row.cents < 0n ? -row.cents : row.cents) && rule.payee === merchantKey(row.counterparty))).map(row => row.id)])
-    const accounts = [...ledger.legs].filter(([, legs]) => legs.some(leg => ids.has(leg.transactionId))).map(([id]) => id)
+  private async payingSources(ledger: JournalLedger, id: string) {
+    const accounts = [...ledger.legs].filter(([, legs]) => legs.some(leg => ledger.ofLoans.get(leg.transactionId) === id)).map(([id]) => id)
     if (!accounts.length) return []
     const [used, sources] = await Promise.all([
       this.db.sourceRecord.findMany({ where: { source: { notIn: ['wechat', 'alipay'] }, transaction: { postings: { some: { accountId: { in: accounts } } } } }, distinct: ['source', 'sourceAccount'], select: { source: true, sourceAccount: true } }),
@@ -225,14 +245,41 @@ export class LoansService {
     return loan
   }
 
+  private async retype(tx: Prisma.TransactionClient, id: string, principal: string, typed: ReturnType<typeof principalOf> | null) {
+    await this.exists(tx, id)
+    const all = await tx.balanceSnapshot.findMany({ where: { accountId: id }, orderBy: { effectiveAt: 'asc' } })
+    const old = all.find(item => item.id === principal)?.effectiveAt.slice(0, 10)
+    if (!old) throw new NotFoundException('没有这个剩余本金')
+    const others = all.filter(({ effectiveAt }) => !effectiveAt.startsWith(old))
+    if (!typed && !others.length) throw new ConflictException('这是唯一填过的剩余本金，不能删除，只能修改。不想再记的话，请用「不再记这笔贷款」。')
+    if (typed && others.some(({ effectiveAt }) => effectiveAt.startsWith(typed.date))) throw new ConflictException('这一天已经填过剩余本金。请直接修改那一个，或先删除其中一个。')
+    if (typed?.date !== old) await tx.balanceSnapshot.deleteMany({ where: { accountId: id, effectiveAt: { startsWith: old } } })
+    if (typed) await typeBalance(tx, id, snapshotTime(typed.date), -typed.cents)
+    // That the next one is right was said beside the old figure.
+    for (const day of new Set([old, typed?.date ?? old])) {
+      const next = others.find(({ effectiveAt }) => effectiveAt.slice(0, 10) > day)
+      if (next?.acknowledged) await tx.balanceSnapshot.update({ where: { id: next.id }, data: { acknowledged: false } })
+    }
+    return id
+  }
+
   private async create(tx: Prisma.TransactionClient, { name, accountId, typed, rate, payments }: ReturnType<typeof checked>) {
     const ledger = await this.journal(tx)
     const named = new Map(ledger.accounts.map(account => [account.id, account]))
-    for (const { payee, cents } of payments) {
+    const rows: Row[] = []
+    const rules: Prisma.LoanRuleCreateManyInput[] = []
+    for (const { payee, cents, falling: falls } of payments) {
+      const paid = ledger.rows.filter(row => row.kind === 'expense' && row.state === 'posted' && row.currency === 'CNY' && merchantKey(row.counterparty) === payee)
+      const same = paid.filter(row => (row.cents < 0n ? -row.cents : row.cents) === BigInt(cents))
       const rule = await tx.loanRule.findUnique({ where: { payee_amountCents: { payee, amountCents: BigInt(cents) } } })
-      if (rule) throw new ConflictException(`这笔还款已经属于「${named.get(rule.loanId)?.name ?? '另一笔贷款'}」，同一笔贷款不用再加一次。`)
+      const owner = rule?.loanId ?? same.map(row => ledger.ofLoans.get(row.id)).find(Boolean)
+      if (owner) throw new ConflictException(`这笔还款已经属于「${named.get(owner)?.name ?? '另一笔贷款'}」，同一笔贷款不用再加一次。`)
+      const last = same.map(row => row.date.slice(0, 10)).sort().at(-1)
+      if (falls && !last) throw new BadRequestException('Invalid loan')
+      const line = falls && falling({ day: last!, cents: BigInt(cents) }, paid.map(paidOf), Number(last!.slice(8)))
+      rows.push(...line ? paid.filter(row => { const { day, cents } = paidOf(row); return line(day, cents) }) : same)
+      rules.push({ payee, amountCents: BigInt(cents), loanId: '', fallsFrom: falls ? last! : null })
     }
-    const rows = ledger.rows.filter(row => row.kind === 'expense' && row.state === 'posted' && payments.some(({ payee, cents }) => (row.cents < 0n ? -row.cents : row.cents) === BigInt(cents) && merchantKey(row.counterparty) === payee))
     const settings = { dueDay: usualDay(rows.map(row => Number(row.date.slice(8, 10)))) }
     let id = accountId
     if (id) {
@@ -253,7 +300,7 @@ export class LoansService {
     }
     if (typed) await typeBalance(tx, id, snapshotTime(typed.date), -typed.cents)
     if (rate !== null) await tx.loanRate.create({ data: { loanId: id, from: '', rate } })
-    for (const { payee, cents } of payments) await tx.loanRule.create({ data: { payee, amountCents: BigInt(cents), loanId: id } })
+    for (const rule of rules) await tx.loanRule.create({ data: { ...rule, loanId: id } })
     return id
   }
 
@@ -276,6 +323,26 @@ export class LoansService {
   }
 }
 
+interface Paid { name: string; day: string; cents: bigint; said: boolean }
+const paidOf = ({ date, cents }: Row) => ({ day: date.slice(0, 10), cents: cents < 0n ? -cents : cents })
+/** The payments to one payee, put together: what falls a little every month, and what always has the same amount. Newest first. */
+function seriesOf(paid: Paid[]) {
+  let rest = [...paid].sort((a, b) => b.day.localeCompare(a.day))
+  const result: { own: Paid[]; step: number | null }[] = []
+  for (const from of rest) {
+    if (!rest.includes(from)) continue
+    const dueDay = Number(from.day.slice(8))
+    const line = falling(from, rest, dueDay)
+    const own = rest.filter(({ day, cents }) => line(day, cents))
+    // An amount that comes back in another month does not fall. It is an instalment whose rate changed.
+    const repeats = own.some(one => rest.some(({ day, cents }) => cents === one.cents && periodOf(day, dueDay) !== periodOf(one.day, dueDay)))
+    if (line.step === null || own.length < 2 || repeats) continue
+    result.push({ own, step: line.step })
+    rest = rest.filter(item => !own.includes(item))
+  }
+  for (const size of new Set(rest.map(({ cents }) => cents))) result.push({ own: rest.filter(({ cents }) => cents === size), step: null })
+  return result
+}
 /** The day of the month on which most payments were made. */
 function usualDay(days: number[]) {
   const counts = new Map<number, number>()

@@ -549,6 +549,8 @@ model LoanRule {
   payee String
   amountCents BigInt
   loanId String
+  /// The day on which this amount was paid, if the payment falls a little every month. null: it is always this amount.
+  fallsFrom String?
 
   @@id([payee, amountCents])
   @@map("loan_rules")

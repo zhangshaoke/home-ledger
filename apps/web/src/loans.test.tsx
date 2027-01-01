@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountOverview, accounts, overview } from '../dev/fixtures'
 import { BalanceDialog, balanceInput } from './balance'
 import { AccountForm } from './forms'
-import { Change, Changes, LoanForm, loanInput, LoanNotice, LoanStats } from './loans'
+import { Change, Changes, LoanForm, loanInput, LoanNotice, LoanStats, PrincipalDialog } from './loans'
 import { AccountsPage } from './pages/accounts'
 import { OverviewPage, repaidText } from './pages/overview'
 import { RoleContext } from './role'
@@ -24,7 +24,7 @@ const note: LoanNote = { cents: 79_740_000, date: '2026-10-31', estimated: true,
 const whole = (cents: number) => ({ cents, partial: false, reasons: [] })
 const account: AccountSummary = { ...accounts.find(({ id }) => id === 'card')!, id: 'loan', name: '合成房贷', last4: null, repaymentDay: null, group: 'loan', mode: 'manual', balance: whole(-79_740_000), balanceSince: '2026-10-31', loan: note }
 const page: AccountsOverview = { ...accountOverview, loan: note, groups: [...accountOverview.groups, { group: 'loan', name: '贷款', total: account.balance, accounts: [account] }] }
-const view: LoanView = { ...note, id: 'loan', name: '合成房贷', converted: false, rate: 3.6, payees: [{ payee: '合成银行贷款还款', cents: 500_000 }], repaidCents: 260_000, interestCents: 240_000, openCents: 0,
+const view: LoanView = { ...note, id: 'loan', name: '合成房贷', converted: false, rate: 3.6, payees: [{ payee: '合成银行贷款还款', cents: 500_000, falling: false }], repaidCents: 260_000, interestCents: 240_000, openCents: 0,
   principals: [{ id: 'a', date: '2026-10-31', cents: 80_000_000, interestCents: null, correctionCents: 0, state: 'first' }],
   payments: [{ id: 'p', date: '2026-11-20', name: '合成银行贷款还款', cents: 500_000, repaidCents: 260_000, interestCents: 240_000, kind: 'instalment' }, { id: 'o', date: '2026-11-18', name: '账本以外的还款', cents: 10_000, repaidCents: null, interestCents: null, kind: 'outside' }] }
 const detail = { account, month: '2026-12', inflow: whole(0), outflow: whole(0), change: whole(0), series: [{ month: '2026-12', value: account.balance }], entries: [], entryCount: 0 }
@@ -82,9 +82,37 @@ describe('a loan on the pages', () => {
   })
 })
 
+describe('a typed principal', () => {
+  const [first] = view.principals
+  const two: LoanView = { ...view, principals: [{ ...first, id: 'b', date: '2026-11-30', cents: 79_740_000, state: 'clear' }, first] }
+  const dialog = (own: LoanView, start?: Parameters<typeof PrincipalDialog>[0]['start']) => render(<PrincipalDialog view={own} principal={own.principals[0]} close={() => {}} start={start} />)
+
+  it('can be changed on its own line, and deleted only when there is another one', () => {
+    expect(shown(true, two).html).toContain('aria-label="修改 2026年11月30日的剩余本金"')
+    expect(shown(false).html).not.toContain('修改')
+    const { html, text } = dialog(two)
+    expect(html).toContain('value="797400.00"')
+    expect(html).toContain('value="2026-11-30"')
+    for (const words of ['看看哪些数字会变', '删除这个数字']) expect(text).toContain(words)
+    // It must not send the form, which would ask for a correction instead.
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*>删除这个数字/)
+    expect(dialog(view).text).not.toContain('删除这个数字')
+    expect(dialog(view).text).toContain('只填过这一个，所以不能删除')
+  })
+
+  it('shows before and after, and says what is done', () => {
+    const preview: LoanPreview = { start: '2026-10-31', changes: [{ month: null, name: '贷款', before: -79_740_000, after: -79_000_000 }] }
+    const changed = dialog(two, { input: { date: '2026-11-29', cents: 79_000_000 }, preview }).text
+    for (const words of ['2026年11月30日的 ¥797,400.00 改成 2026年11月29日的 ¥790,000.00。', '今天 · 1 个数字', '现在', '以后', '保存', '返回修改']) expect(changed).toContain(words)
+    const gone = dialog(two, { input: null, preview }).text
+    expect(gone).toContain('删除 2026年11月30日的 ¥797,400.00。就像没有填过它一样。')
+    expect(gone).not.toMatch(jargon)
+  })
+})
+
 describe('setting up a loan', () => {
   const proposal: LoanProposal = { available: true, accounts: [{ id: 'old', name: '手记的房贷', cents: -80_000_000, date: '2026-10-31' }], payments: [
-    { payee: '合成银行贷款还款', name: '合成银行贷款还款', cents: 500_000, count: 11, last: '2026-11-20', day: 20 }, { payee: '合成房东', name: '合成房东', cents: 300_000, count: 2, last: '2026-11-21', day: 21 }] }
+    { payee: '合成银行贷款还款', name: '合成银行贷款还款', cents: 500_000, count: 11, last: '2026-11-20', day: 20, fallCents: null }, { payee: '合成房东', name: '合成房东', cents: 300_000, count: 2, last: '2026-11-21', day: 21, fallCents: null }] }
   const form = (fields: Record<string, string>) => { const data = new FormData(); for (const [name, value] of Object.entries(fields)) data.set(name, value); return data }
   const typed = { name: '房贷', account: '', principal: '800,000.00', date: '2026-10-31', rate: '3.6', 'payment-0': 'on' }
 
@@ -97,8 +125,23 @@ describe('setting up a loan', () => {
     expect(render(<LoanForm close={() => {}} />, [[['loans', 'new'], { available: false, accounts: [], payments: [] }]]).text).toContain('请先在「设置」的「记账核对」里换回新算法')
   })
 
+  it('proposes in plain words whether the payment stays the same or falls', () => {
+    const chosen = (fallCents: number | null) => {
+      const { html, text } = render(<LoanForm close={() => {}} />, [[['loans', 'new'], { ...proposal, payments: [{ ...proposal.payments[0], fallCents }, proposal.payments[1]] }]])
+      expect(text).toContain('每月一样每月递减')
+      // Only the payment that is ticked asks for it.
+      expect(html.match(/type="radio"/g)).toHaveLength(2)
+      return [text, html.match(/value="(\w+)" checked=""/)?.[1] ?? html.match(/checked="" value="(\w+)"/)?.[1]]
+    }
+    expect(chosen(null)[1]).toBe('same')
+    expect(chosen(null)[0]).not.toContain('每月约少')
+    expect(chosen(900)).toEqual([expect.stringContaining('最近 2026年11月20日 · 每月约少 ¥9.00'), 'falling'])
+    expect(shown(true, { payees: [{ payee: '合成银行', cents: 514_200, falling: true }] }).text).toContain('合成银行，每月递减，最近一笔 ¥5,142.00')
+  })
+
   it('reads the form, and refuses what is no amount or rate', () => {
-    expect(loanInput(form(typed), proposal)).toEqual({ name: '房贷', accountId: null, principalCents: 80_000_000, date: '2026-10-31', rate: 3.6, payments: [{ payee: '合成银行贷款还款', cents: 500_000 }] })
+    expect(loanInput(form(typed), proposal)).toEqual({ name: '房贷', accountId: null, principalCents: 80_000_000, date: '2026-10-31', rate: 3.6, payments: [{ payee: '合成银行贷款还款', cents: 500_000, falling: false }] })
+    expect(loanInput(form({ ...typed, 'way-合成银行贷款还款 500000': 'falling' }), proposal).payments).toEqual([{ payee: '合成银行贷款还款', cents: 500_000, falling: true }])
     expect(loanInput(form({ ...typed, account: 'old', principal: '', rate: '' }), proposal)).toMatchObject({ accountId: 'old', principalCents: null, date: null, rate: null })
     expect(loanInput(form({ ...typed, account: 'old', principal: '5' }), proposal)).toMatchObject({ accountId: 'old', principalCents: 500, date: '2026-10-31' })
     for (const change of [{ principal: '' }, { date: '' }, { principal: '80万' }, { principal: '-5' }, { rate: '三' }, { rate: '3.60001' }, { rate: '-1' }]) expect(() => loanInput(form({ ...typed, ...change }), proposal)).toThrow(/请/)

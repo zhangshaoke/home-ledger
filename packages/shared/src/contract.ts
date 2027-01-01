@@ -264,8 +264,8 @@ export interface LoanProposal {
   accounts: { id: string; name: string; cents: number | null; date: string | null }[]
   payments: LoanPayee[]
 }
-/** Payments of one amount to one payee. day: the usual day of the month. */
-export interface LoanPayee { payee: string; name: string; cents: number; count: number; last: string; day: number }
+/** Payments to one payee, all of one amount or with one that falls by about fallCents every month. cents: the last one. day: the usual day of the month. */
+export interface LoanPayee { payee: string; name: string; cents: number; count: number; last: string; day: number; fallCents: number | null }
 /** POST /api/loans/preview and POST /api/loans */
 export interface LoanInput {
   name: string
@@ -276,7 +276,8 @@ export interface LoanInput {
   date: string | null
   /** percent a year, up to three places */
   rate: number | null
-  payments: { payee: string; cents: number }[]
+  /** falling: the payment falls a little every month. cents is one that the books know. */
+  payments: { payee: string; cents: number; falling?: boolean }[]
 }
 /** Every figure that a loan changes. month is null for today. */
 export interface LoanPreview { start: string; changes: { month: string | null; name: string; before: number | null; after: number | null }[] }
@@ -286,7 +287,8 @@ export interface LoanView extends LoanNote {
   name: string
   converted: boolean
   rate: number | null
-  payees: { payee: string; cents: number }[]
+  /** falling: cents is the last payment */
+  payees: { payee: string; cents: number; falling: boolean }[]
   /** since the first typed principal. null: only the next one can tell. */
   repaidCents: number | null
   interestCents: number | null
@@ -302,6 +304,8 @@ export interface LoanPaymentView {
 }
 /** POST /api/loans/:id/rate . from: the first day of the new rate. */
 export interface LoanRateInput { rate: number; from: string }
+/** POST /api/loans/:id/principals/:principal/preview , and PUT without the last part. What is left at the end of the day. */
+export interface LoanPrincipalInput { date: string; cents: number }
 /** POST /api/loans/:id/payments . Paid from outside the books. */
 export interface LoanPaymentInput { date: string; cents: number }
 

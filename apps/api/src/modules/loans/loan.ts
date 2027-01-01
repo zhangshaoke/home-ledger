@@ -1,3 +1,6 @@
+/** Payments that belong to a loan without a question. fallsFrom: the day of this amount, if the payment falls a little every month. */
+export interface Rule { payee: string; cents: bigint; fallsFrom: string | null }
+
 /** A loan as the owner set it up. Its account holds the typed remaining principals. */
 export interface Loan {
   /** of its account */
@@ -5,7 +8,7 @@ export interface Loan {
   dueDay: number | null
   /** Thousandths of a percent a year, oldest first. Without one nothing is estimated. */
   rates: { from: string; rate: number }[]
-  rules: { payee: string; cents: bigint }[]
+  rules: Rule[]
   /** Paid from outside the books. */
   outside: { id: string; date: string; cents: bigint }[]
   converted: boolean
@@ -25,6 +28,8 @@ export interface Payment {
   spending: boolean
   /** The payment that came back. */
   of?: string
+  /** An ordinary month by a rule of the loan. */
+  usual?: boolean
 }
 /** What the owner typed from the bank. It means the end of that day. */
 export interface Principal { id: string; day: string; cents: bigint; accepted: boolean }
@@ -84,6 +89,28 @@ function dueDays(from: string, to: string, dueDay: number) {
   }
   return index(to) - index(from)
 }
+/**
+ * With the same principal every month the payment falls by the same small amount, the interest of what was repaid. Says which
+ * payments are such ordinary months, seen from one that is known. What a month takes off is learned from the payments near it.
+ */
+export function falling(from: { day: string; cents: bigint }, payments: { day: string; cents: bigint }[], dueDay: number) {
+  const start = Number(from.cents)
+  const away = (day: string) => periodOf(day, dueDay) - periodOf(from.day, dueDay)
+  const points = payments.map(({ day, cents }) => ({ months: away(day), cents: Number(cents) }))
+  // The bank rounds to the cent, so the difference can grow by one cent a month.
+  const on = (step: number, months: number, cents: number) => months ? Math.abs(start - months * step - cents) <= step / 2 + Math.abs(months) : cents === start
+  let best: { step: number; months: number; count: number } | undefined
+  for (const { months, cents } of points) {
+    const step = (start - cents) / months
+    // More than one percent a month would be a loan with more than 12 % a year.
+    if (!months || Math.abs(months) > 3 || step < 1 || step > start / 100) continue
+    const found = { step, months: Math.abs(months), count: points.filter(point => on(step, point.months, point.cents)).length }
+    if (!best || (found.count - best.count || best.months - found.months || best.step - found.step) > 0) best = found
+  }
+  const line = (day: string, cents: bigint) => on(best?.step ?? 0, away(day), Number(cents)) && (best !== undefined || cents === from.cents && !away(day))
+  return Object.assign(line, { step: best ? Math.round(best.step) : null })
+}
+
 /** One month of interest. */
 export const interestOf = (principal: bigint, rate: number) => (principal * BigInt(rate) + 600_000n) / 1_200_000n
 
@@ -98,7 +125,8 @@ export function follow(loan: Loan, principals: Principal[], payments: Payment[])
   if (!start) return undefined
   const ordered = [...payments].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.kind === b.kind ? 0 : a.kind === 'prepayment' ? -1 : 1)
   const dueDay = loan.dueDay ?? Number((ordered.find(({ kind }) => kind === 'instalment')?.day ?? start.day).slice(8))
-  const usual = loan.rules.reduce((most, { cents }) => cents > most ? cents : most, 0n)
+  // Of payments that fall, the first ones are larger than what the rule names.
+  const usual = [...loan.rules, ...payments.filter(payment => payment.usual)].reduce((sum, { cents }) => most(sum, cents), 0n)
   const rateOn = (day: string) => loan.rates.filter(({ from }) => from <= day).at(-1)?.rate ?? null
   const known = loan.rates.length > 0
 

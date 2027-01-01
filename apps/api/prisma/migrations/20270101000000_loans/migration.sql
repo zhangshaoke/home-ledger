@@ -22,6 +22,7 @@ CREATE TABLE "loan_rules" (
     "payee" TEXT NOT NULL,
     "amountCents" BIGINT NOT NULL,
     "loanId" TEXT NOT NULL,
+    "fallsFrom" TEXT,
 
     PRIMARY KEY ("payee", "amountCents")
 );
