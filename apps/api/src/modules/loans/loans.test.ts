@@ -232,6 +232,20 @@ describe('the other readers', () => {
 })
 
 describe('questions', () => {
+  it('asks which loan a prepayment to a bank with two loans belongs to', async () => {
+    const it = await create()
+    const first = await it.loan({ principalCents: 600_000_00 })
+    const second = await it.loan({ name: '合成车贷', principalCents: 90_000_00, payments: [{ payee: lender, cents: 2_000_00 }] })
+    await it.pay('more', '2026-03-12', 50_000_00, { principal: true })
+    expect(await it.bridge('2026-03')).toMatchObject({ unrecorded: -50_000_00, unexplained: 0 })
+    const [question] = await it.questions()
+    // A prepayment has no usual amount.
+    expect([question.id, question.actions.map(({ id }) => id).sort()]).toEqual(['loan_payment:more', [`loan:${first}`, `loan:${second}`, 'none'].sort()])
+    await it.answer(question.id, `loan:${second}`)
+    expect([await left(it, first, '2026-03'), await left(it, second, '2026-03')]).toEqual([[600_000_00, false, false], [40_000_00, true, false]])
+    expect(await it.bridge('2026-03')).toMatchObject({ unrecorded: 0, change: 0, unexplained: 0 })
+  })
+
   it('asks about a figure that does not fit only when a statement covers the time', async () => {
     const it = await create()
     const id = await it.loan()

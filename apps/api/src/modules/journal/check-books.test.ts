@@ -49,6 +49,24 @@ it('compares a daily backup and leaves no trace', async () => {
   for (const secret of secrets) expect([secret, out.includes(secret)]).toEqual([secret, false])
 })
 
+it('compares the books without their loans, and says how many it left out', async () => {
+  const before = (await run(await backup(file, join(root, 'without')))).out
+  const db = await connect('file:' + file)
+  try {
+    await db.account.createMany({ data: [{ id: 'made', name: '合成房贷', kind: 'liability', dashboardGroup: 'loan', mode: 'manual' }, { id: 'kept', name: '合成旧房贷', kind: 'liability', dashboardGroup: 'loan', mode: 'manual' }] })
+    await db.balanceSnapshot.createMany({ data: ['made', 'kept'].map(accountId => ({ id: accountId, accountId, effectiveAt: '2026-01-05 23:59:59.999', balanceCents: -98765n })) })
+    await db.loan.createMany({ data: [{ accountId: 'made', converted: false }, { accountId: 'kept', converted: true, previousGroup: 'credit' }] })
+    await db.loanRate.create({ data: { loanId: 'made', from: '', rate: 3600 } })
+    await db.loanPayment.create({ data: { id: 'outside', loanId: 'made', date: '2026-01-20', amountCents: 98764n } })
+  } finally { await db.$disconnect() }
+  const { code, out } = await run(await backup(file, join(root, 'copies')))
+  expect(code).toBe(0)
+  expect(out).toContain('Left out: 2 loans\n')
+  expect(out).toMatch(/Other differences: 0\n$/)
+  expect(before).not.toContain('Left out')
+  for (const secret of secrets) expect([secret, out.includes(secret)]).toEqual([secret, false])
+})
+
 it('refuses a running ledger and a copy of one, and does not touch them', async () => {
   const db = await connect('file:' + file)
   try {

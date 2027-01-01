@@ -1,5 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import type { AccountsOverview, AiChanges, AiUndoResult, CategorySummary, InboxItem, McpAccess, McpToken, Overview, TransactionsPage } from '@ledger/shared'
+import type { AccountsOverview, AiChanges, AiUndoResult, CategorySummary, InboxItem, LoanProposal, McpAccess, McpToken, Overview, TransactionsPage } from '@ledger/shared'
 import Database from 'better-sqlite3'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { scryptSync } from 'node:crypto'
@@ -296,6 +296,47 @@ it('refuses what the page refuses, in words a model can act on, and writes nothi
   // Nothing new is no change.
   expect(await write(mcp, 'edit_payment', { id: coffee, note: null })).toMatchObject({ status: 'nothing_to_change' })
   expect((await log()).total).toBe(1)
+})
+
+it('shows a loan to every token, and lets none change it', async () => {
+  await household()
+  await upload(debit([{ date: '2026-02-20', cents: -500_000, summary: '贷款还款', party: '合成银行' }, { date: '2026-02-22', cents: -310_000, summary: '贷款还款', party: '合成银行' }], 1_470_000, ['2026-02-01', '2026-02-28']))
+  const mortgage = (await entries()).find(entry => Math.abs(entry.amountCents) === 500_000 && entry.effectiveAt.startsWith('2026-02'))!
+  await api(`/transactions/${mortgage.id}`, { categoryId: 'housing-1' }, 'PATCH')
+  const { payments } = await api<LoanProposal>('/loans/new')
+  const { payee, cents } = payments.find(payment => payment.cents === 500_000)!
+  const mcp = await connected('甲工具', 'write')
+  const without = await call(mcp, 'list_accounts', { month: '2026-02' })
+  expect([JSON.stringify(without).includes('left_to_repay'), (await call(mcp, 'get_overview', { month: '2026-02' })).net_worth.loans]).toEqual([false, undefined])
+  const { id } = await api<{ id: string }>('/loans', { name: '合成住房贷款', principalCents: 80_000_000, date: '2026-01-31', rate: 3.6, payments: [{ payee, cents }] })
+
+  const look = await connected('乙工具')
+  const accounts = await call(look, 'list_accounts', { month: '2026-02' })
+  const group = accounts.groups.find((group: Answer) => group.name === '贷款')
+  expect(group.accounts).toEqual([expect.objectContaining({ name: '合成住房贷款', balance: '-797400.00', loan: { left_to_repay: '797400.00', principal_typed_on: '2026-01-31', estimated_since: true, waiting_for_a_statement: false } })])
+  const overview = await call(look, 'get_overview', { month: '2026-02' })
+  expect(overview).toMatchObject({ loan_principal_in_spending: { amount: '2600.00', estimated: true }, net_worth: { loans: { left_to_repay: '797400.00', value_of_the_home_included: false } } })
+  expect(JSON.stringify(overview)).toContain('loan_principal_repaid')
+  // The month in which the loan appears has no change, and says why.
+  const start = await call(look, 'get_overview', { month: '2026-01' })
+  expect([start.net_worth.change, JSON.stringify(start).includes('loan_counted_from_here'), JSON.stringify(start.gaps)]).toEqual([null, true, expect.stringContaining('the debt is not counted')])
+  const explained = await call(look, 'explain_balance', { account: '合成住房贷款', date: '2026-02-28' })
+  expect(JSON.stringify(explained)).toMatch(/repayments.*2600\.00|2600\.00.*repayments/)
+  expect(JSON.stringify(await call(look, 'list_card_bills'))).not.toContain('合成住房贷款')
+  expect(JSON.stringify((await call(look, 'get_coverage')))).not.toContain('合成住房贷款')
+  const { questions } = await call(look, 'list_open_questions')
+  const asked = questions.find((item: Answer) => String(item.question_id ?? item.id).startsWith('loan_payment:'))
+  expect(asked).toBeDefined()
+
+  const before = books()
+  const base = { date: '2026-02-21', amount: '100.00', merchant: '合成银行' }
+  for (const [name, input] of [
+    ['enter_balance', { account: '合成住房贷款', date: '2026-02-28', balance: '-5.00' }], ['accept_difference', { account: id, date: '2026-01-31' }], ['change_account', { account: '合成住房贷款', name: '别的' }],
+    ['add_payment', { ...base, type: 'transfer', account: bank, to_account: '合成住房贷款' }], ['add_payment', { ...base, type: 'card_repayment', account: bank, to_account: '合成住房贷款' }], ['add_payment', { ...base, type: 'expense', account: '合成住房贷款' }],
+    ['answer_open_question', { question_id: asked.question_id ?? asked.id, action: 'none' }],
+  ] as [string, Input][]) await expect(write(mcp, name, input)).rejects.toThrow(/Only the user can/)
+  await expect(write(mcp, 'create_account', { name: '假贷款', group: 'loan' })).rejects.toThrow(/group/)
+  expect(books()).toEqual(before)
 })
 
 it('shows the write tools only to a token that was made for them', async () => {

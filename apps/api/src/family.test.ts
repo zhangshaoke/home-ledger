@@ -153,6 +153,7 @@ it('answers the listed routes and hides every other registered one', async () =>
 it('gives the family the same figures without the open work of the owner', async () => {
   const { cookie, relative } = await both()
   await household((path, body, method) => api(cookie, path, body, method))
+  const { id: loan } = await api<{ id: string }>(cookie, '/loans', { name: '合成房贷', principalCents: 80_000_000, date: shiftDay(`${thisMonth}-01`, -40), rate: 3.6, payments: [] })
   const { groups } = await api<AccountsOverview>(cookie, '/accounts')
   const { funds } = await api<Investments>(cookie, '/investments')
   const texts: string[] = []
@@ -163,6 +164,14 @@ it('gives the family the same figures without the open work of the owner', async
     texts.push(JSON.stringify(seen))
   }
   expect(texts.join()).not.toMatch(/inboxCount|lastImportAt|toVerify|"rules"|"reasons":\["|reminder/)
+  // The debt is there like every other balance, and no page of it.
+  const accounts = await api<AccountsOverview>(relative, '/accounts')
+  expect(accounts.loan).toMatchObject({ cents: 80_000_000, home: false })
+  expect(accounts.groups.find(({ group }) => group === 'loan')).toMatchObject({ total: { cents: -80_000_000 }, accounts: [{ id: loan, loan: { cents: 80_000_000 } }] })
+  for (const [method, path] of [['GET', `/loans/${loan}`], ['DELETE', `/loans/${loan}`], ['GET', '/loans/new'], ['POST', '/loans'], ['POST', `/loans/${loan}/payments`], ['POST', `/accounts/${loan}/snapshots`], ['PATCH', `/accounts/${loan}`]]) {
+    expect([path, (await send('/api' + path, { cookie: relative, method, body: method === 'GET' ? undefined : { date: today, balanceCents: -5 } })).status]).toEqual([path, 404])
+  }
+  expect((await api<AccountsOverview>(cookie, '/accounts')).loan).toMatchObject({ cents: 80_000_000 })
   const [full, seen] = await Promise.all([api<Overview>(cookie, '/overview'), api<Overview>(relative, '/overview')])
   expect(full.inboxCount).toBeGreaterThan(0)
   expect(full.lastImportAt).toBeTruthy()

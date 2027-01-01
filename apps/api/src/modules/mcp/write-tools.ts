@@ -432,6 +432,7 @@ export function writeTools(changes: Changes, caller: Caller): WriteTool[] {
     false, { question_id: z.string().min(3).max(300), action: z.string().min(1).max(256).describe('One of the actions of the question.'), value: z.string().min(1).max(200).optional().describe('What the action asks for: account, category name, payment id or amount.') },
     async (s, { question_id: questionId, action, value }) => {
       const type = questionId.slice(0, questionId.indexOf(':'))
+      if (type.startsWith('loan_')) throw badRequest('Only the user can answer a question about a loan, on the page under 待处理.')
       const unknown = new NotFoundException('This question is not open any more. Read list_open_questions again.')
       if (!['match', 'unresolved', 'uncategorized', 'balance_gap', 'foreign_liability', 'trade_link', 'top_up'].includes(type)) throw unknown
       const part = partFor(s, type)
