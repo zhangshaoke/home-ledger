@@ -61,7 +61,7 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           <label>选择文件<Input type="file" accept=".csv,.xlsx,.xls,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
           <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
           <details><summary>支持哪些银行，用哪种文件</summary>
-            <p className={styles.note}>储蓄卡：招商银行、广发银行 PDF；工商银行 CSV；建设银行、浦发银行 XLS；兴业银行 XLSX 或 XLS。<br />信用卡：招商银行邮件；工商银行 CSV；中信银行 XLS。<br />广发银行信用卡：银行只给 PDF，这里读不了。先用工具 bill-file-converter 转成 CSV，再上传。</p></details>
+            <p className={styles.note}>储蓄卡：招商银行、广发银行 PDF；工商银行 CSV；建设银行、浦发银行 XLS；兴业银行 XLSX 或 XLS。<br />信用卡：招商银行邮件；工商银行 CSV；中信银行 XLS。<br />外币账户：兴业银行的港币和美元，用同一种文件；香港汇丰银行 CSV；加拿大的 BMO（蒙特利尔银行）和 TD（道明银行）CSV。BMO 和 TD 不印币种，都按加元读。每种币种单独一个账户，不折算成人民币。<br />广发银行信用卡：银行只给 PDF，这里读不了。先用工具 bill-file-converter 转成 CSV，再上传。</p></details>
           <Button type="submit" disabled={!file || busy}>{upload.isPending ? '导入中…' : '开始导入'}</Button>
         </form>
         {upload.error && <p role="alert" className={styles.error}>{message(upload.error)}</p>}

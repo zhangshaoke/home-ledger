@@ -199,6 +199,8 @@
   margin-block: .7rem; border-top: 1px solid var(--border); padding: .6rem 0 .15rem; }
 .detailStats { grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--border); padding-bottom: .6rem; }
 .heroStats strong, .detailStats strong { display: block; }
+/* An amount in another currency can break behind its code, so that it stays in its column. */
+.detailStats .money, .detailStats .money span { white-space: normal; }
 .money { display: inline-block; max-width: 100%; vertical-align: baseline; font-variant-numeric: tabular-nums; }
 .money > span { white-space: nowrap; }
 .partial { display: block; white-space: normal; color: var(--orange-ink); font-weight: 550; font-size: .75rem; }
