@@ -288,6 +288,34 @@ describe('the days of one format from another one', () => {
     }
   })
 
+  test('an answer about a shop holds when the days come from a file that names the shop, and the question goes when they come back', async () => {
+    const shop: File = ['京东.csv', csvBytes(jd.file([{ day: '2026-01-07', goods: '示例电水壶', cents: 1_300, paid: '招商银行信用卡(8848)', order: '300000000001' }]))]
+    const paid = (name: string): Row => ['01/07', '01/08', name, 1_300]
+    const [first, later] = [bill([...one, paid('示例支付公司')]), csv([before, ...one, paid('京东支付-京东商城'), after])]
+    const it = await books()
+    await it.upload(shop)
+    await it.upload(first)
+    const question = async () => (await it.inbox.list()).filter(item => item.actions.some(action => action.label.startsWith('是另一笔')))
+    await it.inbox.act((await question())[0].id, { action: 'captured' })
+    const own = async () => (await it.db.transaction.findFirstOrThrow({ where: { sourceRecord: { source: 'jd_shop' } } }))
+    const counted = async () => ({ state: (await own()).state, mergedIntoId: (await own()).mergedIntoId })
+    await it.upload(later)
+    expect(await question()).toEqual([])
+    const all = await it.payments()
+    for (let round = 0; round < 2; round++) {
+      await it.replace(later)
+      expect((await question()).map(item => item.detail)).toEqual([expect.stringContaining('「bill.csv」里')])
+      expect([await counted(), await it.payments()]).toEqual([{ state: 'posted', mergedIntoId: null }, all])
+      await it.replace(first)
+      expect([await question(), await counted(), await it.payments(), (await own()).reason]).toEqual([[], { state: 'posted', mergedIntoId: null }, all, null])
+    }
+    await whole(it)
+    await it.replace(later)
+    await it.inbox.act((await question())[0].id, { action: 'not_charged' })
+    expect((await own()).mergedIntoId).not.toBeNull()
+    expect(await it.payments()).toHaveLength(all.length - 1)
+  })
+
   test('debit card: the balances say which of equal rows is which', async () => {
     const it = await books('cmb-debit')
     await it.upload(debitCsv(2))

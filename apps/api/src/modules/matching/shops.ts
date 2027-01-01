@@ -1,6 +1,7 @@
 import type { Prisma } from '../../generated/client'
-import { possiblySameReason } from '../../ingest/providers/booking'
+import { contradictedReason, otherField, possiblySameReason } from '../../ingest/providers/booking'
 import { isShop, type ShopSource, sourcesOf } from '../../ingest/providers/index'
+import type { BillRow } from '../../ingest/parser'
 import { namesShop, shopCredit, shopWallet } from '../../ingest/shops'
 import { isCard } from '../categories/privacy'
 import { type Event, type Graph, link, type Pair, pairKey, paidThrough, transitId, unknownReason } from './candidates'
@@ -54,6 +55,15 @@ function compare(row: Event, payment: Event[]): Found | undefined {
   const timed = payment.filter(item => item.effectiveAt.length > 10 && row.effectiveAt.length > 10).map(item => Math.abs(seconds(item.effectiveAt) - seconds(row.effectiveAt)))
   return { days: Math.min(...offsets.map(Math.abs)), gap: timed.length ? Math.min(...timed) : dayMs, shop, named }
 }
+
+/**
+ * What the owner answered about a row of a shop. joinShops turns an answer into what lasts, because it knows the payments:
+ * other: another payment than all in the books that it could be. They are noted, and none of them is joined with the row unasked.
+ * apart: still another one, although a later file says that it is the same. They stay apart like what the owner took apart.
+ * same: the same one after all. They are joined as if the owner had done it by hand.
+ */
+export const answerField = 'shop_answer'
+export type ShopAnswer = 'other' | 'apart' | 'same'
 
 /** What the owner can join by hand. The pairs themselves are found by joinShops. */
 export function linkShops(events: Iterable<Event>, graph: Graph) {
@@ -154,6 +164,21 @@ export async function joinShops(tx: Prisma.TransactionClient) {
   const purchaseOf = ({ parentId }: Row) => parentId && !ids.has(parentId) ? shown.get(parentId) ?? parentId : parentId
   const said = new Map((await tx.ownerCorrection.findMany({ where: { field: 'state' } })).filter(item => ids.has(item.eventId)).map(item => [item.eventId, item.value]))
 
+  const answers = new Map<string, string>()
+  const others = new Map<string, Set<string>>()
+  for (const { eventId, field, value } of await tx.ownerCorrection.findMany({ where: { OR: [{ field: answerField }, { field: { startsWith: otherField } }] } })) {
+    if (field === answerField) answers.set(eventId, value)
+    else others.set(eventId, (others.get(eventId) ?? new Set()).add(value))
+  }
+  for (const row of rows) {
+    if (answers.get(row.id) !== 'other') continue
+    const fits = [...payments.values()].filter(payment => payment[0].amountCents === row.amountCents || compare(row, payment)?.named)
+    const ids = fits.flat().map(member => member.id)
+    await tx.ownerCorrection.deleteMany({ where: { eventId: row.id, field: { startsWith: otherField } } })
+    if (ids.length) await tx.ownerCorrection.createMany({ data: ids.map((value, i) => ({ eventId: row.id, field: otherField + i, value })) })
+    others.set(row.id, new Set(ids))
+  }
+
   const result = new Map<string, Payment>()
   const used = new Set<string>()
   const take = ({ row, payment }: Pick<Option, 'row' | 'payment'>) => { result.set(row.id, payment); used.add(payment[0].id) }
@@ -167,12 +192,35 @@ export async function joinShops(tx: Prisma.TransactionClient) {
   for (const payment of payments.values()) byAmount.set(payment[0].amountCents, [...byAmount.get(payment[0].amountCents) ?? [], payment])
   const wasParted = (row: Row, payment: Payment) => payment.some(member => apart.has(`${member.id} ${row.id}`))
   const groups = new Map<string, Option[]>()
+  /** What speaks against the answer that a row is another payment, the closest first. */
+  const against = new Map<string, Option[]>()
   for (const row of rows) if (!result.has(row.id)) for (const payment of byAmount.get(row.amountCents) ?? []) {
     const found = used.has(payment[0].id) || wasParted(row, payment) ? undefined : compare(row, payment)
     if (!found?.named) continue
+    if (payment.some(member => others.get(row.id)?.has(member.id))) {
+      against.set(row.id, [...against.get(row.id) ?? [], { ...found, row, payment }].sort(byDistance))
+      continue
+    }
     const key = `${row.source} ${row.amountCents}`
     groups.set(key, [...groups.get(key) ?? [], { ...found, row, payment }])
   }
+  for (const [id, options] of against) {
+    const answer = answers.get(id)
+    if (answer === 'same') {
+      const option = options.find(({ payment }) => !used.has(payment[0].id))
+      if (!option) continue
+      const data = { winnerId: option.payment[0].id, loserId: id, status: 'confirmed', patch: null }
+      active.set(id, await tx.matchDecision.upsert({ where: { id: pairKey(id, data.winnerId) }, update: data, create: { id: pairKey(id, data.winnerId), ...data } }))
+      take(option)
+    } else if (answer === 'apart') {
+      for (const { id: winnerId } of options.flatMap(option => option.payment)) {
+        const data = { winnerId, loserId: id, status: 'undone', patch: null }
+        await tx.matchDecision.upsert({ where: { id: pairKey(id, winnerId) }, update: data, create: { id: pairKey(id, winnerId), ...data } })
+      }
+      against.delete(id)
+    }
+  }
+  if (answers.size) await tx.ownerCorrection.deleteMany({ where: { field: answerField } })
   for (const options of groups.values()) {
     // In the order of time the most rows find their payment. That matters only if the closest days would leave some alone.
     const free = options.filter(({ payment }) => !used.has(payment[0].id))
@@ -195,6 +243,7 @@ export async function joinShops(tx: Prisma.TransactionClient) {
       row.kind !== 'transfer' && (named.get(row.source) ?? []).some(near)
     if (waits || like()) unclear.add(row.id)
   }
+  const contradicted = new Set([...against].filter(([id, options]) => !result.has(id) && options.some(({ payment }) => !used.has(payment[0].id))).map(([id]) => id))
 
   for (const row of all) {
     const payment = result.get(row.id)
@@ -211,6 +260,9 @@ export async function joinShops(tx: Prisma.TransactionClient) {
     } else if (!old && row.mergedIntoId) await tx.transaction.update({ where: { id: row.id }, data: { mergedIntoId: null } })
     if (isLive(row) && unclear.has(row.id) !== (row.state === 'unresolved')) {
       await tx.transaction.update({ where: { id: row.id }, data: unclear.has(row.id) ? { state: 'unresolved', reason: possiblySameReason } : { state: 'posted', reason: reasonOf(row) } })
+      changed.add(row.id)
+    } else if (contradicted.has(row.id) !== (row.reason === contradictedReason)) {
+      await tx.transaction.update({ where: { id: row.id }, data: { reason: contradicted.has(row.id) ? contradictedReason : reasonOf(row) } })
       changed.add(row.id)
     }
     if (parentId !== row.parentId) {
@@ -229,6 +281,30 @@ export async function joinShops(tx: Prisma.TransactionClient) {
 /** What is open about a row that counts by itself. */
 const reasonOf = (row: Row) => row.kind === 'transfer' ? row.postings.some(leg => leg.accountId === transitId) ? unknownReason : null
   : !row.postings.length ? 'unknown_funding_account' : row.kind === 'refund' && !row.parentId ? 'unlinked_refund' : null
+
+/** For rows whose answer a later file contradicts: that file, and whether the owner has hidden the payment it speaks of. */
+export async function contradictions(tx: Prisma.TransactionClient, ids: string[], hidden: Set<string>) {
+  const result = new Map<string, { file: string | null; hidden: boolean }>()
+  for (const id of ids) {
+    const row = await tx.transaction.findUniqueOrThrow({ where: { id }, include: { sourceRecord: { select: { source: true } } } })
+    const members = new Set((await tx.ownerCorrection.findMany({ where: { eventId: id, field: { startsWith: otherField } } })).map(item => item.value))
+    // The copies of a payment point to its visible row, in one or more steps.
+    for (let size = 0; size < members.size;) {
+      size = members.size
+      for (const item of await tx.transaction.findMany({ where: { NOT: ofShop, OR: [{ id: { in: [...members] } }, { mergedIntoId: { in: [...members] } }] }, select: { id: true, mergedIntoId: true } })) {
+        members.add(item.id)
+        if (item.mergedIntoId) members.add(item.mergedIntoId)
+      }
+    }
+    const names = (text: { counterparty: string; description: string }) => namesShop(row.sourceRecord!.source as ShopSource, `${text.counterparty} ${text.description}`) ||
+      sameMerchant(merchant(text.counterparty || text.description), merchant(row.counterparty))
+    const payments = await tx.transaction.findMany({ where: { id: { in: [...members] }, amountCents: row.amountCents }, select: { id: true, sourceRecordId: true } })
+    const observed = await tx.observation.findMany({ where: { sourceRecordId: { in: payments.flatMap(item => item.sourceRecordId ?? []) } }, include: { batch: { select: { filename: true, createdAt: true } } } })
+    const first = observed.filter(item => names(JSON.parse(item.payload) as BillRow)).sort((a, b) => a.batch.createdAt.getTime() - b.batch.createdAt.getTime() || a.id.localeCompare(b.id)).at(0)
+    result.set(id, { file: first?.batch.filename ?? null, hidden: payments.some(item => hidden.has(item.id)) })
+  }
+  return result
+}
 
 /** parentId: the visible row of the purchase that a refund belongs to. */
 function pairOf(row: Row, winner: Row, parentId: string | null): Pair {

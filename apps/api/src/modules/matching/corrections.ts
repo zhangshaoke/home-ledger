@@ -5,11 +5,13 @@ import { unconfirmedReason } from '../../ingest/daily'
 import { funding, fundTransitReason, paidByOtherReason } from '../../ingest/ledger'
 import { accountPlacer, alipayId, isWallet, ownId } from '../../ingest/login-accounts'
 import type { BillRow, Statement } from '../../ingest/parser'
-import { possiblySameReason } from '../../ingest/providers/booking'
+import { contradictedReason, possiblySameReason } from '../../ingest/providers/booking'
+import { isShop } from '../../ingest/providers/index'
 import { isCard } from '../categories/privacy'
 import { hiddenIds } from '../hidden/hidden'
 import { outsideReason, transitId, unknownReason } from './candidates'
 import { applyExchange, exchangeField } from './exchange'
+import { answerField, type ShopAnswer } from './shops'
 
 const states = new Map([['captured', 'posted'], ['not_charged', 'voided']])
 
@@ -22,6 +24,9 @@ export async function saveCorrection(tx: Prisma.TransactionClient, id: string, i
   let field: string
   let value: string
   const state = states.get(input.action)
+  const answer = async (value: ShopAnswer) => { await tx.ownerCorrection.upsert({ where: { eventId_field: { eventId: id, field: answerField } }, update: { value }, create: { eventId: id, field: answerField, value } }) }
+  // The first answer stays what it is. This one decides only whether the two are joined.
+  if (state && entry.reason === contradictedReason) return answer(state === 'posted' ? 'apart' : 'same')
   const inTransit = async () => (await tx.posting.findMany({ where: { transactionId: id, accountId: transitId }, select: { id: true } }))
     .some(leg => !leg.id.startsWith('match:'))
   if (state) {
@@ -30,6 +35,7 @@ export async function saveCorrection(tx: Prisma.TransactionClient, id: string, i
     if (state === 'voided' && ![unconfirmedReason, possiblySameReason].includes(entry.reason ?? '') && isCard(entry.sourceRecord?.source ?? '')) throw new BadRequestException('A row of a bank statement was charged')
     field = 'state'
     value = state
+    if (isShop(entry.sourceRecord?.source) && state === 'posted' && entry.reason === possiblySameReason) await answer('other')
   } else if (input.action === 'funding_account' && input.value) {
     const account = await tx.account.findUnique({ where: { id: input.value } })
     if (!account || account.id === transitId) throw new BadRequestException('Invalid funding account')
@@ -122,7 +128,8 @@ export async function applyCorrections(tx: Prisma.TransactionClient, id: string)
   }
   if (values.has('state')) {
     const open = row.kind === 'transfer' && !requestedAccount && row.postings.some(leg => leg.accountId === transitId)
-    reason = row.reason === possiblySameReason && open ? row.category === '投资理财' ? fundTransitReason : unknownReason
+    // That it is another payment does not say where the money went.
+    reason = open && [possiblySameReason, contradictedReason, unknownReason].includes(row.reason ?? '') ? values.has('counterpart') ? outsideReason : row.category === '投资理财' ? fundTransitReason : unknownReason
       : row.kind === 'refund' && !row.parentId && !parentId ? 'unlinked_refund'
       : row.kind !== 'transfer' && row.postings.length === 0 && !accountId ? 'unknown_funding_account' : null
   }

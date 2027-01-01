@@ -426,6 +426,171 @@ describe('keeps what the owner did', () => {
   })
 })
 
+describe('the answer 是另一笔 holds until the owner changes it', () => {
+  const asked = 'possible_same_payment'
+  const again = (file: string) => `你回答过「是另一笔」。但「${file}」里，同样金额的那一笔写着同一个商家，看来是同一笔。现在仍按你的回答，记两笔。`
+  const other = (file: File): File => [file[0].replace('.', ' 2.'), Buffer.concat([file[1], Buffer.from('\r\n')])]
+  const weCard = '微信-工商银行储蓄卡'
+  const purchase = { shop: jdFile({ ...kettle, paid: weCard }), bank: icbc(['2026-01-05', '财付通-示例支付公司', -13_177]),
+    wallet: wechat({ date: '2026-01-05 10:00:08', label: '京东', amount: '131.77', method: card }) }
+  /** A case: what is asked first, the file that speaks against the answer, and the sums of both answers. */
+  const cases = {
+    'a purchase': { ...purchase, cents: 13_177, two: { spent: 26_354 }, one: { spent: 13_177 } },
+    'a partial refund': {
+      shop: jdFile({ ...kettle, mark: '(已退款89.84)', paid: weCard }, jd.back({ ...kettle, paid: weCard }, '2026-01-08', 8_984)), bank: purchase.bank, wallet: purchase.wallet,
+      cents: 13_177, two: { spent: 26_354 - 8_984 }, one: { spent: 13_177 - 8_984 },
+    },
+    '白条 and its repayment': {
+      shop: jdFile({ ...kettle, paid: '京东白条' }, { day: '2026-01-15', shop: '京东金融', goods: '白条还款', cents: 10_000, way: '不计收支', paid: '微信支付', order: '300000000009' }),
+      bank: icbc(['2026-01-15', '财付通-示例支付公司', -10_000]), wallet: wechat({ date: '2026-01-15 10:00:02', label: '京东', amount: '100.00', method: card }),
+      cents: 10_000, two: { spent: 23_177 }, one: { spent: 13_177 },
+    },
+    '月付 and its repayment': {
+      shop: mtFile({ ...lunch, paid: '美团月付' }, { day: '2026-01-15', type: '还款', title: '【美团月付】主动还款2026年1月账单', cents: 2_000, paid: '微信支付', order: '400000000003' }),
+      bank: icbc(['2026-01-15', '财付通-示例支付公司', -2_000]), wallet: wechat({ date: '2026-01-15 12:00:02', label: '美团', amount: '20.00', method: card }),
+      cents: 2_000, two: { spent: 4_590 }, one: { spent: 2_590 },
+    },
+  }
+  type Case = typeof cases[keyof typeof cases]
+  const questions = async (self: Awaited<ReturnType<typeof books>>) => (await self.inbox.list()).filter(item => item.actions.some(action => /是另一笔/.test(action.label)))
+  /** Answered 是另一笔, and then the file comes that says otherwise. */
+  async function contradicted({ shop, bank, wallet, cents, two }: Case, bankFirst = false) {
+    const self = await books(...bankFirst ? [bank, shop] : [shop, bank])
+    // The refund of a purchase waits with it.
+    expect((await questions(self)).map(item => item.detail)).toEqual(two.spent === 26_354 - 8_984 ? [asked, asked] : [asked])
+    await self.answer(cents, 'captured')
+    expect(await questions(self)).toEqual([])
+    expect(await self.result()).toMatchObject(two)
+    await self.add(wallet)
+    return self
+  }
+
+  describe.each(Object.entries(cases))('%s', (_, it) => {
+    test('without an answer every order of the files counts once', async () => {
+      for (const order of orders([it.shop, it.bank, it.wallet])) {
+        const self = await books(...order)
+        expect([await self.result(), await questions(self)]).toMatchObject([it.one, []])
+      }
+    })
+
+    test.each([['the shop first', false], ['the bank first', true]])('a later file does not overrule it but asks once, %s', async (_, bankFirst) => {
+      const self = await contradicted(it, bankFirst)
+      for (const more of [[], [it.wallet], [other(it.wallet), other(it.shop), other(it.bank)]]) {
+        await self.add(...more)
+        expect(await self.result()).toMatchObject(it.two)
+        expect((await questions(self)).map(item => [item.detail, item.transactions.map(row => row.amountCents), item.actions.map(action => action.label)]))
+          .toEqual([[again('wechat.csv'), [it.cents], ['是另一笔，以后不再问', '是同一笔，只记一笔']]])
+      }
+    })
+
+    test('是同一笔 joins them, and taking them apart again is no new question', async () => {
+      const self = await contradicted(it)
+      const before = await self.result()
+      await self.answer(it.cents, 'not_charged')
+      const fresh = await (await books(it.shop, it.bank, it.wallet)).result()
+      expect(await self.result()).toEqual(fresh)
+      await self.add(it.wallet, other(it.wallet), other(it.shop), other(it.bank))
+      expect(await self.result()).toEqual(fresh)
+      const joined = await self.db.matchDecision.findFirstOrThrow({ where: { status: 'confirmed' } })
+      await self.part(joined.winnerId, joined.loserId)
+      await self.add(other(other(it.wallet)))
+      expect([await self.result(), await questions(self)]).toMatchObject([{ ...it.two, accounts: before.accounts }, []])
+    })
+
+    test('是另一笔 once more is lasting', async () => {
+      const self = await contradicted(it)
+      await self.answer(it.cents, 'captured')
+      const after = await self.result()
+      expect(after).toMatchObject(it.two)
+      expect(await questions(self)).toEqual([])
+      for (const file of [it.wallet, other(it.wallet), other(it.shop), other(it.bank), other(other(it.wallet))]) {
+        await self.add(file)
+        expect(await self.result()).toEqual(after)
+      }
+      // By hand they can still be joined.
+      const [row] = await self.db.matchDecision.findMany({ where: { status: 'undone' } })
+      await self.merge(row.loserId, (await self.db.transaction.findUniqueOrThrow({ where: { id: row.winnerId } })).mergedIntoId ?? row.winnerId)
+      expect(await self.result()).toMatchObject(it.one)
+    })
+
+    test.each(['the order', 'the payment'])('hidden %s: the answer holds without a question, which comes when it is shown again', async which => {
+      const self = await contradicted(it)
+      const row = (await questions(self))[0].transactions[0]
+      const payment = await self.db.transaction.findFirstOrThrow({ where: { sourceRecord: { source: 'wechat' } } })
+      const transactionId = which === 'the order' ? row.id : payment.id
+      await self.db.hiddenTransaction.create({ data: { transactionId, hiddenAt: new Date() } })
+      expect([await self.result(), await questions(self)]).toMatchObject([it.two, []])
+      await self.db.hiddenTransaction.update({ where: { transactionId }, data: { hiddenAt: null } })
+      expect(await questions(self)).toHaveLength(1)
+    })
+  })
+
+  test('a payment that was not in the books when it was given is joined unasked', async () => {
+    const self = await books(purchase.shop, purchase.bank)
+    await self.answer(13_177, 'captured')
+    await self.add(purchase.shop, citic(['2026-01-05', '京东支付-京东商城', -13_177]))
+    expect([await self.result(), await questions(self)]).toMatchObject([{ spent: 26_354, accounts: { [icbcId]: -13_177, [citicId]: -13_177 } }, []])
+  })
+})
+
+// Any orders, payments and answers in any order of the files. An answer is only ever overruled by a payment that was not in the books when it was given.
+test.each(Array.from({ length: 24 }, (_, i) => i + 1))('no answer about a shop goes unseen, %i', async seed => {
+  let state = seed
+  const pick = (n: number) => { state = Math.imul(state ^ state >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return Math.floor(((state ^ state >>> 13) >>> 0) / 2 ** 32 * n) }
+  const day = (n: number) => `2026-01-${String(n).padStart(2, '0')}`
+  const buys = Array.from({ length: 6 }, (_, i) => ({ i, day: 5 + pick(6), cents: [1_000, 2_000][pick(2)], through: pick(3) > 0, known: pick(5) === 0, listed: pick(5) > 0 }))
+  const files: File[] = [
+    jdFile(...buys.filter(buy => buy.listed).map((buy): jd.Order => ({ ...kettle, day: day(buy.day), cents: buy.cents, order: `30000000010${buy.i}`, ...(buy.through && { paid: '微信-工商银行储蓄卡' }) }))),
+    icbc(...buys.map((buy): Booked => [day(buy.day + pick(2)), `${buy.through ? '财付通' : '网上支付'}-${buy.known ? '京东' : '示例支付公司'}`, -buy.cents]).sort((a, b) => a[0].localeCompare(b[0]))),
+    wechat(...buys.filter(buy => buy.through).map(buy => ({ date: `${day(buy.day)} 10:00:0${buy.i}`, label: '京东', amount: (buy.cents / 100).toFixed(2), method: card }))),
+  ]
+  // The file that names the shop comes last in most cases, because it can speak against an answer then.
+  if (pick(3)) files.splice(0, 2, ...(pick(2) ? [files[1], files[0]] : [files[0], files[1]]))
+  else files.sort(() => pick(2) - 0.5)
+  const self = await books()
+  /** Orders that the owner called another payment, with everything that was in the books then. */
+  const said = new Map<string, Set<string>>()
+  const check = async () => {
+    const rows = await self.db.transaction.findMany({ include: { sourceRecord: true } })
+    const byId = new Map(rows.map(row => [row.id, row]))
+    const open = (await self.inbox.list()).filter(item => item.detail.startsWith('你回答过')).map(item => item.transactions[0].id).sort()
+    expect(open).toEqual(rows.filter(row => row.reason === 'answer_contradicted').map(row => row.id).sort())
+    for (const [id, then] of said) {
+      const row = byId.get(id)!
+      expect(row.state).toBe('posted')
+      const payment = rows.filter(other => row.mergedIntoId && (other.id === row.mergedIntoId || other.mergedIntoId === row.mergedIntoId) && other.sourceRecord?.source !== 'jd_shop')
+      expect(payment.filter(other => then.has(other.id)).map(other => other.id)).toEqual([])
+    }
+  }
+  for (const file of [...files, ...files]) {
+    await self.add(file)
+    await check()
+    for (let question; (question = (await self.inbox.list()).find(item => item.detail === 'possible_same_payment' && !said.has(item.transactions[0].id))) && pick(4);) {
+      const { id } = question.transactions[0]
+      const action = pick(3) ? 'captured' : 'not_charged'
+      const then = new Set((await self.db.transaction.findMany({ select: { id: true } })).map(row => row.id))
+      await self.inbox.act(question.id, { action })
+      if (action === 'captured') said.set(id, then)
+      await check()
+    }
+  }
+  for (let question; (question = (await self.inbox.list()).find(item => item.detail.startsWith('你回答过')));) {
+    const { id } = question.transactions[0]
+    const before = await self.result()
+    const action = pick(2) ? 'captured' : 'not_charged'
+    await self.inbox.act(question.id, { action })
+    if (action === 'captured') expect((await self.result()).spent).toBe(before.spent)
+    else {
+      said.delete(id)
+      expect((await self.result()).spent).toBe(before.spent! - question.transactions[0].amountCents)
+    }
+    await check()
+  }
+  const end = await self.result()
+  await self.add(...files)
+  expect(await self.result()).toEqual(end)
+})
+
 describe('beside an account in another currency', () => {
   const cibId = 'bank:兴业银行:1357'
   const order: jd.Order = { ...kettle, paid: '兴业银行储蓄卡(1357)' }

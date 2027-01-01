@@ -16,6 +16,7 @@ import { migrate } from '../../migrate'
 import { freePort } from '../../port.test-helper'
 import { skillDocument } from './skill'
 import { columns as bocColumns } from '../../ingest/providers/boc-debit-pdf/sample.test-helper'
+import * as jd from '../../ingest/providers/jd-shop-csv/sample.test-helper'
 import { csvBytes } from '../../ingest/providers/sample.test-helper'
 import { dropTwoLogins } from '../../ingest/two-logins.test-helper'
 
@@ -259,6 +260,23 @@ it('puts the reminder of a top-up away like any other question, and brings it ba
   expect(await reminders()).toEqual([])
   expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
   expect([books(), await reminders()]).toEqual([before, open])
+})
+
+it.each([['captured', 2_000], ['not_charged', 1_000]] as const)('a second answer about a shop can be taken back, and then it is asked again: %s', async (action, cents) => {
+  const day = '2026-01-12'
+  await upload(['京东.csv', csvBytes(jd.file([{ day, goods: '示例商品', cents: 1_000, order: '300000000001', paid: '微信-招商银行储蓄卡' }]))], debit([{ date: day, cents: -1_000, summary: '快捷支付', party: '财付通-示例支付公司' }]))
+  const mcp = await connected('甲工具', 'write')
+  const question = async () => (await call(mcp, 'list_open_questions', { type: 'unresolved' })).questions.find((item: Answer) => item.actions.some((item: Answer) => item.label.startsWith('是另一笔')))
+  await write(mcp, 'answer_open_question', { question_id: (await question()).question_id, action: 'captured' })
+  expect([await question(), await spent('2026-01')]).toEqual([undefined, 2_000])
+  await upload(['wechat.csv', csv([row({ id: 'w1', date: `${day} 10:00:08`, label: '京东', amount: '10.00', method: '招商银行储蓄卡(5500)' })])])
+  const [asked, before] = [await question(), books()]
+  expect(JSON.stringify(asked)).toContain('你回答过「是另一笔」。但「wechat.csv」里')
+  expect(await spent('2026-01')).toBe(2_000)
+  const { change_id: id } = await write(mcp, 'answer_open_question', { question_id: asked.question_id, action })
+  expect([await question(), await spent('2026-01')]).toEqual([undefined, cents])
+  expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
+  expect([await question(), books()]).toEqual([asked, before])
 })
 
 it('refuses what the page refuses, in words a model can act on, and writes nothing', async () => {
