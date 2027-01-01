@@ -36,6 +36,7 @@ To use the later file, press 「改用这份账单」 (Use this statement instea
 
 - Transactions that both files have take the words of the new one. Categories, notes, merges and hiding are kept
 - Transactions that only the new file has are booked
+- Where you answered 「是另一笔」 (Another payment), but the new file shows that it was the same one, for example because it prints the card, the answer no longer holds and the payment counts once. Every one of them is listed
 - Transactions that the new file does not have are removed from the books. Their category, note or merge is lost, so every one of them is listed
 
 Only the days that the file has completely are replaced. The first and the last day of a CSV may be incomplete and stay as they are. You can go back in the import record of the first file, but what was lost does not return. A file with a password for opening cannot replace another one.

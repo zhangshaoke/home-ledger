@@ -20,17 +20,18 @@ interface Plan extends Exchange {
   shown: Replacement
 }
 
-/** What the owner said about a payment, in the words of the page. */
+/** What the owner said about a payment, in the words of the page. another: that it is not the same as the one it was asked about, onlyState: that no other correction is there. */
 async function saidAbout(tx: Tx, id: string) {
   const [note, decisions, corrections, refunds, trades] = await Promise.all([
     tx.transactionAnnotation.findUnique({ where: { transactionId: id } }),
     tx.matchDecision.count({ where: { OR: [{ winnerId: id }, { loserId: id }], status: { not: 'auto' } } }),
-    tx.ownerCorrection.count({ where: { eventId: id } }),
+    tx.ownerCorrection.findMany({ where: { eventId: id } }),
     tx.ownerCorrection.count({ where: { field: 'parent', value: id } }),
     tx.holdingTrade.count({ where: { cashTransactionId: id } }),
   ])
-  return [note?.userCategory && '分类', note?.note && '备注', decisions && '合并', corrections && '账户或状态的更正', refunds && '关联的退款', trades && '关联的基金交易']
+  const lost = [note?.userCategory && '分类', note?.note && '备注', decisions && '合并', corrections.length > 0 && '账户或状态的更正', refunds && '关联的退款', trades && '关联的基金交易']
     .filter(item => typeof item === 'string')
+  return { lost, another: corrections.some(item => item.field === 'state' && item.value === 'posted'), onlyState: corrections.every(item => item.field === 'state') }
 }
 
 export async function planReplacement(tx: Tx, { hash, statement }: ParsedFile, earlier: Earlier[]): Promise<Plan> {
@@ -41,19 +42,27 @@ export async function planReplacement(tx: Tx, { hash, statement }: ParsedFile, e
     for (const { id, confirmedById } of await tx.sourceRecord.findMany({ where: { confirmedById: { in: batch } }, select: { id: true, confirmedById: true } })) daily.set(confirmedById!, id)
   }
   const gone = exchange.removed.filter(id => !daily.has(id))
-  // The question about these rows had a payment of its own, which the other format's takes the place of.
-  const asked = exchange.pairs.flatMap(({ row, asked }) => asked ? [ids.get(row)!] : [])
+  // The question about these records had a payment of its own. The file shows that it is the same as the other one, which stays.
+  const repeated = [...exchange.repeated].filter(([id]) => !daily.has(id))
+  const asked = new Map([...exchange.pairs.flatMap(({ row, asked, card }) => asked ? [[ids.get(row)!, card] as const] : []), ...repeated])
   const hidden = await hiddenIds(tx)
-  const shown: Replacement = { plan: '', kept: exchange.pairs.length + daily.size, added: exchange.added.length + exchange.questions.length + exchange.settled.length, removed: [], hidden: 0 }
-  for (const batch of batched([...gone, ...asked])) {
+  const shown: Replacement = { plan: '', kept: exchange.pairs.length + repeated.length + daily.size, added: exchange.added.length + exchange.questions.length + exchange.settled.length, removed: [], hidden: 0, once: [], onceHidden: 0 }
+  for (const batch of batched([...new Set([...gone, ...asked.keys()])])) {
     for (const row of await tx.transaction.findMany({ where: { sourceRecordId: { in: batch } }, orderBy: [{ effectiveAt: 'asc' }, { id: 'asc' }] })) {
-      const lost = await saidAbout(tx, row.id)
-      if (asked.includes(row.sourceRecordId!) && !lost.some(item => item !== '账户或状态的更正')) continue
+      const { lost, another, onlyState } = await saidAbout(tx, row.id)
+      const payment = { date: row.effectiveAt.slice(0, 10), name: row.counterparty || row.description, cents: Number(row.amountCents), currency: row.currency, lost }
+      const card = asked.get(row.sourceRecordId!)
+      if (card !== undefined && another) {
+        if (hidden.has(row.id)) shown.onceHidden++
+        else shown.once.push({ ...payment, card, lost: onlyState ? lost.filter(item => item !== '账户或状态的更正') : lost })
+        continue
+      }
+      if (card !== undefined && !lost.some(item => item !== '账户或状态的更正')) continue
       if (hidden.has(row.id)) shown.hidden++
-      else shown.removed.push({ date: row.effectiveAt.slice(0, 10), name: row.counterparty || row.description, cents: Number(row.amountCents), currency: row.currency, lost })
+      else shown.removed.push(payment)
     }
   }
-  shown.removed.sort((a, b) => a.date.localeCompare(b.date))
+  for (const list of [shown.removed, shown.once]) list.sort((a, b) => a.date.localeCompare(b.date))
   // The owner agrees to this and to nothing else. Whatever changes in between is shown first.
   const { pairs, added, questions, settled, removed } = exchange
   shown.plan = digest(JSON.stringify([hash, pairs.map(({ row, from }) => [ids.get(row), from]), [added, questions, settled].map(rows => rows.map(row => ids.get(row))), removed, [...daily], shown]))
