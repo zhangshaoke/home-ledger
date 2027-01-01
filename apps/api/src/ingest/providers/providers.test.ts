@@ -82,7 +82,7 @@ describe.each(folders)('%s', id => {
 
   test('uses only the contract and its helpers', () => {
     const imports = [...readFileSync(join(folder, 'provider.ts'), 'utf8').matchAll(/(?:from\s+|import\s*\(?\s*|require\s*\(\s*)'([^']+)'/g)].map(match => match[1])
-    expect(imports.filter(name => !['../contract', '../table', '../values'].includes(name))).toEqual([])
+    expect(imports.filter(name => !['../contract', '../pages', '../table', '../values'].includes(name))).toEqual([])
   })
 
   test('reads its sample as expected.json says', async () => {
