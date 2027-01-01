@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common'
 import type { BooksCheck as Result } from '@ledger/shared'
 import { randomUUID } from 'node:crypto'
 import { readFile, rm, writeFile } from 'node:fs/promises'
@@ -7,6 +8,7 @@ import type { PrismaClient } from '../../generated/client'
 import type { Job } from '../../ports'
 import { version } from '../../version'
 import { compare, figureKinds, readBooks, type Comparison, type FigureKind } from './compare'
+import { chooseFigures, figureSource } from './source'
 
 const names: Record<FigureKind, string> = {
   entry: '未平的分录', balance: '账户余额', income: '收入', spending: '支出', category: '分类', pace: '支出进度', on_the_way: '在途', net_worth: '净资产', person: '每个人的净资产',
@@ -20,7 +22,7 @@ export class BooksCheck {
   private wanted = false
   private active?: Promise<void>
 
-  constructor(private readonly db: PrismaClient, dataDir: string, private readonly now = () => new Date()) { this.path = join(dataDir, 'books-check.json') }
+  constructor(private readonly db: PrismaClient, private readonly dataDir: string, private readonly now = () => new Date()) { this.path = join(dataDir, 'books-check.json') }
 
   /** Nobody waits for it. What changes while it runs is compared again. */
   soon() {
@@ -39,13 +41,24 @@ export class BooksCheck {
     } }
   }
 
-  async last(): Promise<Result> {
+  async read(): Promise<Result> {
+    return { source: await figureSource(this.dataDir), last: await this.last() }
+  }
+
+  async choose(body: unknown) {
+    const source = (body as { source?: unknown } | null)?.source
+    if (source !== 'journal' && source !== 'sums') throw new BadRequestException('Invalid settings')
+    await chooseFigures(source, this.dataDir)
+    return this.read()
+  }
+
+  async last(): Promise<Result['last']> {
     try {
       const { checkedAt, version, failed, figures, differences } = JSON.parse(await readFile(this.path, 'utf8')) as Stored
-      return { last: { checkedAt, version, failed, figures, differences: figureKinds.flatMap(kind => differences[kind] ? [{ name: names[kind], count: differences[kind] }] : []) } }
+      return { checkedAt, version, failed, figures, differences: figureKinds.flatMap(kind => differences[kind] ? [{ name: names[kind], count: differences[kind] }] : []) }
     } catch {
       // Never compared, or the file was cut off. The next run writes it again.
-      return { last: null }
+      return null
     }
   }
 

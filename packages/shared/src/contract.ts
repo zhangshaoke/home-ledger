@@ -487,8 +487,11 @@ export interface Utilities {
   needsProvince: boolean
 }
 
-/** The last comparison of the journal with the figures of the page. It holds counts, no amounts. */
+/** journal: from double entry. sums: as in 1.0, until it is removed. */
+export type FigureSource = 'journal' | 'sums'
+/** Where the figures come from, and the last comparison of the two ways to calculate them. It holds counts, no amounts. */
 export interface BooksCheck {
+  source: FigureSource
   /** null: not compared yet */
   last: {
     checkedAt: string
@@ -678,7 +681,7 @@ export interface Advice {
  * POST /api/utilities/readings, DELETE /:id       Utilities. The same kind, type and date replaces the earlier entry
  * GET|PATCH /api/settings                         Settings
  * GET /api/settings/ai-progress                   AiProgress
- * GET /api/settings/books                         BooksCheck
+ * GET /api/settings/books, PUT { source }         BooksCheck
  * PUT|DELETE /api/settings/deepseek-key            Settings (key metadata only)
  * GET|DELETE /api/settings/mailbox, PUT MailboxInput   MailboxSettings
  * POST /api/settings/mailbox/test MailboxInput    { ok: true }

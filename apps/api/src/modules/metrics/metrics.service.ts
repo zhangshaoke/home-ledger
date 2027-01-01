@@ -1,8 +1,11 @@
 import { NotFoundException } from '@nestjs/common'
-import type { AccountsOverview, Kpi, Overview, Period, PersonId } from '@ledger/shared'
+import type { AccountsOverview, FigureSource, Kpi, Overview, Period, PersonId } from '@ledger/shared'
 import type { BalanceSnapshot, Prisma, PrismaClient } from '../../generated/client'
 import { accountLabel, peopleField, shownPeople } from '../../ingest/people'
 import type { InvestmentSource, UpcomingSource } from '../../ports'
+import { readHoldings, type Holdings } from '../investments/source'
+import { JournalLedger } from '../journal/figures'
+import { figureSource } from '../journal/source'
 import { cents, transactionViews } from '../categories/transaction-view'
 import { nodes } from '../categories/taxonomy'
 import {
@@ -24,12 +27,29 @@ export interface MetricsPorts {
   upcoming?: UpcomingSource
   inboxCount?: () => Promise<number>
   unmatchedMonths?: () => Promise<string[]>
+  source?: () => Promise<FigureSource>
 }
 
 export class MetricsService {
   constructor(private readonly db: Prisma.TransactionClient | PrismaClient, private readonly ports: MetricsPorts = {}) {}
 
+  /** The figures, from the journal unless the owner went back to the old sums. */
   async read() {
+    return await (this.ports.source ?? figureSource)() === 'sums' ? this.sums() : this.journal()
+  }
+
+  private async journal() {
+    const load = async (tx: Prisma.TransactionClient) => {
+      const [rows, legs, accounts, snapshots] = await readRows(tx)
+      return { rows, legs, accounts, snapshots, today: shanghaiToday(), ...this.ports.investments ? await readHoldings(tx) : { positions: [], links: new Map() as Holdings['links'], funds: [] } }
+    }
+    const [books, unmatchedMonths] = await Promise.all([
+      '$transaction' in this.db ? this.db.$transaction(load, { timeout: 30_000 }) : load(this.db), this.ports.unmatchedMonths?.() ?? [],
+    ])
+    return new JournalLedger(books, { unmatchedMonths, investments: Boolean(this.ports.investments), moved: ['balances'] })
+  }
+
+  private async sums() {
     const { investments } = this.ports
     const [[rows, postings, accounts, snapshots], linked, clearing, unmatchedMonths] = await Promise.all([
       '$transaction' in this.db ? this.db.$transaction(readRows) : readRows(this.db),

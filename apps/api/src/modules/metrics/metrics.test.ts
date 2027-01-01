@@ -15,6 +15,7 @@ import { AccountsModule, AccountsService } from '../accounts/accounts.module'
 import { CategoriesService } from '../categories/categories.service'
 import { CategoriesModule } from '../categories/categories.module'
 import { dashboardInbox } from '../categories/inbox'
+import { BooksCheck } from '../journal/check'
 import { expectSameBooks } from '../journal/compare.test-helper'
 import { OverviewModule } from '../overview/overview.module'
 import { SettingsModule, SettingsService } from '../settings/settings.module'
@@ -64,6 +65,8 @@ async function insert(rows: Prisma.TransactionCreateManyInput[], legs = true) {
     })) })
   }
 }
+/** For figures of a fake, which is in no table. The journal reads the trades themselves, see side-duties.test.ts. */
+const source = async () => 'sums' as const
 function investment(overrides: Partial<InvestmentSource> = {}): InvestmentSource {
   return {
     async valueAt() { return amount(0) }, async heldAt() { return new Map() }, async returnBetween() { return amount(0) }, async adjustmentsBetween() { return amount(0) },
@@ -89,7 +92,7 @@ it('matches every November design category, balance, surplus and savings amount'
     entry('reimbursement', date('2026-11-01'), 'income', 260_000, { category: '报销' }), ...rows,
   ])
   await categories.initialize()
-  const service = new MetricsService(db, { investments: investment({
+  const service = new MetricsService(db, { source, investments: investment({
     async valueAt(day) { return amount(day < '2026-11-01' ? 42_358_600 : 42_680_000) },
     async returnBetween(from, to) { return amount(from <= '2026-11-30' && to >= '2026-11-30' ? 321_400 : 0) },
   }) })
@@ -190,7 +193,7 @@ it('reports which accounts never had a real balance and keeps only the latest nu
 describe('months before the first balance', () => {
   const year = Array.from({ length: 12 }, (_, index) => `2025-${String(index + 1).padStart(2, '0')}`)
   const returns = 700
-  const service = () => new MetricsService(db, { investments: investment({
+  const service = () => new MetricsService(db, { source, investments: investment({
     async valueAt(day) { return amount(100000 + returns * year.filter(month => month + '-28' <= day).length) },
     async returnBetween(from, to) { return amount(returns * year.filter(month => month + '-28' >= from && month + '-28' <= to).length) },
   }) })
@@ -297,7 +300,7 @@ it.each([
       { accountId: cash.id, transactionId: 'linked:fee', amountCents: BigInt(fee), effectiveAt: cashDate, currency: 'CNY' },
       { accountId: 'invest', transactionId: id, amountCents: BigInt(-cashEffect), effectiveAt: cashDate, currency: 'CNY' },
     ] })
-    const service = new MetricsService(db, { investments: investment({
+    const service = new MetricsService(db, { source, investments: investment({
       async valueAt(day) { return amount(50000 + (day >= tradeDate ? market : 0)) },
       async returnBetween(from, to) { return amount(tradeDate >= from && tradeDate <= to ? pnl : 0) },
       async linkedTransactionIds() { return [id, 'linked:fee'] },
@@ -372,7 +375,7 @@ it('checks every HTTP response against the shared contract and times it with 20,
   const settings = new SettingsService(db, {})
   @Module({ imports: [
     OverviewModule.register(metrics), AccountsModule.register(accounts, metrics),
-    CategoriesModule.register(categories, metrics), SettingsModule.register(settings, { last: async () => ({ last: null }) }),
+    CategoriesModule.register(categories, metrics), SettingsModule.register(settings, new BooksCheck(db, directory)),
   ] })
   class TestModule {}
   const app = await NestFactory.create(TestModule, { logger: false })
@@ -574,7 +577,7 @@ describe('edge cases', () => {
 
   it('exposes individual investment balances, changes and historical values through ports v3', async () => {
     await db.account.createMany({ data: [{ id: 'broker-a', name: 'A', kind: 'invest' }, { id: 'broker-b', name: 'B', kind: 'invest' }] })
-    const service = new MetricsService(db, { investments: investment({
+    const service = new MetricsService(db, { source, investments: investment({
       async valueAt(date, id) {
         const a = date < '2026-10-01' ? 300 : 535
         const b = date < '2026-10-01' ? 200 : 465
@@ -618,7 +621,7 @@ it('agrees with independent chronological replay on 256 seeded SQLite ledgers', 
           balanceCents: BigInt(snapshot.cents), acknowledged: snapshot.acknowledged,
         })) })
       })
-      const service = new MetricsService(db, { investments: investment({
+      const service = new MetricsService(db, { source, investments: investment({
         async linkedTransactionIds() { return s.linked },
         async clearing() { return s.clearing },
         async valueAt(date) { return amount(s.investments.filter(item => item.date <= date).reduce((sum, item) => sum + item.cents, 0)) },
