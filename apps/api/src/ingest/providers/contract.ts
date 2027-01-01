@@ -17,6 +17,8 @@ export interface Provider {
   kind: Doc['kind']
   /** What every file of this format prints to check its rows against. Empty: the rows are imported with a visible mark. */
   proves: Proof[]
+  /** The currencies besides yuan in which its files show that an account is. A credit card can always be in US dollars. All others are refused. */
+  currencies?: string[]
   /** The month in which one real statement was read without an error, such as 2027-02. Without it the page shows a mark. */
   confirmed?: string
   /** Whether the file has this format, by its column names and title, never by the number of lines. */

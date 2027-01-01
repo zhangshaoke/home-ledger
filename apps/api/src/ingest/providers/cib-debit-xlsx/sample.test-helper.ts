@@ -60,8 +60,7 @@ export default {
     return write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer
   },
   rejects: {
-    'an account in Hong Kong dollars': top('卡内账户', '002 活期储蓄存款 港币 现汇'),
-    'an account in US dollars': top('卡内账户', '003 活期储蓄存款 美元 现汇'),
+    'an account in euros': top('卡内账户', '004 活期储蓄存款 欧元 现汇'),
     'an unknown currency': top('卡内账户', '001 活期储蓄存款 示例币'),
     'no currency': top('卡内账户', '001 活期储蓄存款'),
     'a time deposit': top('卡内账户', '004 定期储蓄存款 人民币'),

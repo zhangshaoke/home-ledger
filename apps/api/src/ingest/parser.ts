@@ -50,8 +50,11 @@ export interface Statement {
   /** the folder in providers that read it, and the days it covers */
   provider?: { id: string; source: BankSource; spans: Span[] }
   /** printed balances of one card, in signed cents. from and to are the statement period. */
-  balances?: { last4: string; from: string; to: string; opening: number; closing: { date: string; cents: number }[] }
+  balances?: Balances
+  /** the same for the accounts in other currencies */
+  foreignBalances?: (Balances & { currency: string })[]
 }
+export interface Balances { last4: string; from: string; to: string; opening: number; closing: { date: string; cents: number }[] }
 
 export class IntakeError extends Error {}
 /** The file needs a password, or the given one does not open it. */

@@ -1,4 +1,5 @@
 import { creditCard } from '../cards'
+import type { Account } from '../login-accounts'
 import type { BillRow } from '../parser'
 import { type DebitKind, debitKind } from '../parsers/debit'
 import type { Role } from './contract'
@@ -34,14 +35,14 @@ export function walletOf({ role, direction, counterparty, description }: BillRow
   return /支付宝/.test(text) ? '支付宝' : /财付通|微信支付/.test(text) ? '财付通' : null
 }
 
-/** The account of a card. The wallets name it the same way: 工商银行储蓄卡(9876). */
-export function accountOf(source: string, row: Pick<BillRow, 'method' | 'card'>) {
-  if (source === oneBill.source) return creditCard(row.method, row.card?.currency !== 'CNY')
+/** The account of a card in one currency. The wallets name the one in yuan the same way: 工商银行储蓄卡(9876). */
+export function accountOf(source: string, digits: string, currency: string): Account {
+  if (source === oneBill.source) return creditCard(digits, currency !== 'CNY')
   const { bank, product } = bankOf(source)!
-  const foreign = row.card?.currency === 'CNY' ? '' : row.card!.currency
+  const foreign = currency === 'CNY' ? '' : currency
   return {
-    id: `bank:${bank}:${row.method}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
-    name: `${bank} ${row.method}${foreign && ` ${foreign}`}`,
+    id: `bank:${bank}:${digits}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
+    name: `${bank} ${digits}${foreign && ` ${foreign}`}`, ...(foreign && { currency }),
   }
 }
 

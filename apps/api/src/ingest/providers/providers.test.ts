@@ -65,6 +65,8 @@ describe.each(folders)('%s', id => {
   let sample: Sample
   let whole: string[][]
   let lines: number[]
+  /** The same lines by account. */
+  let accounts: Map<string, number[]>
   const readCells = async (cells: string[][]) => parse(sample.file, await sample.write(cells))
   const rejected = async (what: string, cells: string[][]) => {
     const error = await readCells(cells).then(() => undefined, error => error)
@@ -77,7 +79,13 @@ describe.each(folders)('%s', id => {
     whole = sample.cells()
     // The rows of a PDF are numbered from 1. In the cells of its sample they follow the column names.
     const above = provider.kind === 'pages' ? whole.findIndex(row => sample.amounts.every(name => row.includes(name))) + 1 : 0
-    lines = (await readCells(whole)).rows.map(row => row.origin!.line + above)
+    const { rows } = await readCells(whole)
+    lines = rows.map(row => row.origin!.line + above)
+    accounts = new Map()
+    for (const row of rows) {
+      const account = `${row.method} ${row.card!.currency}`
+      accounts.set(account, [...accounts.get(account) ?? [], row.origin!.line + above])
+    }
   })
 
   test('has a complete folder and a fixed name', () => {
@@ -104,11 +112,17 @@ describe.each(folders)('%s', id => {
   })
 
   test('reads the same rows below one more title line', async () => {
-    if (provider.kind === 'pages') return
+    if (provider.kind === 'pages' || sample.columns) return
     expect(content(await readCells([['示例说明'], ...whole]))).toEqual(content(await readCells(whole)))
   })
 
   test('rejects a file with one column more, less or renamed', async () => {
+    if (sample.columns) {
+      for (const line of lines) for (const change of [(cells: string[]) => cells.slice(0, -1), (cells: string[]) => [...cells, '1.00']]) {
+        await rejected(`line ${line}`, whole.map((row, i) => i === line - 1 ? change(row) : row))
+      }
+      return
+    }
     const at = whole.findIndex(row => sample.amounts.every(name => row.includes(name)))
     const header = whole[at]
     const change = (cells: string[]) => whole.map((row, i) => i === at ? cells : row)
@@ -118,7 +132,7 @@ describe.each(folders)('%s', id => {
   })
 
   test('rejects every row that is cut or unreadable', async () => {
-    const header = whole.find(row => sample.amounts.every(name => row.includes(name)))!
+    const header = sample.columns ?? whole.find(row => sample.amounts.every(name => row.includes(name)))!
     for (const line of lines) {
       const change = (cells: string[]) => whole.map((row, i) => i === line - 1 ? cells : row)
       const cells = whole[line - 1]
@@ -132,9 +146,10 @@ describe.each(folders)('%s', id => {
 
   test('notices every missing, repeated or changed row as far as the file proves it', async () => {
     if (!provider.proves.length) return
-    const header = whole.find(row => sample.amounts.every(name => row.includes(name)))!
+    const header = sample.columns ?? whole.find(row => sample.amounts.every(name => row.includes(name)))!
     // Without totals or a count, nothing can show that the file begins or ends too early.
-    const inner = [...lines].sort((a, b) => a - b).slice(1, -1)
+    // Every account in the file has balances of its own.
+    const inner = [...accounts.values()].flatMap(own => own.sort((a, b) => a - b).slice(1, -1))
     for (const line of provider.proves.some(proof => proof !== 'balance') ? lines : inner) {
       const cells = whole[line - 1]
       await rejected(`line ${line} missing`, whole.filter((_, i) => i !== line - 1))

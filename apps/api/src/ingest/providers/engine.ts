@@ -62,7 +62,8 @@ function checkLines({ rows, excluded, frame }: Parsed, doc: Doc) {
   if (seen.size > doc.rows.length) throw new Reject('读出的行比文件里多')
 }
 
-function checkRows({ rows, period, exportedAt }: Parsed, { product }: Provider) {
+function checkRows({ rows, period, exportedAt }: Parsed, { product, currencies = [] }: Provider) {
+  const accounts = new Set(['CNY', ...(product === 'credit' ? ['USD'] : []), ...currencies])
   if (period && (!isDay(period.from) || !isDay(period.to) || period.from > period.to)) throw new Reject('账单的起止日期无法读取')
   if (exportedAt !== undefined && !isDay(exportedAt)) throw new Reject('账单的导出日期无法读取')
   for (const row of rows) {
@@ -72,7 +73,7 @@ function checkRows({ rows, period, exportedAt }: Parsed, { product }: Provider) 
     if (!Number.isSafeInteger(row.cents) || !row.cents || row.balance !== undefined && !Number.isSafeInteger(row.balance) ||
       row.original && !Number.isSafeInteger(row.original.cents)) throw wrong('金额无法读取')
     if (!/^(?:\d{4})?$/.test(row.account) || row.peer !== undefined && !/^\d{4}$/.test(row.peer)) throw wrong('卡号无法读取')
-    if (row.currency !== 'CNY' && !(product === 'credit' && row.currency === 'USD')) throw wrong('暂不支持这种币种的账户')
+    if (!accounts.has(row.currency)) throw wrong('暂不支持这种币种的账户')
     // A bill counts by the day of the booking. A payment in it can be older.
     const counted = product === 'credit' ? row.postedAt : row.date
     if (period && ((counted ?? period.from) < period.from || (counted ?? row.date) > period.to)) throw wrong('日期不在账单的起止日期内')
@@ -136,15 +137,19 @@ function spansOf({ rows, period, exportedAt }: Parsed, by: Span['by']): Span[] {
   })
 }
 
-/** The printed balances at the end of every complete day. */
-function balancesOf(rows: Row[], [span, ...others]: Span[]): Pick<Statement, 'balances'> | undefined {
-  if (others.length || !span.account || span.currency !== 'CNY') return
-  const whole = rows.filter(row => row.date >= span.wholeFrom && row.date <= span.wholeTo)
-  if (!whole.length) return
-  return { balances: {
-    last4: span.account, from: span.wholeFrom, to: addDays(span.wholeTo, 1), opening: whole[0].balance! - whole[0].cents,
-    closing: whole.map(row => ({ date: row.date, cents: row.balance! })),
-  } }
+/** The printed balances at the end of every complete day, for one account in yuan and for every account in another currency. */
+function balancesOf(rows: Row[], spans: Span[]): Pick<Statement, 'balances' | 'foreignBalances'> {
+  const own = (span: Span) => {
+    const whole = rows.filter(row => row.account === span.account && row.currency === span.currency && row.date >= span.wholeFrom && row.date <= span.wholeTo)
+    return span.account && whole.length ? [{
+      last4: span.account, from: span.wholeFrom, to: addDays(span.wholeTo, 1), opening: whole[0].balance! - whole[0].cents,
+      closing: whole.map(row => ({ date: row.date, cents: row.balance! })),
+    }] : []
+  }
+  const yuan = spans.filter(span => span.currency === 'CNY')
+  const [balances] = yuan.length === 1 ? own(yuan[0]) : []
+  const foreignBalances = spans.filter(span => span.currency !== 'CNY').flatMap(span => own(span).map(item => ({ ...item, currency: span.currency })))
+  return { ...(balances && { balances }), ...(foreignBalances.length && { foreignBalances }) }
 }
 
 const incoming = new Set<Role>(['salary', 'interest', 'housing-fund', 'reward', 'refund'])

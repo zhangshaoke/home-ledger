@@ -87,6 +87,27 @@ describe('checks', () => {
     expect(result({ rows: two }, { proves: ['balance'] })).toMatchObject({ parsed: 6, provider: { spans: [{ account: '1234' }, { account: '5678' }] } })
     expect(result({ rows: two }, { proves: ['balance'] })).not.toHaveProperty('balances')
   })
+  test('an account in another currency needs a provider that declares it', () => {
+    const one = (currency: string, more: Partial<Provider> = {}) => result({ rows: [entry(1, '2026-01-01', -1, { currency })] }, more)
+    for (const more of [{}, { currencies: ['USD'] }, { product: 'credit' }, { product: 'credit', currencies: ['CAD'] }] as Partial<Provider>[]) expect(one('HKD', more)).toBe('第 1 行：暂不支持这种币种的账户')
+    for (const product of ['debit', 'credit'] as const) expect(one('HKD', { product, currencies: ['HKD'] })).toMatchObject({ rows: [{ card: { currency: 'HKD' } }] })
+    expect(one('USD')).toBe('第 1 行：暂不支持这种币种的账户')
+    for (const currency of ['CNY', 'USD']) expect(one(currency, { product: 'credit', currencies: ['HKD'] })).toMatchObject({ parsed: 1 })
+  })
+  test('two currencies under one card have rows, days and balances of their own', () => {
+    const two = rows.flatMap((row, i) => [{ ...row, line: i * 2 + 1 }, { ...row, line: i * 2 + 2, currency: 'HKD', balance: row.balance! + 7 }])
+    const parsed = { rows: two, period: { from: '2026-01-01', to: '2026-01-02' }, exportedAt: '2026-01-03' }
+    const more: Partial<Provider> = { proves: ['balance'], currencies: ['HKD'] }
+    const both = result(parsed, more) as Statement
+    expect(both.provider!.spans.map(span => [span.account, span.currency])).toEqual([['1234', 'CNY'], ['1234', 'HKD']])
+    // The yuan account says the same as a file with it alone, and keeps the ids of its rows.
+    const alone = result({ ...parsed, rows }, { proves: ['balance'] }) as Statement
+    expect([both.balances, both.rows.filter(row => row.card!.currency === 'CNY').map(row => row.providerId)]).toEqual([alone.balances, alone.rows.map(row => row.providerId)])
+    expect(alone).not.toHaveProperty('foreignBalances')
+    expect(both.foreignBalances).toEqual([{ ...alone.balances, currency: 'HKD', opening: 1007, closing: alone.balances!.closing.map(day => ({ ...day, cents: day.cents + 7 })) }])
+    // Each account has to continue by itself.
+    expect(result({ ...parsed, rows: two.map(row => row.line === 4 ? { ...row, balance: row.balance! - 7 } : row) }, more)).toMatch('余额和上一笔对不上')
+  })
   test('totals are equal in both directions and for every currency', () => {
     const totals = [{ currency: 'CNY', in: 500, out: 500 }]
     expect(result({ rows, totals }, { proves: ['totals'] })).toMatchObject({ parsed: 3 })

@@ -4,7 +4,7 @@ import { cardDigits, creditCard, foldDailyAccounts } from './cards'
 import { type CardItem, confirmDailies, unconfirmedReason } from './daily'
 import { type Account, accountPlacer, alipayId, bankName, huabei, isWallet, type Login, moveCorrections, nameCredit } from './login-accounts'
 import { payee } from '../modules/categories/person-name'
-import type { BillRow, Statement } from './parser'
+import type { Balances, BillRow, Statement } from './parser'
 import { debitKind, depositText, fundCompany, quickRefund } from './parsers/debit'
 import { accountOf, bookingOf, possiblySameReason, walletOf } from './providers/booking'
 import { bankOf, dailyPrefix, debitSources, type DebitSource, isCredit, isDebit, oneBill } from './providers/index'
@@ -254,7 +254,7 @@ function debitEvent(source: DebitSource, row: BillRow, conflict: string | null):
 
 /** Two formats of one bank print the same payment in different words, so that is no conflict here. */
 function providerEvent(source: Source, row: BillRow): Event {
-  const account = accountOf(source, row)
+  const account = accountOf(source, row.method, row.card!.currency)
   const into = row.direction === '收入'
   const { kind, category } = bookingOf(bankOf(source)!.product as 'debit' | 'credit', row)
   const legs = [{ account, cents: into ? row.cents : -row.cents }]
@@ -267,8 +267,8 @@ function providerEvent(source: Source, row: BillRow): Event {
 // Printed balances become snapshots. Ids with this prefix were read from a statement, others were typed in.
 export const statementSnapshot = 'statement:'
 
-async function applyBalances(db: Store, source: DebitSource, { last4, from, to, opening, closing }: NonNullable<Statement['balances']>) {
-  const account = bankCard(source, last4)
+async function applyBalances(db: Store, source: DebitSource, { last4, from, to, opening, closing }: Balances, currency = 'CNY') {
+  const account = accountOf(source, last4, currency)
   await db.account.upsert({ where: { id: account.id }, create: account, update: {} })
   const dayBefore = (date: string) => new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10)
   const at = (date: string) => closing.reduce((balance, row) => row.date <= date ? row.cents : balance, opening)
@@ -355,7 +355,11 @@ export async function applyStatements(db: Store, batchId: string, files: ParsedF
   }
   const affected: string[] = []
   for (const [source, ids] of changed) if (ids.size) affected.push(...await reconcile(db, source, ids, login))
-  for (const { statement: { source, balances } } of files) if (balances && isDebit(source)) await applyBalances(db, source, balances)
+  for (const { statement: { source, balances, foreignBalances = [] } } of files) {
+    if (!isDebit(source)) continue
+    if (balances) await applyBalances(db, source, balances)
+    for (const { currency, ...own } of foreignBalances) await applyBalances(db, source, own, currency)
+  }
   return affected
 }
 
