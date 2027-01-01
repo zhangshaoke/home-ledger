@@ -3,7 +3,7 @@ import type { BalanceSnapshot } from '../../generated/client'
 import type { InvestmentSource } from '../../ports'
 import { shiftDay } from '../investments/dates'
 import { marketCents } from '../investments/numbers'
-import { clearingOf, investmentsOf, linkedOf, type Holdings } from '../investments/source'
+import { clearingOf, linkedOf, type Holdings } from '../investments/source'
 import { priceAmount, priceAt, type HoldingFigures } from '../investments/valuation'
 import { cents } from '../categories/transaction-view'
 import { amount, LedgerMetrics, within, type Account, type Counted, type Entry as Row, type Leg, type Range } from '../metrics/ledger'
@@ -150,10 +150,6 @@ type Name = Equity | 'not_yet'
 /** Where a bridge of net worth stands that is neither income, spending, return, balance nor a transfer out of the books. */
 export const named = ['timing', 'unknown_account', 'by_hand', 'not_yet'] as const satisfies BridgePart[]
 
-/** The groups of figures that move to the journal one after the other. */
-const readers = ['balances', 'totals', 'net_worth', 'investments'] as const
-type Reader = typeof readers[number]
-
 /** The figures of the page, read from the journal. What is unknown, hidden or partial is said as before, above the journal. */
 export class JournalLedger extends LedgerMetrics {
   readonly entries: Entry[]
@@ -163,13 +159,10 @@ export class JournalLedger extends LedgerMetrics {
   private readonly gaps = new Map<string, bigint>()
   private readonly categories: Record<'income' | 'expense', Counted[]> = { income: [], expense: [] }
 
-  private readonly moved: Set<Reader>
-
-  constructor(private readonly books: Books, { unmatchedMonths = [], investments = true, entries = journal(books), moved = [...readers] }:
-    { unmatchedMonths?: string[]; investments?: boolean; entries?: Entry[]; moved?: Reader[] } = {}) {
+  constructor(private readonly books: Books, { unmatchedMonths = [], investments = true, entries = journal(books) }:
+    { unmatchedMonths?: string[]; investments?: boolean; entries?: Entry[] } = {}) {
     super(books.rows, books.legs, books.accounts, books.snapshots, new Set(linkedOf(books.links)), clearingOf(books),
-      !investments ? undefined : moved.includes('investments') ? new JournalHoldings(entries, books) : investmentsOf(books), unmatchedMonths)
-    this.moved = new Set(moved)
+      investments ? new JournalHoldings(entries, books) : undefined, unmatchedMonths)
     this.entries = entries
     const rows = new Map<string, Row>(books.rows.map(row => [row.id, row]))
     const transit: Line[] = []
@@ -210,12 +203,12 @@ export class JournalLedger extends LedgerMetrics {
 
   override counted(range: Range, kind: CategoryKind) {
     // A transfer has no category in the journal. Its rows are only listed.
-    return kind === 'transfer' || !this.moved.has('totals') ? super.counted(range, kind) : this.categories[kind].filter(row => within(row.date, range))
+    return kind === 'transfer' ? super.counted(range, kind) : this.categories[kind].filter(row => within(row.date, range))
   }
 
   protected override movements(account: Account) { return this.moves.get(account.id) ?? [] }
   protected override held(account: Account, date: string) { return this.until(`account ${account.id} ${account.currency}`, endOf(date)) }
   protected override gap(_account: Account, snapshot: BalanceSnapshot) { return this.gaps.get(snapshot.id) ?? 0n }
-  protected override onTheWay(date: string) { return this.moved.has('net_worth') ? this.until('transit', endOf(date)) : super.onTheWay(date) }
-  override unrecorded(range: Range) { return !this.moved.has('net_worth') ? super.unrecorded(range) : amount(cents(this.other(range, ['left', 'loan_principal', 'by_hand_transfer'], this.books.today))) }
+  protected override onTheWay(date: string) { return this.until('transit', endOf(date)) }
+  override unrecorded(range: Range) { return amount(cents(this.other(range, ['left', 'loan_principal', 'by_hand_transfer'], this.books.today))) }
 }
