@@ -58,9 +58,9 @@ function BooksSettings() {
   const count = last?.differences.reduce((sum, { count }) => sum + count, 0)
   return <ReadState query={check}>{check.data && <>
     <p className={styles.note}>启动时、每次导入后和每天夜里，账本会用复式记账把所有数字再算一遍，和页面上的数字比较。页面仍显示原来的数字。</p>
-    <p>{!last ? '还没有核对过。' : last.failed ? `${when(last.checkedAt)}没有核对成功，下次会再试。`
-      : count ? `${when(last.checkedAt)}核对了 ${last.figures} 个数字，${count} 个不一致：${last.differences.map(({ name, count }) => `${name} ${count}`).join('、')}。`
-        : `${when(last.checkedAt)}核对了 ${last.figures} 个数字，全部一致。`}</p>
+    <p>{!last ? '还没有核对过。' : last.failed ? `${when(last.checkedAt)} 没有核对成功，下次会再试。`
+      : count ? `${when(last.checkedAt)} 核对了 ${last.figures} 个数字，${count} 个不一致：${last.differences.map(({ name, count }) => `${name} ${count}`).join('、')}。`
+        : `${when(last.checkedAt)} 核对了 ${last.figures} 个数字，全部一致。`}</p>
     {last && <p className={styles.muted}>版本 {last.version}</p>}
   </>}</ReadState>
 }

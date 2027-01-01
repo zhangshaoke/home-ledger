@@ -7,7 +7,7 @@ export const statementFiles: { name: string; file: string; from: string; unconfi
   { name: '招商银行储蓄卡', file: 'PDF 或 ZIP', from: 'App 里搜索「流水打印」，发送到邮箱。' },
   { name: '招商银行储蓄卡', file: 'CSV', from: '网上银行的「交易查询」。', unconfirmed: true },
   { name: '广发银行储蓄卡', file: 'PDF', from: '「个人账户交易流水证明」。' },
-  { name: '广发银行信用卡', file: 'CSV', from: '银行只给 PDF，这里读不了。先用工具 bill-file-converter 转成 CSV。', unconfirmed: true },
+  { name: '广发银行信用卡', file: 'CSV', from: '银行不提供这种文件。银行只给 PDF，这里读不了，要先用工具 bill-file-converter 的 legacy-pdfjs 分支转成 CSV。', unconfirmed: true },
   { name: '工商银行储蓄卡、信用卡', file: 'CSV', from: '网上银行的「明细查询」。', unconfirmed: true },
   { name: '农业银行储蓄卡', file: 'PDF', from: 'App 里的「账户活期交易明细清单」。', unconfirmed: true },
   { name: '中国银行储蓄卡', file: 'PDF', from: 'App 里的「交易流水明细清单」，收入和支出都要包含。', unconfirmed: true },

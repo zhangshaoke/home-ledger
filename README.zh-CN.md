@@ -181,7 +181,7 @@ docker compose up -d --wait
 | 招商银行信用卡 | 月账单或「每日信用管家」邮件，上传 EML 或从邮箱收取。也可以用 CSV \* |
 | 招商银行储蓄卡 | PDF 或带密码的 ZIP。也可以用 CSV \* |
 | 广发银行储蓄卡 | PDF，可以带密码 |
-| 广发银行信用卡 \* | 用工具 bill-file-converter 从银行的 PDF 转出的 CSV |
+| 广发银行信用卡 \* | 银行不提供：用工具 bill-file-converter 的一个分支从银行的 PDF 转出的 CSV，见说明 |
 | 工商银行储蓄卡、信用卡 \* | CSV |
 | 农业银行储蓄卡 \* | PDF |
 | 中国银行储蓄卡、信用卡 \* | PDF，可以带密码 |

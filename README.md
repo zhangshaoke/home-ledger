@@ -181,7 +181,7 @@ Names are recognised by rules, which can miss some. If nothing may leave your de
 | China Merchants Bank (招商银行) credit card | Monthly statement or 「每日信用管家」 (daily mail), as EML or from your mailbox. Or CSV \* |
 | China Merchants Bank debit card | PDF or ZIP with a password. Or CSV \* |
 | China Guangfa Bank (广发银行) debit card | PDF, with or without a password |
-| China Guangfa Bank credit card \* | CSV that the tool bill-file-converter makes from the PDF of the bank |
+| China Guangfa Bank credit card \* | Not given by the bank: a CSV that a branch of the tool bill-file-converter makes from its PDF, see the guide |
 | ICBC (工商银行) debit and credit card \* | CSV |
 | Agricultural Bank of China (农业银行) debit card \* | PDF |
 | Bank of China (中国银行) debit and credit card \* | PDF, with or without a password |

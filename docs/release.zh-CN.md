@@ -7,17 +7,18 @@
 1. 把 `package.json` 和 `apps/desktop/package.json` 的 `version` 改成新版本，例如 `1.0.1`。两处与标签必须相同，不然发布会停止。
 2. 页面有变化时执行 `pnpm screenshots`，并查看每张图。
 3. 在 `.github/release-notes.md` 写下这个版本改了什么。
-4. 合并到 main，等 CI 通过。改过桌面版时，先手动运行一次 `Desktop` 工作流。Mac 部分要勾选 `mac`，私有仓库里 macOS 的分钟数按十倍计算。
-5. 打标签并推送：
+4. 手动运行一次 `Update rehearsal` 工作流，`old` 填已经发布的版本。它会更新一个虚构的账本，再退回去。看它的 `report.md`：退回后有什么不同，要写进发布说明。
+5. 合并到 main，等 CI 通过。改过桌面版时，先手动运行一次 `Desktop` 工作流。Mac 部分要勾选 `mac`，私有仓库里 macOS 的分钟数按十倍计算。
+6. 打标签并推送：
 
    ```sh
    git tag v1.0.1
    git push origin v1.0.1
    ```
 
-6. `release.yml` 会测试、生成安装包、推送镜像，并建立一个**草稿**。带后缀的版本（如 `v1.1.0-rc.1`）不会更新 `latest`。
-7. 下载草稿里的安装包，用 `SHA256SUMS` 核对，在 Mac 和 Windows 上各装一次，再用镜像启动一次并更新一个旧的数据库。
-8. 在 GitHub 上发布草稿。
+7. `release.yml` 会测试、生成安装包、推送镜像，并建立一个**草稿**。带后缀的版本（如 `v1.1.0-rc.1`）不会更新 `latest`。
+8. 下载草稿里的安装包，用 `SHA256SUMS` 核对，在 Mac 和 Windows 上各装一次，再用镜像启动一次并更新一个旧的数据库。
+9. 在 GitHub 上发布草稿。
 
 镜像在草稿之前就已经推送，`latest` 从那时起可以下载。需要先试用时，先发布一个 `-rc.1` 版本。
 

@@ -7,17 +7,18 @@ For maintainers. Before publishing, switch these on in the settings of the repos
 1. Change `version` in `package.json` and `apps/desktop/package.json` to the new version, for example `1.0.1`. Both must be the same as the tag, or the release stops.
 2. If pages changed, run `pnpm screenshots` and look at every picture.
 3. Write in `.github/release-notes.md` what changed in this version.
-4. Merge into main and wait until CI passes. If the desktop app changed, first run the `Desktop` workflow once by hand. For the Mac part, tick `mac`. In a private repository, macOS minutes count ten times.
-5. Create the tag and push it:
+4. Run the `Update rehearsal` workflow once by hand, with the published version as `old`. It updates an invented ledger and goes back. Read its `report.md`: what is different after going back belongs in the release notes.
+5. Merge into main and wait until CI passes. If the desktop app changed, first run the `Desktop` workflow once by hand. For the Mac part, tick `mac`. In a private repository, macOS minutes count ten times.
+6. Create the tag and push it:
 
    ```sh
    git tag v1.0.1
    git push origin v1.0.1
    ```
 
-6. `release.yml` tests, builds the installers, pushes the image and creates a **draft**. A version with a suffix (such as `v1.1.0-rc.1`) does not update `latest`.
-7. Download the installers of the draft, check them with `SHA256SUMS`, and install one on a Mac and one on Windows. Then start the image once and update an old database with it.
-8. Publish the draft on GitHub.
+7. `release.yml` tests, builds the installers, pushes the image and creates a **draft**. A version with a suffix (such as `v1.1.0-rc.1`) does not update `latest`.
+8. Download the installers of the draft, check them with `SHA256SUMS`, and install one on a Mac and one on Windows. Then start the image once and update an old database with it.
+9. Publish the draft on GitHub.
 
 The image is already pushed before the draft exists, and `latest` can be downloaded from that moment. If you want to try it first, publish an `-rc.1` version first.
 

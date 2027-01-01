@@ -64,8 +64,8 @@ function ImportHistory({ batches, page, setPage, loading, error }: {
           <label>选择文件<Input type="file" accept=".csv,.xlsx,.xls,.zip,.eml,.pdf" onChange={e => setFile(e.target.files?.[0])} /></label>
           <p className={styles.note}>支持 CSV、XLSX、XLS、PDF、ZIP 和 EML，单个文件最多 8 MB。加密 ZIP 或设有打开密码的 PDF，上传后可填写密码。密码只用一次，不会保存。</p>
           <details><summary>支持哪些账单，怎么拿到</summary>
-            <ul className={styles.fileList}>{statementFiles.map(({ name, file, from, unconfirmed }) => <li key={name + file}><strong>{name}{unconfirmed && '＊'}</strong> {file}<small className={styles.detail}>{from}</small></li>)}</ul>
-            <p className={styles.note}>＊ 还没用真账单核对过，导入后请看一下笔数和金额。<br />收到的 ZIP 不用解压，直接上传。微信和支付宝的解压密码在它们的消息里。菜单名称可能会变。</p></details>
+            <p className={styles.note}>＊ 还没用真账单核对过，导入后请看一下笔数和金额。<br />收到的 ZIP 不用解压，直接上传。微信和支付宝的解压密码在它们的消息里。菜单名称可能会变。</p>
+            <ul className={styles.fileList}>{statementFiles.map(({ name, file, from, unconfirmed }) => <li key={name + file}><strong>{name}{unconfirmed && '＊'}</strong> {file}<small className={styles.detail}>{from}</small></li>)}</ul></details>
           <Button type="submit" disabled={!file || busy}>{upload.isPending ? '导入中…' : '开始导入'}</Button>
         </form>
         {upload.error && <p role="alert" className={styles.error}>{message(upload.error)}</p>}

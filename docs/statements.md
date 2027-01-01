@@ -18,7 +18,7 @@ The menu names in these apps change. If you cannot find one, search the app for 
 
 **China Guangfa Bank (广发银行) debit card**: export the 「个人账户交易流水证明」 (Personal account transaction statement) as PDF and upload it, then enter the password for opening it.
 
-**China Guangfa Bank (广发银行) credit card** \*: the bank gives only a PDF, which cannot be read here. The tool **bill-file-converter** makes a CSV from it, and that CSV is read. You do not find this CSV at the bank. Its rows are not checked against a balance or a total, so compare them with the PDF.
+**China Guangfa Bank (广发银行) credit card** \*: the bank gives only a PDF, which cannot be read here. The tool **bill-file-converter** makes a CSV from it, and that CSV is read. Only its branch `legacy-pdfjs` can do this, not its main version. The bank itself does not give this CSV. Its rows are not checked against a balance or a total, so compare them with the PDF.
 
 **ICBC (工商银行) debit card** \*: in the online bank, open the list of transactions 「明细查询」 of the account, choose the period, and download it as CSV. Both the older format and the newer one with the columns 「交易详情」 and 「对方账户」 are read.
 

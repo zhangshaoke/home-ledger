@@ -6,12 +6,11 @@
  *
  * It needs an installed Chrome or Chromium. Set CHROME to its program when it is not found.
  */
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { openChrome } from './chrome.mjs'
 
 const web = resolve(import.meta.dirname, '../apps/web')
 const output = resolve(process.argv[2] ?? join(import.meta.dirname, '../docs/images'))
@@ -55,10 +54,6 @@ const frame = `<style>
   .icon { width: 128px; padding: 4px } .icon img { border-radius: 27px; box-shadow: 0 0 0 1px #8b91a066 }
 </style>`
 
-const chrome = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(path => path && existsSync(path))
-if (!chrome) throw new Error('No Chrome found. Set CHROME to its program.')
-
 process.env.LEDGER_WEB_FIXTURES = '1'
 const { createServer } = await import(pathToFileURL(createRequire(join(web, 'package.json')).resolve('vite')).href)
 const vite = await createServer({
@@ -73,70 +68,21 @@ const vite = await createServer({
     })
   } }],
 })
-const profile = mkdtempSync(join(tmpdir(), 'ledger-pictures-'))
 let browser
-let socket
 try {
   await vite.listen()
   const origin = `http://127.0.0.1:${vite.httpServer.address().port}`
-  browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars', '--lang=zh-CN', 'about:blank'],
-    { stdio: ['ignore', 'ignore', 'pipe'] })
-  const address = await new Promise((done, fail) => {
-    let log = ''
-    const timer = setTimeout(() => fail(new Error('Chrome did not start: ' + log)), 20_000)
-    browser.once('exit', () => fail(new Error('Chrome ended: ' + log)))
-    browser.stderr.on('data', bytes => {
-      log += bytes
-      const found = log.match(/DevTools listening on (ws:\S+)/)
-      if (found) { clearTimeout(timer); done(found[1]) }
-    })
-  })
-  socket = new WebSocket(address)
-  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('No connection to Chrome')) })
-  const waiting = new Map()
-  let last = 0
-  socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(data)
-    const call = waiting.get(id)
-    if (!call) return
-    waiting.delete(id)
-    if (error) call.fail(new Error(error.message))
-    else call.done(result)
-  }
-  const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
-    waiting.set(++last, { done, fail })
-    socket.send(JSON.stringify({ id: last, method, params, sessionId }))
-  })
-
+  browser = await openChrome()
+  const { tab, evaluate } = browser
   mkdirSync(output, { recursive: true })
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
-  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
-  const tab = (method, params) => send(method, params, sessionId)
-  const evaluate = async expression => {
-    const { result, exceptionDetails } = await tab('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
-    return result.value
-  }
-  await tab('Page.enable')
-  await tab('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Shanghai' })
   await tab('Page.addScriptToEvaluateOnNewDocument', { source: `{ const Real = Date, moved = ${today} - Real.now();
     globalThis.Date = class extends Real { constructor(...values) { values.length ? super(...values) : super(Real.now() + moved) } static now() { return Real.now() + moved } } }` })
   const open = async path => {
-    await tab('Page.navigate', { url: origin + path })
-    const text = await evaluate(`(async () => {
-      let before = ''
-      for (let i = 0; i < 100; i++) {
-        await new Promise(done => setTimeout(done, 100))
-        const now = document.querySelector('main')?.innerText ?? ''
-        if (location.pathname === ${JSON.stringify(path.split('?')[0])} && now.length > 100 && now === before && !now.includes('正在加载')) return document.body.innerText
-        before = now
-      }
-      throw new Error('The page did not finish: ' + location.pathname)
-    })()`)
+    const text = await browser.open(origin + path)
     const odd = text.match(/合成|示例|EXAMPLE/)
     if (odd) throw new Error(`${path} still shows ${odd[0]}. Add a name to the list in this script.`)
   }
-  const size = (width, height, scale) => tab('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: width < 600 })
+  const { size } = browser
   const picture = async (options = {}) => (await tab('Page.captureScreenshot', { format: 'png', ...options })).data
   const save = (name, data) => {
     const file = join(output, name)
@@ -209,14 +155,7 @@ try {
   }
 
   await draw('icon.png', `<div class="icon">${image(readFileSync(join(web, 'public/ledger-512.png')).toString('base64'))}</div>`, 128)
-  await send('Browser.close').catch(() => {})
 } finally {
-  socket?.close()
-  if (browser && browser.exitCode === null) {
-    const ended = new Promise(done => browser.once('exit', done))
-    browser.kill()
-    await ended
-  }
+  await browser?.close()
   await vite.close()
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

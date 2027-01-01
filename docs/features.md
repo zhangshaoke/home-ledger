@@ -250,6 +250,7 @@ The desktop app can only be opened on its own computer. If your family should lo
 | 「修改登录密码」 (Change the login password) | Asks for the old password first. Afterwards you must log in again on your other devices, and your family is not affected |
 | 「家人登录」 (Family login) | Set, change or remove the password of your family |
 | 「连接 AI 工具（MCP）」 (Connect AI tools) | Create and revoke tokens, view and undo changes by AI |
+| 「记账核对」 (Check of the books) | Calculates the figures of the pages a second time with double entry, and shows when that was and the result. It runs at the start, after each import and every night, and changes no figure |
 
 「退出」 (Log out) at the top right of the page ends the current login.
 
