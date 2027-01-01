@@ -20,5 +20,5 @@ export default tableProvider({
   },
   identity: ({ text }) => [text.type],
   // The letters in front, such as [CW], are not explained anywhere in the file.
-  role: () => 'unknown',
+  role: ({ text: { type } }) => /\b(?:E-?)?(?:TFR|TRANSFER|TRNSFR)\b/i.test(type) ? 'person' : 'unknown',
 })

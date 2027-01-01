@@ -164,7 +164,7 @@
         "currency": "CAD",
         "postedAt": "2026-01-27"
       },
-      "role": "unknown",
+      "role": "person",
       "origin": {
         "provider": "bmo-debit-csv",
         "line": 14

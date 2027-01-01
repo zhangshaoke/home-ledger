@@ -58,6 +58,8 @@ function open(data: string) {
       const shown = await Promise.all(ledger.accounts.filter(item => item.kind !== 'clearing').map(item => ledger.accountSummary(item, day)))
       return Object.fromEntries(shown.map(({ id, currency, balance }) => [id.replace('bank:', ''), `${currency} ${balance.cents}`]))
     },
+    /** Works everything out again, as the start of a new version does. */
+    again: async () => { await db.$transaction(async tx => pipeline.run(tx, (await tx.transaction.findMany({ select: { id: true } })).map(row => row.id))) },
     january: async () => {
       const { income, expense } = (await new MetricsService(db).read()).totals({ from: '2026-01-01', to: '2026-01-31' })
       return { income, expense }
@@ -160,6 +162,116 @@ describe('an exchange between two own accounts', () => {
     expect((await books.transfers()).map(([currency, reason]) => [currency, reason])).toEqual([['CNY', null], ['USD', null]])
     expect(await books.accounts()).toEqual(before)
     expect(await books.january()).toMatchObject({ income: { cents: 0 }, expense: { cents: 0 } })
+  })
+})
+
+/** The file of HSBC. It never says that a payment is an exchange. */
+function hsbcRows(payments: [day: string, currency: string, cents: number, text: string][]) {
+  const balances: Record<string, number> = {}
+  const printed = (cents: number) => (cents / 100).toFixed(2)
+  return [hsbc.cells()[0], ...payments.map(([day, currency, cents, text]) =>
+    [day.split('-').reverse().join('/'), text, printed(cents), currency, printed(balances[currency] = (balances[currency] ?? 900_000) + cents), currency]).reverse()]
+}
+
+describe('an exchange that the bank does not name', () => {
+  const sold: [string, string, number, string] = ['2026-01-15', 'HKD', -200_000, 'ONLINE TRANSFER TO 90-876543-2']
+  const bought: [string, string, number, string] = ['2026-01-15', 'CNY', 180_000, 'ONLINE TRANSFER FROM 90-876543-2']
+  const asked = async () => (await books.pairs.list()).filter(item => item.id.startsWith('unresolved:exchange:'))
+  const kinds = async () => (await db.transaction.findMany({ orderBy: [{ effectiveAt: 'asc' }, { amountCents: 'asc' }, { currency: 'asc' }] })).map(row => `${row.kind} ${row.currency} ${row.amountCents}`)
+
+  test('is a question, and nothing changes before the answer', async () => {
+    await books.upload(hsbc, hsbcRows([sold, bought]))
+    const [item, ...more] = await asked()
+    expect(more).toEqual([])
+    expect(item).toMatchObject({ type: 'unresolved', detail: 'possible_exchange', month: '2026-01', actions: [{ id: 'exchange', input: 'none' }, { id: 'no_exchange', input: 'none' }] })
+    expect(item.title).toBe('2026-01-15 · 香港汇丰银行 5500 HKD 转出 HK$2,000.00 · 香港汇丰银行 5500 转入 ¥1,800.00')
+    expect(item.transactions.map(row => row.currency)).toEqual(['HKD', 'CNY'])
+    expect(await kinds()).toEqual(['income CNY 180000', 'expense HKD 200000'])
+    expect((await books.january()).income).toMatchObject({ cents: 180_000 })
+  })
+
+  test('is a transfer after a yes, each account keeps its money, and the same file again changes nothing', async () => {
+    const cells = hsbcRows([sold, bought])
+    await books.upload(hsbc, cells)
+    const before = await books.accounts()
+    await books.pairs.act((await asked())[0].id, { action: 'exchange' })
+    const check = async () => {
+      expect(await asked()).toEqual([])
+      expect(await books.pairs.list()).toEqual([])
+      expect(await books.transfers()).toEqual([
+        ['CNY', null, 'bank:香港汇丰银行:5500 CNY 180000', 'bank:香港汇丰银行:5500:HKD CNY -180000'],
+        ['HKD', null, 'bank:香港汇丰银行:5500 HKD 200000', 'bank:香港汇丰银行:5500:HKD HKD -200000'],
+      ])
+      expect(await books.january()).toMatchObject({ income: { cents: 0 }, expense: { cents: 0 } })
+      expect(await books.accounts()).toEqual(before)
+    }
+    await check()
+    // A longer file with the same rows, and everything worked out again.
+    await books.upload(hsbc, hsbcRows([sold, bought, ['2026-01-28', 'HKD', 100, 'INTEREST CREDIT']]))
+    expect((await books.transfers()).length).toBe(2)
+    await books.again()
+    expect((await books.transfers()).length).toBe(2)
+    expect(await books.january()).toMatchObject({ income: { cents: 0 }, expense: { cents: 0 } })
+    await expect(books.pairs.act('unresolved:exchange:gone', { action: 'exchange' })).rejects.toThrow('changed')
+  })
+
+  test('stays income and spending after a no, and is not asked again', async () => {
+    await books.upload(hsbc, hsbcRows([sold, bought]))
+    await books.pairs.act((await asked())[0].id, { action: 'no_exchange' })
+    await books.upload(hsbc, hsbcRows([sold, bought, ['2026-01-28', 'HKD', 100, 'INTEREST CREDIT']]))
+    expect(await asked()).toEqual([])
+    expect(await kinds()).toEqual(['income CNY 180000', 'expense HKD 200000', 'income HKD 100'])
+  })
+
+  test('another answer than these two is refused', async () => {
+    await books.upload(hsbc, hsbcRows([sold, bought]))
+    const [{ id }] = await asked()
+    for (const action of ['captured', 'not_charged', 'funding_account', 'confirm:x']) await expect(books.pairs.act(id, { action, value: 'bank:香港汇丰银行:5500' })).rejects.toThrow()
+    expect(await kinds()).toEqual(['income CNY 180000', 'expense HKD 200000'])
+  })
+
+  test('the other side can be a bank that names it', async () => {
+    await books.upload(cib, account(yuanWords, [['2026-01-14', -70_000, '购汇', '测试甲']]))
+    await books.upload(hsbc, hsbcRows([['2026-01-16', 'USD', 10_000, 'TEST PERSON HC1260100000000017']]))
+    const [item] = await asked()
+    expect(item.transactions.map(row => row.currency)).toEqual(['CNY', 'USD'])
+    await books.pairs.act(item.id, { action: 'exchange' })
+    expect(await books.transfers()).toEqual([
+      ['CNY', null, 'bank:兴业银行:1357 CNY -70000', 'bank:香港汇丰银行:5500:USD CNY 70000'],
+      ['USD', null, 'bank:兴业银行:1357 USD -10000', 'bank:香港汇丰银行:5500:USD USD 10000'],
+    ])
+    expect(await books.pairs.list()).toEqual([])
+  })
+
+  const other = (day: string, currency: string, cents: number, text: string): typeof sold => [day, currency, cents, text]
+  test.each([
+    ['the same direction', [sold, other('2026-01-15', 'CNY', -180_000, 'ONLINE TRANSFER TO 90-876543-2')]],
+    ['the same currency', [sold, other('2026-01-15', 'HKD', 180_000, 'ONLINE TRANSFER FROM 90-876543-2')]],
+    ['four days apart', [sold, other('2026-01-19', 'CNY', 180_000, 'ONLINE TRANSFER FROM 90-876543-2')]],
+    ['four days apart, the other way round', [sold, other('2026-01-11', 'CNY', 180_000, 'ONLINE TRANSFER FROM 90-876543-2')]],
+    ['a purchase', [other('2026-01-15', 'HKD', -200_000, 'POS PURCHASE EXAMPLE SHOP'), bought]],
+    ['a salary', [sold, other('2026-01-15', 'CNY', 180_000, 'SALARY PAYMENT EXAMPLE COMPANY')]],
+    ['a row without a known meaning', [sold, other('2026-01-15', 'CNY', 180_000, 'EXAMPLE CREDIT')]],
+    ['two possible partners', [sold, bought, other('2026-01-16', 'USD', 25_000, 'ONLINE TRANSFER FROM 90-876543-3')]],
+    ['two possible partners on the other side', [sold, bought, other('2026-01-13', 'USD', -25_000, 'ONLINE TRANSFER TO 90-876543-3')]],
+  ])('is not asked about: %s', async (_, rows) => {
+    await books.upload(hsbc, hsbcRows([...rows].sort(([a], [b]) => a < b ? -1 : 1)))
+    expect(await asked()).toEqual([])
+  })
+
+  test('three days apart is still asked, and a no makes room for the next partner', async () => {
+    await books.upload(hsbc, hsbcRows([['2026-01-12', 'CNY', 180_000, 'ONLINE TRANSFER FROM 90-876543-2'], sold]))
+    const [first] = await asked()
+    await books.pairs.act(first.id, { action: 'no_exchange' })
+    await books.upload(hsbc, hsbcRows([['2026-01-17', 'USD', 25_000, 'ONLINE TRANSFER FROM 90-876543-3']]))
+    expect((await asked()).map(item => item.transactions.map(row => row.currency))).toEqual([['HKD', 'USD']])
+  })
+
+  test('a hidden row is not shown in a question', async () => {
+    await books.upload(hsbc, hsbcRows([sold, bought]))
+    const row = await db.transaction.findFirstOrThrow({ where: { currency: 'HKD' } })
+    await db.hiddenTransaction.create({ data: { transactionId: row.id, hiddenAt: new Date() } })
+    expect(await asked()).toEqual([])
   })
 })
 

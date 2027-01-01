@@ -13,9 +13,11 @@ import { isCard } from '../categories/privacy'
 import { hiddenIds } from '../hidden/hidden'
 import { saveCorrection } from '../matching/corrections'
 import { printedDigits } from '../matching/counterparts'
+import { answerExchange, exchanges, possibleExchange } from '../matching/exchange'
 import { ambiguousReason, type Matching, matchWrite } from '../matching/matching'
 
 const action = (id: string, label: string, input: InboxAction['input']): InboxAction => ({ id, label, input, suggestion: null })
+const exchangeId = 'exchange:'
 const groupId = (group: Event[]) => digest(JSON.stringify(group.map(event => event.id)))
 
 async function unresolvedGroups(tx: Prisma.TransactionClient, hidden: Set<string>) {
@@ -80,17 +82,19 @@ export class MatchingContributor implements InboxContributor {
   ) {}
 
   async list(): Promise<InboxItem[]> {
-    const { batches, groups, unresolved, digits, people } = await this.db.$transaction(async tx => {
+    const { batches, groups, unresolved, exchanged, digits, people } = await this.db.$transaction(async tx => {
       const hidden = await hiddenIds(tx)
       const unresolved = await unresolvedGroups(tx, hidden)
       return {
       batches: await tx.importBatch.findMany({ where: { status: 'waiting_password' }, select: { id: true, filename: true, createdAt: true } }),
       groups: await this.matching.groups(tx, hidden),
+      exchanged: await exchanges(tx, hidden),
       unresolved, digits: await printedDigits(tx, unresolved.flatMap(({ group }) => isOwnTransfer(group[0]) ? [group[0].id] : [])),
       people: new Map((await withPeople(tx, await tx.account.findMany())).map(account => [account.id, account.person])),
       }
     }, { timeout: 30_000 })
-    const ids = [...new Set([...groups.flatMap(group => group.map(event => event.id)), ...unresolved.flatMap(({ group }) => group.map(row => row.id))])]
+    const ids = [...new Set([...groups.flatMap(group => group.map(event => event.id)), ...unresolved.flatMap(({ group }) => group.map(row => row.id)),
+      ...exchanged.flatMap(({ sides }) => sides.map(({ row }) => row.id))])]
     const entries = new Map<string, TransactionView>()
     for (let i = 0; i < ids.length; i += 100) {
       for (const entry of await this.views.byIds(ids.slice(i, i + 100))) entries.set(entry.id, entry)
@@ -113,6 +117,16 @@ export class MatchingContributor implements InboxContributor {
             action(`confirm:${anchor.id}`, '确认匹配', 'transaction'),
             ...group.filter(event => event.id !== anchor.id).map(event => action(`confirm:${event.id}`, `从 ${event.counterparty || event.description} 确认匹配`, 'transaction')),
           ],
+        }
+      }),
+      ...exchanged.map(({ key, sides }) => {
+        const latest = sides.map(({ row }) => row.effectiveAt).sort().at(-1)!
+        return {
+          id: `unresolved:${exchangeId}${key}`, type: 'unresolved' as const, detail: possibleExchange,
+          title: [sides[0].row.effectiveAt.slice(0, 10), ...sides.map(({ row, leg }) =>
+            `${accountLabel({ name: leg.account.name, person: people.get(leg.accountId) })} ${leg.amountCents > 0n ? '转入' : '转出'} ${format(row.amountCents, row.currency)}`)].join(' · '),
+          month: latest.slice(0, 7), createdAt: latest, transactions: sides.flatMap(({ row }) => entries.get(row.id) ?? []),
+          batchId: null, accountId: null, actions: [action('exchange', '是自己换汇，不算收支', 'none'), action('no_exchange', '不是', 'none')],
         }
       }),
       ...unresolved.map(({ key, group }) => {
@@ -158,6 +172,15 @@ export class MatchingContributor implements InboxContributor {
       return
     }
     if (type !== 'unresolved' || !key) throw new NotFoundException()
+    if (key.startsWith(exchangeId)) {
+      if (!['exchange', 'no_exchange'].includes(input.action)) throw new BadRequestException('Invalid unresolved action')
+      await matchWrite(this.db, this.pipeline, async tx => {
+        const pair = (await exchanges(tx, await hiddenIds(tx))).find(pair => pair.key === key.slice(exchangeId.length))
+        if (!pair) throw new ConflictException('The match candidates changed')
+        return answerExchange(tx, pair.sides.map(({ row }) => row.id), input.action === 'exchange')
+      })
+      return
+    }
     await matchWrite(this.db, this.pipeline, async tx => {
       const group = (await unresolvedGroups(tx, await hiddenIds(tx))).find(candidate => candidate.key === key)?.group
       if (!group) throw new ConflictException('The match candidates changed')
