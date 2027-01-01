@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { findings } from './check-public.mjs'
-import { fits } from './notices.mjs'
+import { fits, notices, taken } from './notices.mjs'
 
 const folder = t => {
   const path = mkdtempSync(join(tmpdir(), 'ledger-scripts-'))
@@ -16,6 +16,26 @@ const folder = t => {
 test('knows which licenses fit', () => {
   for (const name of ['MIT', '(MIT OR GPL-3.0-or-later)', 'MIT and ISC', '(MIT AND Zlib)', 'GPL-2.0 OR (MIT AND ISC)']) assert.equal(fits(name), true, name)
   for (const name of ['GPL-3.0', 'EPL-2.0', 'unknown', 'MIT AND GPL-2.0', 'SEE LICENSE IN LICENSE.md', 'MIT ISC']) assert.equal(fits(name), false, name)
+})
+
+test('names every project that something was taken from', () => {
+  const texts = taken()
+  const { text } = notices({ texts })
+  const providers = join(import.meta.dirname, '../apps/api/src/ingest/providers')
+  for (const folder of readdirSync(providers, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== 'generated')) {
+    const code = readFileSync(join(providers, folder.name, 'provider.ts'), 'utf8')
+    for (const [, file] of code.matchAll(/third-party\/([\w-]+)\.txt/g)) assert.ok(existsSync(join(import.meta.dirname, '../third-party', file + '.txt')), folder.name)
+    if (/double-entry-generator/.test(code)) assert.match(code, /third-party\/double-entry-generator\.txt/, folder.name)
+  }
+  assert.match(text, /^double-entry-generator$/m)
+  assert.match(text, /Apache License\s+Version 2\.0/)
+})
+
+test('locks the content of every package that does not come from the registry', () => {
+  const entries = readFileSync(join(import.meta.dirname, '../pnpm-lock.yaml'), 'utf8').match(/^ {4}resolution: .*$/gm)
+  assert.ok(entries.length > 500)
+  assert.deepEqual(entries.filter(line => !/integrity: sha512-[\w+/]{86}==/.test(line)), [])
+  assert.equal(entries.filter(line => line.includes('tarball: https://cdn.sheetjs.com/')).length, 1)
 })
 
 // Put together here, so that this file passes the check itself.
