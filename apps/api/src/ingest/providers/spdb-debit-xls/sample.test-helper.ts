@@ -48,6 +48,7 @@ export default {
     'another kind of account': whole.map(row => row.map(cell => cell === '借记卡' ? '示例账户' : cell)),
     'an unreadable account number': whole.map((row, i) => i ? row : put(row, 1, '6217****12x0')),
     'an unreadable period': whole.map((row, i) => i ? row : put(row, 5, '202601-202602')),
+    'a period with one digit more': whole.map((row, i) => i ? row : put(row, 5, '20260101-202601311')),
     'a day outside of the period': whole.map((row, i) => i ? row : put(row, 5, '20260110-20260131')),
     'money in and out in one row': change(4, '1.00'),
     'no amount at all': change(3, ''),

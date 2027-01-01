@@ -237,7 +237,7 @@
       "status": "posted",
       "method": "1357",
       "counterparty": "测试乙",
-      "description": "汇款汇入 示例银行 示例备注",
+      "description": "汇款汇入 示例银行 示例备注 本人",
       "direction": "收入",
       "cents": 20000,
       "fee": 0,

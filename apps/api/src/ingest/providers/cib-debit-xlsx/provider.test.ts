@@ -37,6 +37,12 @@ test('a file without an account number, period or day of the download is read', 
   expect(provider!.spans).toMatchObject([{ from: '2026-01-02', to: '2026-01-28' }])
 })
 
+test('without the name of the owner, a row without a partner is not one of the owner', async () => {
+  const { rows } = await read(sample.file, sample.write(whole.filter(row => row[0] !== '账户户名')))
+  expect(rows.find(row => row.type === '理财申购')!.counterparty).toBe('')
+  expect(rows.some(row => row.counterparty === '本人')).toBe(false)
+})
+
 test('the whole printed period is complete, because the file was made later', async () => {
   const { provider } = await read(sample.file, sample.write(whole))
   expect(provider!.spans).toMatchObject([{ wholeFrom: '2026-01-01', wholeTo: '2026-01-31' }])
