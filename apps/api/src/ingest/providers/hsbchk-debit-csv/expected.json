@@ -1,0 +1,419 @@
+{
+  "source": "hsbchk_debit",
+  "exportedAt": "2026-01-28",
+  "rows": [
+    {
+      "providerId": "8b17ba6f300e491494aa3e4e8618a0a3dcc9457c9277d06702a50a6abfe837b0",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "SALARY PAYMENT EXAMPLE COMPANY LTD",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "SALARY PAYMENT EXAMPLE COMPANY LTD",
+      "direction": "收入",
+      "cents": 1250000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-02"
+      },
+      "balance": 1611217,
+      "role": "salary",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 17
+      }
+    },
+    {
+      "providerId": "d12cd4e03a6e2a3be8cd73ad21760bdd5d9681a49b48b52e7902657179426b9c",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03",
+      "type": "POS PURCHASE EXAMPLE SUPERMARKET",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "POS PURCHASE EXAMPLE SUPERMARKET",
+      "direction": "支出",
+      "cents": 7550,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-03"
+      },
+      "balance": 1603667,
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 16
+      }
+    },
+    {
+      "providerId": "4b7974530573f581497b8170f077e6ce773784e01be3a8f366b570f7e634f8ec",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03",
+      "type": "POS PURCHASE EXAMPLE SUPERMARKET",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "POS PURCHASE EXAMPLE SUPERMARKET",
+      "direction": "支出",
+      "cents": 7550,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-03"
+      },
+      "balance": 1596117,
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 15
+      }
+    },
+    {
+      "providerId": "6a4edafac68d620ba1032f36007f01f5fc1b1bfa28feb100c3804b177b2717c7",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "FUND TRANSFER FROM ****43-1 TEST PERSON",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "FUND TRANSFER FROM ****43-1 TEST PERSON",
+      "direction": "收入",
+      "cents": 300000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "balance": 300000,
+      "role": "person",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 14
+      }
+    },
+    {
+      "providerId": "a9f2ace2a93cd90bce34681a18bac509eb88b15c11ee0e0e71b5686b8ca914ec",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-07",
+      "type": "ATM WITHDRAWAL EXAMPLE BRANCH",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "ATM WITHDRAWAL EXAMPLE BRANCH",
+      "direction": "支出",
+      "cents": 100000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-07"
+      },
+      "balance": 1496117,
+      "role": "unknown",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 13
+      }
+    },
+    {
+      "providerId": "65ac685630d874317b74899ff24a6aceb66079c189317aa3219c02a9d96582c4",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08",
+      "type": "POS PURCHASE EXAMPLE SUPERMARKET",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "POS PURCHASE EXAMPLE SUPERMARKET",
+      "direction": "支出",
+      "cents": 7550,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "balance": 292450,
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "a560d09bf51a0b277f3ab43f6c8fa56eaf3950140f6dd764f7a5f744b0c3ab2e",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12",
+      "type": "FUND TRANSFER FROM ****43-1 TEST PERSON",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "FUND TRANSFER FROM ****43-1 TEST PERSON",
+      "direction": "收入",
+      "cents": 50000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-12"
+      },
+      "balance": 1546117,
+      "role": "person",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "4a8f533e8347d28fd5cf7c648431723b861d9c25a13798820dc457f31ab26cd6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15",
+      "type": "ONLINE TRANSFER TO ****43-2",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "ONLINE TRANSFER TO ****43-2",
+      "direction": "支出",
+      "cents": 200000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-15"
+      },
+      "balance": 1346117,
+      "role": "person",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "ab0a1351270fca7728a105d84e6355946028dd384c5ed007c251735467caacd3",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15",
+      "type": "ONLINE TRANSFER FROM ****43-2",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "ONLINE TRANSFER FROM ****43-2",
+      "direction": "收入",
+      "cents": 20000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-15"
+      },
+      "balance": 19850,
+      "role": "person",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "23132cbfc0abcec09275f715fea94c19322467251fbea9a4b6b7c5847a2836b9",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-19",
+      "type": "POS REFUND EXAMPLE SUPERMARKET",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "POS REFUND EXAMPLE SUPERMARKET",
+      "direction": "收入",
+      "cents": 7550,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-19"
+      },
+      "balance": 1353667,
+      "role": "unknown",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "3c41d608a67f9136f435771f4dcc2b1e798d4f5609f3fdd1f87e5a67665230d0",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-20",
+      "type": "BILL PAYMENT ELECTRICITY",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "BILL PAYMENT ELECTRICITY",
+      "direction": "支出",
+      "cents": 35000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-20"
+      },
+      "balance": 1318667,
+      "role": "unknown",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "aa752b2137b755dbfd079943ff8413b99c4da5fab602401325c7c6a927bcc55c",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-22",
+      "type": "TEST PERSON HC****7 22JAN",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "TEST PERSON HC****7 22JAN",
+      "direction": "支出",
+      "cents": 4000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-22"
+      },
+      "balance": 15850,
+      "role": "unknown",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "dc72c641df880ccd9851a48952ee1da9ab2e5f379734fa66b8e125383f9aa519",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-26",
+      "type": "MOBILE WITHDRAWAL (26JAN26)",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "MOBILE WITHDRAWAL (26JAN26)",
+      "direction": "支出",
+      "cents": 12000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-26"
+      },
+      "balance": 280450,
+      "role": "unknown",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "31e18767af0c6df240a9f3f70454ba3ba449c4f05627e839535a5675a0aa8bed",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-27",
+      "type": "INTEREST CREDIT",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "INTEREST CREDIT",
+      "direction": "收入",
+      "cents": 45,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "USD",
+        "postedAt": "2026-01-27"
+      },
+      "balance": 15895,
+      "role": "interest",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "f1b1c727fa70b2ab32c14683df41194be9aeede0cbc3d656d40de84988751fd7",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-28",
+      "type": "INTEREST CREDIT",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "INTEREST CREDIT",
+      "direction": "收入",
+      "cents": 545,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-28"
+      },
+      "balance": 1319212,
+      "role": "interest",
+      "origin": {
+        "provider": "hsbchk-debit-csv",
+        "line": 2
+      }
+    }
+  ],
+  "parsed": 15,
+  "skipped": 1,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "hsbchk-debit-csv",
+    "source": "hsbchk_debit",
+    "spans": [
+      {
+        "account": "",
+        "currency": "HKD",
+        "by": "paid",
+        "from": "2026-01-02",
+        "to": "2026-01-28",
+        "wholeFrom": "2026-01-03",
+        "wholeTo": "2026-01-27"
+      },
+      {
+        "account": "",
+        "currency": "USD",
+        "by": "paid",
+        "from": "2026-01-15",
+        "to": "2026-01-27",
+        "wholeFrom": "2026-01-16",
+        "wholeTo": "2026-01-26"
+      },
+      {
+        "account": "",
+        "currency": "CNY",
+        "by": "paid",
+        "from": "2026-01-05",
+        "to": "2026-01-26",
+        "wholeFrom": "2026-01-06",
+        "wholeTo": "2026-01-25"
+      }
+    ]
+  }
+}

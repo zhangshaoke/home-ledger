@@ -1,0 +1,299 @@
+{
+  "source": "hsbchk_credit",
+  "exportedAt": "2026-01-27",
+  "rows": [
+    {
+      "providerId": "f9bc3ca3d37971d363b486f69739abd635fa6395e3c6aaebfb4f61b14f39c227",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "SALES:",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE BURGERS",
+      "description": "SALES:",
+      "direction": "支出",
+      "cents": 2790,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 14
+      }
+    },
+    {
+      "providerId": "5963769b18ca2de70ec2fcd050d815699533621dddc497da2bbec6b341d5dc00",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "SALES:",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE BURGERS",
+      "description": "SALES:",
+      "direction": "支出",
+      "cents": 2790,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 13
+      }
+    },
+    {
+      "providerId": "295ec47951e6a3871d00d731838ade5b3b6bcb5c3614a45c47c8af671a8d7fec",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "SALES:",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE BURGERS",
+      "description": "SALES:",
+      "direction": "支出",
+      "cents": 2790,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-03"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "abf4e19a24f3fa56ea46d7b131159c0dd2d0dbd4f20244b5a01640eba9a4fae1",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05",
+      "type": "QR",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE CATERING CO.,LTD.",
+      "description": "QR",
+      "direction": "支出",
+      "cents": 109914,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-07"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "a830541aeee0379afc32db12aedb8e040420af1079d2fb4e1249bbba6938e89a",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08",
+      "type": "APPLEPAY",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE METRO",
+      "description": "APPLEPAY",
+      "direction": "支出",
+      "cents": 101,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-09"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "030b41e310a73d6483283f1eee1f9f61136da65e99aef885bcfaca2c3e195f4b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-10",
+      "type": "PAYMENT - THANK YOU",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "PAYMENT - THANK YOU",
+      "direction": "收入",
+      "cents": 326616,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-10"
+      },
+      "role": "other-repayment",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "f8488a5f2e5d129dcc81255d3cf81b0e2d56892e0d71a492f7b805d0b908daff",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-10",
+      "type": "PAYMENT - THANK YOU",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "PAYMENT - THANK YOU",
+      "direction": "收入",
+      "cents": 50000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-10"
+      },
+      "role": "other-repayment",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "08b65928e660d547dba170d8b9ffffbbca90123a47ee481f37beeb3682518125",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-13",
+      "type": "RETURN:",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE PLATFORM",
+      "description": "RETURN:",
+      "direction": "收入",
+      "cents": 2500,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-14"
+      },
+      "role": "refund",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "9fb9e9cb0a7b03351c4e463a7ed56ee2943a8d54a8a7a44f2b0f4bbbcb5fdf0c",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-19",
+      "type": "EXAMPLE CASH REBATE",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "EXAMPLE CASH REBATE",
+      "direction": "收入",
+      "cents": 1000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-20"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "dbed5c923a0aeefd9ddc9c85de69febfa7c7760e13f00139a2cd85ef721344b2",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-22",
+      "type": "EXAMPLE ANNUAL CHARGE",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "EXAMPLE ANNUAL CHARGE",
+      "direction": "支出",
+      "cents": 30000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-23"
+      },
+      "role": "unknown",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "87487b68df3bcdbb5ca162310f4221d21e11c7a688f455646aec29012431dbed",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-26",
+      "type": "SALES:",
+      "status": "posted",
+      "method": "",
+      "counterparty": "EXAMPLE RESTAURANT",
+      "description": "SALES:",
+      "direction": "支出",
+      "cents": 17950,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "HKD",
+        "postedAt": "2026-01-27"
+      },
+      "role": "purchase",
+      "origin": {
+        "provider": "hsbchk-credit-csv",
+        "line": 3
+      }
+    }
+  ],
+  "parsed": 11,
+  "skipped": 2,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "hsbchk-credit-csv",
+    "source": "hsbchk_credit",
+    "spans": [
+      {
+        "account": "",
+        "currency": "HKD",
+        "by": "posted",
+        "from": "2026-01-03",
+        "to": "2026-01-27",
+        "wholeFrom": "2026-01-04",
+        "wholeTo": "2026-01-26"
+      },
+      {
+        "account": "",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-03",
+        "to": "2026-01-14",
+        "wholeFrom": "2026-01-04",
+        "wholeTo": "2026-01-13"
+      }
+    ]
+  }
+}
