@@ -100,7 +100,7 @@ export const contract = {
     netWorth: shape({
       total: amount, change: amount, changeRate: rate, yearChange: amount, assets: amount, liabilities: amount,
       cash: amount, investments: amount, series: list(point), bridge: shape({
-        opening: amount, income: amount, expense: amount, investmentReturn: amount, adjustments: amount, unrecorded: amount, unexplained: amount, closing: amount,
+        opening: amount, income: amount, expense: amount, investmentReturn: amount, adjustments: amount, unrecorded: amount, named: list(shape({ key: oneOf('timing', 'unknown_account', 'by_hand', 'not_yet', 'open'), value: amount })), unexplained: amount, closing: amount,
       }),
     }),
     income: shape({ ...kpi, reimbursementCents: int }), expense: shape({ ...kpi, count: int, dailyAverageCents: maybeCents }),

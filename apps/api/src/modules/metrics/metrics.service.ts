@@ -46,7 +46,7 @@ export class MetricsService {
     const [books, unmatchedMonths] = await Promise.all([
       '$transaction' in this.db ? this.db.$transaction(load, { timeout: 30_000 }) : load(this.db), this.ports.unmatchedMonths?.() ?? [],
     ])
-    return new JournalLedger(books, { unmatchedMonths, investments: Boolean(this.ports.investments), moved: ['balances', 'totals'] })
+    return new JournalLedger(books, { unmatchedMonths, investments: Boolean(this.ports.investments), moved: ['balances', 'totals', 'net_worth'] })
   }
 
   private async sums() {
@@ -106,7 +106,8 @@ export class MetricsService {
       transactionViews(this.db, shown.slice(0, 10).map(row => row.id)),
     ])
     const change = difference(closing.total, opening.total)
-    const explained = [opening.total, totals.income, amount(-totals.expense.cents!, ...totals.expense.reasons), returns, adjustments, unrecorded]
+    const named = ledger instanceof JournalLedger ? ledger.parts(range) : []
+    const explained = [opening.total, totals.income, amount(-totals.expense.cents!, ...totals.expense.reasons), returns, adjustments, unrecorded, ...named.map(({ value }) => value)]
     const unexplained = explained.some(value => value.cents === null) ? amount(null, ...change.reasons, ...explained.flatMap(value => value.reasons))
       : difference(closing.total, combined(explained))
     const currentSpending = ledger.categoryTotals(range, 'expense')
@@ -131,7 +132,7 @@ export class MetricsService {
       period, month, from: range.from, to: range.to, lastImportAt: lastImport?.completedAt?.toISOString() ?? null, inboxCount,
       netWorth: {
         assets, liabilities, cash, investments, total, change, changeRate: closing.total.partial || opening.total.partial ? null : changeRate(closing.total.cents, opening.total.cents), yearChange: difference(closing.total, lastYear.total), series,
-        bridge: { opening: opening.total, closing: closing.total, income: totals.income, expense: totals.expense, investmentReturn: returns, adjustments, unrecorded, unexplained },
+        bridge: { opening: opening.total, closing: closing.total, income: totals.income, expense: totals.expense, investmentReturn: returns, adjustments, unrecorded, named, unexplained },
       },
       income: { ...kpi('income'), reimbursementCents: totals.reimbursement },
       expense: { ...kpi('expense'), count: totals.count, dailyAverageCents: ledger.average(totals.expense, range) },

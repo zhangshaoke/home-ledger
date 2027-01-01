@@ -1,4 +1,4 @@
-import type { CategoryKind } from '@ledger/shared'
+import type { BridgePart, CategoryKind } from '@ledger/shared'
 import type { BalanceSnapshot } from '../../generated/client'
 import type { InvestmentSource } from '../../ports'
 import { shiftDay } from '../investments/dates'
@@ -135,7 +135,7 @@ export class JournalHoldings implements InvestmentSource {
 /** not_yet: the side of a transfer that is on its way on a day that has not come. */
 type Name = Equity | 'not_yet'
 /** Where a bridge of net worth stands that is neither income, spending, return, balance nor a transfer out of the books. */
-export const named: Name[] = ['timing', 'unknown_account', 'by_hand', 'not_yet']
+export const named = ['timing', 'unknown_account', 'by_hand', 'not_yet'] as const satisfies BridgePart[]
 
 /** The groups of figures that move to the journal one after the other. */
 const readers = ['balances', 'totals', 'net_worth', 'investments'] as const
@@ -185,9 +185,14 @@ export class JournalLedger extends LedgerMetrics {
   }
 
   /** What the named places of the other side took in a period, as a part of the change of net worth. */
-  other(range: Range, ids: Name[], today = '9999') {
+  other(range: Range, ids: readonly Name[], today = '9999') {
     return -ids.reduce((total, id) => total + (this.lines.get(`equity ${id} CNY`) ?? [])
       .reduce((sum, line) => within(line.at, range) && line.at.slice(0, 10) <= today ? sum + line.cents : sum, 0n), 0n)
+  }
+
+  /** The parts of a bridge that the old sums call unexplained. */
+  parts(range: Range) {
+    return [...named, 'open' as const].map(key => ({ key, value: amount(cents(this.other(range, [key]))) })).filter(({ value }) => value.cents !== 0)
   }
 
   override counted(range: Range, kind: CategoryKind) {

@@ -632,8 +632,9 @@ it('agrees with independent chronological replay on 256 seeded SQLite ledgers', 
       for (const [from, to] of [['2025-12-31', '2026-01-31'], ['2026-01-31', '2026-02-28']]) {
         const month = to.slice(0, 7)
         const result = await service.overview('month', month)
-        const actual = result.netWorth.bridge
+        const { named, ...actual } = result.netWorth.bridge
         const expected = bridge(s, from, to)
+        expect(named).toEqual([])
         expect(Object.fromEntries(Object.entries(actual).map(([key, value]) => [key, value.cents]))).toEqual(expected)
         const balances = (await service.accounts(month)).groups.find(group => group.group === 'bank')!.accounts
         const ledger = replay(s, to)

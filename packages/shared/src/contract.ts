@@ -13,6 +13,12 @@ export type PartialReason =
   | 'unresolved_rows' | 'unmatched_candidates' | 'unverified_account'
   | 'missing_price' | 'foreign_liability' | 'foreign_unbilled' | 'investments_missing' | 'unlinked_trade'
 
+/**
+ * timing: a payment whose two dates lie in two periods. unknown_account: its own account is unknown.
+ * by_hand: rows of an account that only shows what the owner enters. not_yet: a transfer of a later day. open: what an entry lacks.
+ */
+export type BridgePart = 'timing' | 'unknown_account' | 'by_hand' | 'not_yet' | 'open'
+
 /** month is YYYY-MM, date is YYYY-MM-DD, both in Asia/Shanghai. Rates are fractions: 0.63 is 63%. */
 export interface MonthPoint { month: string; value: Amount }
 export interface Kpi { value: Amount; changeRate: number | null; series: MonthPoint[] }
@@ -110,6 +116,8 @@ export interface Overview {
       adjustments: Amount
       /** transfers to and from accounts that are not in the books */
       unrecorded: Amount
+      /** what moved net worth beside all of these, by its name. Empty while the figures come from the old sums. */
+      named: { key: BridgePart; value: Amount }[]
       unexplained: Amount
       closing: Amount
     }

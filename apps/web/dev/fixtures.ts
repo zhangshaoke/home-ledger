@@ -119,7 +119,7 @@ export const overview: Overview = {
   netWorth: { total: amount(128456000), change: amount(2752800), changeRate: .0219, yearChange: amount(27238000),
     assets: amount(129484600), liabilities: amount(-1028600), cash: amount(85776000), investments: amount(42680000), series: series(worth),
     bridge: { opening: amount(125703200), income: amount(3860000), expense: amount(-1428600), investmentReturn: amount(321400),
-      adjustments: amount(0), unrecorded: amount(0), unexplained: amount(0), closing: amount(128456000) } },
+      adjustments: amount(0), unrecorded: amount(0), named: [], unexplained: amount(0), closing: amount(128456000) } },
   income: { ...kpi(38600), reimbursementCents: 260000 },
   expense: { ...kpi(14286, .091), dailyAverageCents: 47600, count: 126 },
   surplus: { ...kpi(24314, .062), yearToDate: amount(25130000) },
@@ -201,7 +201,7 @@ export const inbox: InboxItem[] = inboxExamples.map((item, i) => ({
   batchId: item.type === 'password' ? 'batch-locked' : null, accountId: null,
   actions: item.input ? [{ id: item.type, input: item.input, label: item.label!, suggestion: item.suggestion ?? null }, ...(item.type === 'login' ? ['小林'].map((label, n) => ({ id: 'login:' + n, input: 'none' as const, label, suggestion: null })) : [])] : [],
 }))
-export const booksCheck: BooksCheck = { last: { checkedAt: '2026-11-23T19:30:00Z', version: '1.0.1', failed: false, figures: 4210, differences: [] } }
+export const booksCheck: BooksCheck = { source: 'journal', last: { checkedAt: '2026-11-23T19:30:00Z', version: '1.0.1', failed: false, figures: 4210, differences: [] } }
 export const settings: Settings = { savingsTarget: .5, aiConfigured: true, aiKeySource: 'env', aiEnabled: false, chatEnabled: false, people: [{ id: 1, name: '我' }, { id: 2, name: '小林' }], province: '浙江', petrolProvince: null }
 
 const distributionAt = (month: string, ready: number): Advice['distribution'][number] => {

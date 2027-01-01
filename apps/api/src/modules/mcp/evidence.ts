@@ -67,7 +67,9 @@ export async function paymentRows(db: LedgerServices['db'], ledger: LedgerMetric
   return new Map(entries.map(entry => [entry.id, { entry, row: paymentRow(entry, evidence.get(entry.id)!, own, ledger) }]))
 }
 
-type Line = 'purchases' | 'fees' | 'refunds' | 'income' | 'repayments' | 'transfers_in' | 'transfers_out'
+/** In the order of an answer. */
+const movementKinds = ['purchases', 'fees', 'refunds', 'income', 'repayments', 'transfers_in', 'transfers_out'] as const
+type Line = typeof movementKinds[number]
 
 /** What only facts can tell about balances, bills, files and single payments. No tool here says what is wrong. */
 export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices): LedgerTool[] {
@@ -118,9 +120,9 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
         account: { id: account.id, name: plain(accountLabel(account)), currency: account.currency, mode: account.mode }, date,
         anchor: anchor && { type: typeOf(anchor.id), date: anchor.effectiveAt.slice(0, 10), balance: yuan(Number(anchor.balanceCents)) },
         direction: anchor ? backwards ? 'backwards' : 'forwards' : null,
-        movements: [...lines].map(([kind, { rows, cents }]) => ({ kind, count: rows.size, sum: yuan(Number(cents)) })),
+        movements: [...lines].sort(([a], [b]) => movementKinds.indexOf(a) - movementKinds.indexOf(b)).map(([kind, { rows, cents }]) => ({ kind, count: rows.size, sum: yuan(Number(cents)) })),
         sum_of_movements: yuan(Number(total)),
-        foreign_not_billed: [...foreign].map(([currency, { rows, cents }]) => ({ currency, count: rows.size, sum: yuan(Number(cents)) })),
+        foreign_not_billed: [...foreign].sort(([a], [b]) => a < b ? -1 : 1).map(([currency, { rows, cents }]) => ({ currency, count: rows.size, sum: yuan(Number(cents)) })),
         balance: gaps.amount('balance', balance),
         known_balances: known.slice(-maxBills).reverse().map(snapshot => {
           const { computedCents, differenceCents } = ledger.snapshotCheck(account, snapshot)
