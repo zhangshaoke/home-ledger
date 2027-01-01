@@ -137,6 +137,9 @@ type Name = Equity | 'not_yet'
 /** Where a bridge of net worth stands that is neither income, spending, return, balance nor a transfer out of the books. */
 export const named: Name[] = ['timing', 'unknown_account', 'by_hand', 'not_yet']
 
+/** Transfers to and from accounts that are not in the books, or that do not show them. */
+const outOfBooks: Equity[] = ['left', 'loan_principal', 'by_hand_transfer']
+
 /** The figures of the page, read from the journal. What is unknown, hidden or partial is said as before, above the journal. */
 export class JournalLedger extends LedgerMetrics {
   readonly entries: Entry[]
@@ -146,7 +149,7 @@ export class JournalLedger extends LedgerMetrics {
   private readonly gaps = new Map<string, bigint>()
   private readonly categories: Record<'income' | 'expense', Counted[]> = { income: [], expense: [] }
 
-  constructor(private readonly books: Books, unmatchedMonths: string[] = [], entries = journal(books)) {
+  constructor(books: Books, unmatchedMonths: string[] = [], entries = journal(books)) {
     super(books.rows, books.legs, books.accounts, books.snapshots, new Set(linkedOf(books.links)), clearingOf(books), new JournalHoldings(entries, books), unmatchedMonths)
     this.entries = entries
     const rows = new Map<string, Row>(books.rows.map(row => [row.id, row]))
@@ -161,7 +164,8 @@ export class JournalLedger extends LedgerMetrics {
           if (line.currency !== 'CNY') continue
           if (['trade', 'trade_cash', 'funds'].includes(entry.kind) || entry.day <= books.today) transit.push(line)
           else push(this.lines, 'equity not_yet CNY', line)
-        } else push(this.lines, keyOf(line), line)
+        // Nor has a transfer out of the books.
+        } else push(this.lines, line.book === 'equity' && outOfBooks.includes(line.id) && entry.day > books.today ? `equity not_yet ${line.currency}` : keyOf(line), line)
         if (line.book === 'account' && entry.origin.type === 'transaction') push(this.moves, line.id, { accountId: line.id, transactionId: entry.origin.id, date: line.at, cents: line.cents, currency: line.currency })
         if (line.book === 'account' && entry.kind === 'difference') this.gaps.set(entry.origin.id, line.cents)
       }
@@ -176,9 +180,9 @@ export class JournalLedger extends LedgerMetrics {
   }
 
   /** What the named places of the other side took in a period, as a part of the change of net worth. */
-  other(range: Range, ids: Name[], today = '9999') {
+  other(range: Range, ids: Name[]) {
     return -ids.reduce((total, id) => total + (this.lines.get(`equity ${id} CNY`) ?? [])
-      .reduce((sum, line) => within(line.at, range) && line.at.slice(0, 10) <= today ? sum + line.cents : sum, 0n), 0n)
+      .reduce((sum, line) => within(line.at, range) ? sum + line.cents : sum, 0n), 0n)
   }
 
   override counted(range: Range, kind: CategoryKind) {
@@ -190,5 +194,5 @@ export class JournalLedger extends LedgerMetrics {
   protected override held(account: Account, date: string) { return this.until(`account ${account.id} ${account.currency}`, endOf(date)) }
   protected override gap(_account: Account, snapshot: BalanceSnapshot) { return this.gaps.get(snapshot.id) ?? 0n }
   protected override onTheWay(date: string) { return this.until('transit', endOf(date)) }
-  override unrecorded(range: Range) { return amount(cents(this.other(range, ['left', 'loan_principal', 'by_hand_transfer'], this.books.today))) }
+  override unrecorded(range: Range) { return amount(cents(this.other(range, outOfBooks))) }
 }
