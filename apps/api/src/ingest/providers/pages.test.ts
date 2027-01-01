@@ -56,6 +56,16 @@ test('two cells in one piece are taken apart when it crosses the border of its c
   expect(readTable(glued, centre).rows).toEqual([['20260102', '-------', '示例附言'], ['20260103', '2.00', '甲 乙']])
 })
 
+test('on the left, the next cell begins at the word that stands at the beginning of its name', () => {
+  // 说明 begins at 200. The first piece has the amount, a word and the text, the second only a text with a space.
+  const glued = [...names, at(20, 680, '20260102'), at(100, 680, '一二 三四五六七八九十 示例附言', 136), at(20, 660, '20260103'), at(100, 660, '2.00'), at(200, 660, '甲 乙')]
+  expect(readTable(glued, left).rows).toEqual([['20260102', '一二 三四五六七八九十', '示例附言'], ['20260103', '2.00', '甲 乙']])
+  // All three cells in one piece.
+  expect(readTable([...names, at(20, 680, '20260102            1.00                     甲', 188)], left).rows).toEqual([['20260102', '1.00', '甲']])
+  // No word begins there, so nobody knows where the cell ends.
+  fails([...names, at(20, 680, '20260102'), at(100, 680, '一二三四五六七八九十一二 三四五六', 140)])
+})
+
 test('words of the heading belong to it only near the names', () => {
   const english = { ...left, heading: /^(?:Date|Amount)$/, reach: 12 }
   expect(readTable([...two, at(20, 708, 'Date'), at(100, 692, 'Amount')], english).rows).toHaveLength(2)

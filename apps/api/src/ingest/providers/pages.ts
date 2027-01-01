@@ -54,14 +54,15 @@ const plain = (text: string) => text.replace(/[\u2e80-\u2eff戶]/g, c => radical
 export const piecesOf = (items: Item[]): Item[] => (joinTouching(items.map((item, at) => ({ ...item, text: plain(item.text), at }))) as Piece[])
   .sort((a, b) => a.at - b.at).map(({ text, x, y, width }) => ({ text, x, y, width }))
 
-/** The words of a piece, each at its own place. A Han character is twice as wide as a digit or a space. */
+/** The words of a piece, each at its own place, and where it begins in the text. A Han character is twice as wide as a digit or a space. */
 function wordsOf(item: Item) {
   const weight = (text: string) => [...text].reduce((sum, c) => sum + (c.charCodeAt(0) < 128 ? 1 : 2), 0)
   const unit = item.width / weight(item.text)
-  let x = item.x
+  let [x, from] = [item.x, 0]
   return item.text.split(/( )/).flatMap(text => {
-    const word = { ...item, text, x, width: weight(text) * unit }
+    const word = { ...item, text, x, width: weight(text) * unit, from }
     x += word.width
+    from += text.length
     return text.trim() ? [word] : []
   })
 }
@@ -86,11 +87,21 @@ export function readTable(items: Item[], layout: Layout, names?: Item[]): Drawn 
     return distances.indexOf(Math.min(...distances))
   }
   // Two cells side by side can arrive as one piece with a space between them. Then it crosses the border of its column.
-  const apart = (item: Item) => {
-    const at = placed && align === 'centre' ? columnOf(item) : -1
+  const apart = (item: Item): Item[] => {
+    const at = placed ? columnOf(item) : -1
     if (at < 0 || !item.text.includes(' ')) return [item]
-    const border = (i: number) => i < 0 ? -Infinity : i > columns.length - 2 ? Infinity : (middle(placed![i]) + middle(placed![i + 1])) / 2
-    return item.x < border(at - 1) - slack || item.x + item.width > border(at) + slack ? wordsOf(item) : [item]
+    if (align === 'centre') {
+      const border = (i: number) => i < 0 ? -Infinity : i > columns.length - 2 ? Infinity : (middle(placed![i]) + middle(placed![i + 1])) / 2
+      return item.x < border(at - 1) - slack || item.x + item.width > border(at) + slack ? wordsOf(item) : [item]
+    }
+    const next = placed![at + 1]
+    if (!next || item.x + item.width <= next.x) return [item]
+    // The next cell begins at the word that is nearest to the beginning of its name.
+    const [, ...words] = wordsOf(item)
+    const start = words.reduce((best, word) => Math.abs(word.x - next.x) < Math.abs(best.x - next.x) ? word : best)
+    if (Math.abs(start.x - next.x) > slack) throw unreadable()
+    const text = item.text.slice(start.from)
+    return [{ ...item, text: item.text.slice(0, start.from).trim(), width: start.x - item.x }, ...apart({ ...item, text, x: next.x, width: item.x + item.width - start.x })]
   }
   const rows: { y: number; cells: Item[][] }[] = []
   for (const item of items) {
