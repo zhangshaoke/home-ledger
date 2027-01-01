@@ -1,3 +1,9 @@
 # Not a part of the workspace of the service, so that its image and tests need no Electron.
 packages: []
 nodeLinker: hoisted
+# Versions with known flaws, which the tools that build the installers ask for. They are not in the app.
+overrides:
+  '@electron/universal>minimatch': 11.0.33
+  app-builder-lib>minimatch: 11.0.33
+  app-builder-lib>tar: 8.2.4
+  node-gyp>tar: 8.2.4

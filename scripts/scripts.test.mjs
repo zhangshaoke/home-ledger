@@ -19,6 +19,18 @@ test('knows which licenses fit', () => {
   for (const name of ['GPL-3.0', 'EPL-2.0', 'unknown', 'MIT AND GPL-2.0', 'SEE LICENSE IN LICENSE.md', 'MIT ISC']) assert.equal(fits(name), false, name)
 })
 
+test('takes over the licenses of code that a package has copied into itself', t => {
+  const root = folder(t)
+  const vendor = join(root, 'node_modules/synthetic/dist/vendor')
+  mkdirSync(vendor, { recursive: true })
+  writeFileSync(join(root, 'node_modules/synthetic/package.json'), JSON.stringify({ name: 'synthetic', version: '1.0.0', license: 'MIT' }))
+  writeFileSync(join(root, 'node_modules/synthetic/LICENSE'), 'the own license')
+  writeFileSync(join(vendor, 'html.LICENSES.txt'), 'the license of the copied code')
+  const { text } = notices({ trees: [root] })
+  assert.match(text, /the own license/)
+  assert.match(text, /the license of the copied code/)
+})
+
 test('names every project that something was taken from', () => {
   const texts = taken()
   const { text } = notices({ texts })
