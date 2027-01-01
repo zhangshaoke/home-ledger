@@ -488,6 +488,9 @@ async function dropRecord(db: Store, id: string, heir: string) {
     const note = await db.transactionAnnotation.findUnique({ where: { transactionId: row.id } })
     if (note && !await db.transactionAnnotation.findUnique({ where: { transactionId: heir } })) await db.transactionAnnotation.update({ where: { transactionId: row.id }, data: { transactionId: heir } })
     else if (note) await db.transactionAnnotation.delete({ where: { transactionId: row.id } })
+    const loan = await db.loanChoice.findUnique({ where: { transactionId: row.id } })
+    if (loan && !await db.loanChoice.findUnique({ where: { transactionId: heir } })) await db.loanChoice.update({ where: { transactionId: row.id }, data: { transactionId: heir } })
+    else if (loan) await db.loanChoice.delete({ where: { transactionId: row.id } })
     await db.ownerCorrection.updateMany({ where: { OR: [{ field: 'parent' }, { field: { startsWith: otherField } }, { field: { startsWith: loanField } }], value: row.id }, data: { value: heir } })
     await deleteTransaction(db, row.id)
   }

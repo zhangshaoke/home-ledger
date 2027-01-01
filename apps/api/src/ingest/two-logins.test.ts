@@ -316,6 +316,38 @@ it('asks for a locked archive after the update, and answers the rest at once', a
   expect(await accountsOf(again, 'a-lunch')).toEqual([wallet])
 })
 
+it.each([
+  ['moves along with the row', undefined, 'loan'], ['moves along, also that it is no instalment', undefined, null], ['gives way to the one that the other row has', null, 'loan'], ['gives way to the one that the other row has, a loan', 'loan', null],
+] as const)('an answer about a loan %s', async (_, own, old) => {
+  const it = await ledger([fileA])
+  for (const n of [1, 2]) {
+    // The later export prints another text for the same order, so nothing tells that both files are of one person.
+    const paid = ali('b-loan', { amount: '500.00', party: '示例支付公司', method: '光大银行储蓄卡(1234)', text: ['示例分期', '示例分期账单'][n - 1] })
+    const bytes = alipayFile([paid, ali('only-' + n, { amount: n + '.00' })], headers.b, `2026-0${n + 3}-01 08:00:00`)
+    const batch = await it.upload(`locked-${n}.zip`, await zip([{ name: 'x.csv', bytes }], 'secret'))
+    await it.intake.imports.password(batch.id, 'secret')
+  }
+  // As an older version left it: one account, no word about people.
+  await it.db.$executeRaw`UPDATE import_batches SET coverage = json_remove(coverage, '$[0].login', '$[0].markers')`
+  await it.db.$executeRaw`UPDATE source_records SET sourceAccount = 'alipay'`
+  await it.db.$executeRaw`UPDATE postings SET accountId = 'alipay-balance' WHERE accountId = 'alipay-balance:2'`
+  await it.db.loginMarker.deleteMany()
+  await it.db.account.create({ data: { id: 'loan', name: '示例车贷', kind: 'liability', dashboardGroup: 'loan', mode: 'manual', personId: 1 } })
+  await it.db.loan.create({ data: { accountId: 'loan', dueDay: 5, converted: false } })
+  await it.db.balanceSnapshot.create({ data: { id: 'loan', accountId: 'loan', balanceCents: -1_000_000n, effectiveAt: '2026-01-01 15:59:59.999' } })
+  await it.db.loanChoice.create({ data: { transactionId: (await it.row('b-loan')).id, loanId: old } })
+  await it.db.$disconnect()
+  const again = { ...it, ...await it.start() }
+  await again.answer('login:new:2')
+  // One file is of the other person now, and the other one is still open. Both print the row.
+  const heir = (await again.row('b-loan', 'alipay:2')).id
+  expect(heir).not.toBe((await again.row('b-loan', 'alipay')).id)
+  if (own !== undefined) await again.db.loanChoice.create({ data: { transactionId: heir, loanId: own } })
+  await again.answer('login:alipay:2')
+  expect(await again.db.sourceRecord.count({ where: { providerId: 'b-loan' } })).toBe(1)
+  expect(await again.db.loanChoice.findMany()).toEqual([{ transactionId: heir, loanId: own === undefined ? old : own }])
+})
+
 it('takes a transfer apart that both files print under one number, and keeps it hidden', async () => {
   const send = (id: string) => ali(id, { amount: '33.00', type: '转账红包', party: '合成乙', text: '转账', method: '余额' })
   const get = (id: string) => ali(id, { amount: '33.00', type: '转账红包', party: '合成甲', text: '转账', direction: '收入', method: '余额' })
