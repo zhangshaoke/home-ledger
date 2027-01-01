@@ -1,10 +1,13 @@
 import { basename, extname } from 'node:path'
 import { createHash } from 'node:crypto'
 import { ERR_ENCRYPTED, ERR_INVALID_PASSWORD, Uint8ArrayReader, ZipReader, type FileEntry } from '@zip.js/zip.js'
-import { IntakeError, parse, PasswordRequired, type Statement } from './parser'
+import { IntakeError, parseRows, PasswordRequired, type Statement } from './parser'
 
 import { parseCmbCredit } from './parsers/cmb-credit'
 import { parseDebitPdf } from './parsers/debit-pdf'
+import { find, read } from './providers/engine'
+import { readMail } from './providers/mail'
+import { readCsv, readXls, readXlsx, rowLimit } from './readers'
 
 export const compressedLimit = 8 * 1024 * 1024
 export const expandedLimit = 32 * 1024 * 1024
@@ -15,7 +18,7 @@ export const digest = (bytes: string | Uint8Array) => createHash('sha256').updat
 const isZip = (bytes: Buffer) => bytes[0] === 0x50 && bytes[1] === 0x4b && (
   bytes[2] === 3 && bytes[3] === 4 || bytes[2] === 5 && bytes[3] === 6
 )
-const statementTypes = ['.csv', '.xlsx', '.eml', '.pdf']
+const statementTypes = ['.csv', '.xlsx', '.xls', '.eml', '.pdf']
 const extension = (name: string) => extname(name).toLowerCase()
 
 export interface ParsedFile {
@@ -99,17 +102,24 @@ export async function unpack(filename: string, bytes: Buffer, password?: string,
   let rowCount = 0
   for (const file of files) {
     const ext = extension(file.name)
-    if (!statementTypes.includes(ext)) throw new IntakeError('Only CSV, XLSX, EML, PDF and ZIP are supported')
-    if (ext === '.xlsx') await readZip(file.bytes, true, undefined, budget)
+    if (!statementTypes.includes(ext)) throw new IntakeError('Only CSV, XLSX, XLS, EML, PDF and ZIP are supported')
+    // Some banks give a new workbook the old ending.
+    const workbook = ext === '.xlsx' || ext === '.xls' && isZip(file.bytes)
+    if (workbook) await readZip(file.bytes, true, undefined, budget)
     if (ext === '.csv' && isZip(file.bytes)) throw new IntakeError('CSV entry contains a nested archive')
     const hash = digest(file.bytes)
     if (seen.has(hash)) continue
     seen.add(hash)
     let statement: Statement
     try {
-      statement = ext === '.eml' ? parseCmbCredit(file.name, file.bytes, budget)
-        : ext === '.pdf' ? await parseDebitPdf(file.bytes, password)
-        : await parse(file.bytes, ext === '.csv' ? 'csv' : 'xlsx')
+      if (ext === '.pdf') statement = await parseDebitPdf(file.bytes, password)
+      else if (ext === '.eml') statement = readMail(file.bytes, budget) ?? parseCmbCredit(file.name, file.bytes, budget)
+      else {
+        const rows = workbook ? await readXlsx(file.bytes) : ext === '.csv' ? readCsv(file.bytes) : await readXls(file.bytes)
+        const doc = { kind: 'table' as const, rows }
+        const provider = find(doc)
+        statement = provider ? read(provider, doc) : parseRows(rows, ext === '.csv' ? 'csv' : 'xlsx')
+      }
     } catch (error) {
       if (!archive || !(error instanceof PasswordRequired)) throw error
       if (file.bytes.length > compressedLimit) throw new IntakeError('Upload size limit exceeded')
@@ -117,7 +127,7 @@ export async function unpack(filename: string, bytes: Buffer, password?: string,
       continue
     }
     rowCount += statement.parsed + statement.skipped + statement.rejected
-    if (rowCount > 20_000) throw new IntakeError('Statement row limit exceeded')
+    if (rowCount > rowLimit) throw new IntakeError('Statement row limit exceeded')
     result.push({ hash, statement })
   }
   return result

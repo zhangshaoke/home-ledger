@@ -35,6 +35,16 @@ it('shows the card and the way of payment at the row, and why the yuan amount is
   expect(render(<AmountNotice values={[{ cents: 100, partial: true, reasons: ['foreign_unbilled'] }]} />)).toContain('外币交易的人民币金额以月账单为准')
 })
 
+it('marks the statements of a new bank, and says what another format already covered', () => {
+  const html = render(<ImportsPage />).replace(/<[^>]*>/g, '')
+  expect(html).toContain('中信银行信用卡 · 解析 31')
+  expect(html.match(/还没用真账单核对过/g)).toHaveLength(1)
+  expect(html.match(/这种账单不印余额和合计/g)).toHaveLength(1)
+  expect(html).toContain('有 6 笔所在的日子，另一种格式的账单已经记过，没有再记。')
+  expect(html).toContain('其中 1 笔在账本里找不到同样的，请核对。')
+  expect(html).toContain('有 2 笔可能和账本里的是同一笔')
+})
+
 it('says whose file it is, and which account of two a row belongs to', () => {
   const html = render(<ImportsPage />)
   expect(html.replace(/<[^>]*>/g, '')).toContain('支付宝 小林 · 解析 21')

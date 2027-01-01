@@ -1,9 +1,9 @@
 import { Prisma } from '../../generated/client'
-import { debitSources, type DebitSource } from '../../ingest/parsers/debit'
+import { isDebit } from '../../ingest/parsers/debit'
+import { type BankSource, isCredit } from '../../ingest/providers/index'
 import { personName, withoutPrefix } from './person-name'
 
-export const cardSources = ['cmb_credit', ...debitSources] as const
-export const isCard = (source: string | undefined): source is 'cmb_credit' | DebitSource => cardSources.some(item => item === source)
+export const isCard = (source: string | undefined): source is BankSource => isCredit(source) || isDebit(source)
 
 // Card statements print the full name where the wallet export masks it.
 export function personalCardName(name: string) {

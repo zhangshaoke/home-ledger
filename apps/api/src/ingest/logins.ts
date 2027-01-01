@@ -12,11 +12,12 @@ import type { parseInWorker } from './imports'
 import { applyStatements, moveStatements } from './ledger'
 import { isWallet, type Login, nextLogin } from './login-accounts'
 import type { Statement } from './parser'
+import type { Span } from './providers/overlap'
 import { first as firstPerson, loginPeople, personNames, setLoginPerson } from './people'
 
 type Tx = Prisma.TransactionClient
 /** login: '' waits for an answer, and is missing in files that no version with logins has looked at. */
-export type StoredCoverage = Omit<Coverage, 'login'> & { login?: Login; markers?: string[] }
+export type StoredCoverage = Omit<Coverage, 'login'> & { login?: Login; markers?: string[]; provider?: string; spans?: Span[] }
 export const undecided = ''
 
 /**

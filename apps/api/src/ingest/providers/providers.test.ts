@@ -1,0 +1,196 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { connect } from '../../database'
+import { nodes } from '../../modules/categories/taxonomy'
+import { unpack as unpackHere } from '../archive'
+import { csv, row, wechatHeader } from '../fixtures.test-helper'
+import { Imports } from '../imports'
+import { createIntake } from '../intake'
+import { bankName } from '../login-accounts'
+import { IntakeError, type Statement } from '../parser'
+import { readCsv } from '../readers'
+import { builtUnpack } from '../unpack.test-helper'
+import { bookingOf } from './booking'
+import { roles } from './contract'
+import { find } from './engine'
+import { providers, sourceOf } from './index'
+import type { Sample } from './sample.test-helper'
+
+jest.setTimeout(60_000)
+
+const folders = readdirSync(__dirname, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== 'generated').map(entry => entry.name).sort()
+// The importers that have no folder yet own these names.
+const taken = new Set(['cmb_credit', 'cmb_debit', 'cgb_debit'])
+
+const built = providers.some(provider => provider.kind === 'pages') ? builtUnpack() : undefined
+afterAll(() => built?.close())
+const unpack = (name: string, bytes: Buffer) => /\.pdf$/i.test(name) ? built!.unpack(name, bytes) : unpackHere(name, bytes)
+const parse = async (name: string, bytes: Buffer): Promise<Statement> => (await unpack(name, bytes))[0].statement
+/** What counts of a file, wherever its rows stand. */
+const content = ({ rows, ...statement }: Statement) => ({ ...statement, rows: rows.map(row => ({ ...row, origin: undefined })) })
+
+test('the generated list has every folder', () => {
+  expect(providers.map(provider => provider.id)).toEqual(folders)
+  expect(new Set(providers.map(sourceOf)).size).toBe(new Set(providers.map(({ bank, product }) => bank + product)).size)
+})
+
+test('no provider knows a file of a wallet', () => {
+  for (const file of [csv([row()]), csv([row()], { alipay: true })]) expect(find({ kind: 'table', rows: readCsv(file) })).toBeUndefined()
+  expect(find({ kind: 'table', rows: [wechatHeader] })).toBeUndefined()
+})
+
+test('every role is booked under a category of the ledger', () => {
+  const names = new Set([...nodes.values()].map(node => node.name))
+  for (const product of ['debit', 'credit'] as const) for (const role of roles) for (const direction of ['收入', '支出']) {
+    const { kind, category } = bookingOf(product, { role, direction })
+    if (kind !== 'transfer' && category && category !== '转账汇款') expect([role, names.has(category)]).toEqual([role, true])
+  }
+})
+
+describe.each(folders)('%s', id => {
+  const folder = join(__dirname, id)
+  const provider = providers.find(provider => provider.id === id)!
+  let sample: Sample
+  let whole: string[][]
+  let lines: number[]
+  const readCells = async (cells: string[][]) => parse(sample.file, await sample.write(cells))
+  const rejected = async (what: string, cells: string[][]) => {
+    const error = await readCells(cells).then(() => undefined, error => error)
+    expect([what, error instanceof IntakeError]).toEqual([what, true])
+    // The message is shown and logged, so it must not repeat an amount or a name of the file.
+    for (const cell of cells.flat()) if (/^\d+\.\d\d$/.test(cell)) expect(error.message).not.toContain(cell)
+  }
+  beforeAll(async () => {
+    sample = ((await import(join(folder, 'sample.test-helper'))) as { default: Sample }).default
+    whole = sample.cells()
+    lines = (await readCells(whole)).rows.map(row => row.origin!.line)
+  })
+
+  test('has a complete folder and a fixed name', () => {
+    expect(id).toMatch(new RegExp(`^${provider.code}-${provider.product}-[a-z0-9]+(?:-\\d+)?$`))
+    expect(provider.code).toMatch(/^[a-z0-9]+$/)
+    expect(taken.has(sourceOf(provider))).toBe(false)
+    expect(bankName(provider.bank)).toBe(provider.bank)
+    expect(provider.confirmed ?? '2026-01').toMatch(/^20\d\d-(?:0[1-9]|1[0-2])$/)
+    expect(existsSync(join(folder, 'README.md'))).toBe(true)
+  })
+
+  test('uses only the contract and its helpers', () => {
+    const imports = [...readFileSync(join(folder, 'provider.ts'), 'utf8').matchAll(/(?:from\s+|import\s*\(?\s*|require\s*\(\s*)'([^']+)'/g)].map(match => match[1])
+    expect(imports.filter(name => !['../contract', '../table', '../values'].includes(name))).toEqual([])
+  })
+
+  test('reads its sample as expected.json says', async () => {
+    const file = join(folder, 'expected.json')
+    const text = JSON.stringify(await readCells(whole), null, 2) + '\n'
+    if (!existsSync(file)) {
+      writeFileSync(file, text)
+      throw new Error('expected.json was missing. It is written now: read every line of it and run the test again.')
+    }
+    expect(JSON.parse(text)).toEqual(JSON.parse(readFileSync(file, 'utf8')))
+  })
+
+  test('reads the same rows below one more title line', async () => {
+    if (provider.kind !== 'table') return
+    expect(content(await readCells([['示例说明'], ...whole]))).toEqual(content(await readCells(whole)))
+  })
+
+  test('rejects a file with one column more, less or renamed', async () => {
+    const at = whole.findIndex(row => sample.amounts.every(name => row.includes(name)))
+    const header = whole[at]
+    const change = (cells: string[]) => whole.map((row, i) => i === at ? cells : row)
+    await rejected('renamed', change(header.map(name => name === sample.amounts[0] ? '示例列' : name)))
+    await rejected('less', change(header.map(name => name === sample.amounts[0] ? '' : name)))
+    await rejected('more', change([...header, '示例列']))
+  })
+
+  test('rejects every row that is cut or unreadable', async () => {
+    const header = whole.find(row => sample.amounts.every(name => row.includes(name)))!
+    for (const line of lines) {
+      const change = (cells: string[]) => whole.map((row, i) => i === line - 1 ? cells : row)
+      const cells = whole[line - 1]
+      await rejected(`line ${line} cut`, change(cells.slice(0, header.indexOf(sample.amounts[0]))))
+      for (const name of sample.amounts) {
+        const column = header.indexOf(name)
+        if (cells[column]) await rejected(`line ${line} ${name}`, change(cells.map((cell, i) => i === column ? cell + 'x' : cell)))
+      }
+    }
+  })
+
+  test('notices every missing, repeated or changed row as far as the file proves it', async () => {
+    if (!provider.proves.length) return
+    const header = whole.find(row => sample.amounts.every(name => row.includes(name)))!
+    // Without totals or a count, nothing can show that the file begins or ends too early.
+    const inner = provider.proves.some(proof => proof !== 'balance') ? lines : [...lines].sort((a, b) => a - b).slice(1, -1)
+    for (const line of inner) {
+      const cells = whole[line - 1]
+      await rejected(`line ${line} missing`, whole.filter((_, i) => i !== line - 1))
+      await rejected(`line ${line} twice`, whole.flatMap((row, i) => i === line - 1 ? [row, row] : [row]))
+      if (provider.proves.every(proof => proof === 'count')) continue
+      for (const name of sample.amounts) {
+        const column = header.indexOf(name)
+        if (!cells[column]) continue
+        const changed = cells[column].replace(/\d(?=\D*$)/, digit => String((Number(digit) + 1) % 10))
+        await rejected(`line ${line} ${name} changed`, whole.map((row, i) => i === line - 1 ? cells.map((cell, i) => i === column ? changed : cell) : row))
+      }
+    }
+  })
+
+  test('rejects the broken files of its own', async () => {
+    for (const [what, cells] of Object.entries(sample.rejects ?? {})) await rejected(what, cells)
+  })
+
+  test('keeps no long number', async () => {
+    const text = JSON.stringify((await readCells(whole)).rows.map(row => ({ ...row, providerId: '' })))
+    expect(text).not.toMatch(/\d{9,}/)
+  })
+
+  describe('in the books', () => {
+    let root: string
+    let template: string
+    const open: Awaited<ReturnType<typeof connect>>[] = []
+    beforeAll(async () => {
+      root = await mkdtemp(join(tmpdir(), 'ledger-provider-'))
+      template = join(root, 'migrated.db')
+      execFileSync('pnpm', ['migrate'], { env: { ...process.env, DATABASE_URL: `file:${template}` } })
+    })
+    afterEach(async () => { for (const db of open.splice(0)) await db.$disconnect() })
+    afterAll(async () => { await rm(root, { recursive: true, force: true }) })
+
+    async function books(...files: string[][][]) {
+      const data = await mkdtemp(join(root, 'case-'))
+      await copyFile(template, join(data, 'ledger.db'))
+      const db = await connect('file:' + join(data, 'ledger.db'))
+      open.push(db)
+      const imports = new Imports(db, data, async (name, bytes) => ({ files: await unpack(name, bytes) }), createIntake(db, data).pipeline)
+      for (const cells of files) expect(await imports.upload(sample.file, await sample.write(cells))).toMatchObject({ status: 'completed', error: null })
+      const transactions = await db.transaction.findMany({ orderBy: { id: 'asc' }, include: { postings: { orderBy: { accountId: 'asc' } } } })
+      return { db, rows: transactions.map(({ postings, ...item }) => ({
+        ...item, mergedIntoId: null, postings: postings.map(({ accountId, amountCents }) => [accountId, String(amountCents)]), amountCents: String(item.amountCents), originalAmountCents: String(item.originalAmountCents) })) }
+    }
+
+    test('moves exactly the printed amounts', async () => {
+      const statement = await readCells(whole)
+      const { db, rows } = await books(whole)
+      expect(rows.length).toBe(statement.rows.length)
+      const accounts = await db.account.findMany({ where: { kind: { not: 'clearing' }, id: { startsWith: `bank:${provider.bank}:` } }, include: { postings: true } })
+      expect(new Set(accounts.map(account => account.kind))).toEqual(new Set([provider.product === 'credit' ? 'liability' : 'bank']))
+      const moved = accounts.flatMap(account => account.postings).reduce((sum, leg) => sum + Number(leg.amountCents), 0)
+      expect(moved).toBe(statement.rows.reduce((sum, row) => sum + (row.direction === '收入' ? row.cents : -row.cents), 0))
+      for (const item of rows.filter(row => row.kind === 'transfer')) expect(item.postings.reduce((sum, [, cents]) => sum + Number(cents), 0)).toBe(0)
+    })
+
+    test('has the same rows after two overlapping files in both orders', async () => {
+      const days = [...new Set((await readCells(whole)).rows.map(row => row.date.slice(0, 10)))].sort()
+      const [early, late] = [Math.floor(days.length / 3), Math.ceil(days.length * 2 / 3)]
+      const halves = [sample.cells(undefined, days[late]), sample.cells(days[early])]
+      const { rows } = await books(whole)
+      expect((await books(...halves)).rows).toEqual(rows)
+      expect((await books(...halves.reverse())).rows).toEqual(rows)
+      expect((await books(halves[0], whole)).rows).toEqual(rows)
+    })
+  })
+})

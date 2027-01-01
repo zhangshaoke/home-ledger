@@ -1,4 +1,6 @@
 import { IntakeError, type Statement } from '../parser'
+import { find, read } from '../providers/engine'
+import { providers } from '../providers/index'
 import { isCgbDebit, parseCgbDebit } from './cgb-debit'
 import { isCmbDebit, parseCmbDebit } from './cmb-debit'
 import { damaged, openPages, readLines } from './pdf'
@@ -13,5 +15,11 @@ export async function parseDebitPdf(bytes: Buffer, password?: string): Promise<S
   const first = pages[0] ?? []
   if (isCmbDebit(first)) return parseCmbDebit(pages)
   if (isCgbDebit(first)) return parseCgbDebit(pages, await readLines(bytes, unlocked ? password : undefined))
+  if (providers.some(provider => provider.kind === 'pages')) {
+    const lines = await readLines(bytes, unlocked ? password : undefined)
+    const doc = { kind: 'pages' as const, pages: pages.map((items, i) => ({ items, lines: lines[i] })) }
+    const provider = find(doc)
+    if (provider) return read(provider, doc)
+  }
   throw new IntakeError(unlocked ? unlockedForeign : foreign)
 }

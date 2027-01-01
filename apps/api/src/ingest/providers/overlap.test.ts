@@ -1,0 +1,221 @@
+import { execFileSync } from 'node:child_process'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { connect } from '../../database'
+import { MatchingContributor } from '../../modules/inbox/matching-contributor'
+import { MetricsService } from '../../modules/metrics/metrics.service'
+import { Imports } from '../imports'
+import { createIntake } from '../intake'
+import type { Provider, Row } from './contract'
+import { read } from './engine'
+import { tableProvider } from './table'
+import { day, money } from './values'
+
+jest.setTimeout(60_000)
+
+type Payment = { day: string; cents: number; party?: string; posted?: string; account?: string; role?: string; balance?: number }
+type File = { format: 'a' | 'b'; rows: Payment[]; period?: [string, string]; exported?: string }
+
+const format = (id: string, product: 'debit' | 'credit', { balance = false, posted = true, prefix = '' } = {}): Provider => tableProvider({
+  id, code: product === 'debit' ? 'icbc' : 'citic', bank: product === 'debit' ? '工商银行' : '中信银行', product, proves: balance ? ['balance'] : [],
+  columns: ['日期', '入账', '金额', '户名', '卡号', '用途', '余额'],
+  printed({ text }) {
+    const [from, to, exportedAt] = text.split(' ')
+    return from ? { period: { from, to }, ...(exportedAt && { exportedAt }) } : {}
+  },
+  row: (cell, _, line): Row => ({
+    line, date: day(cell('日期')), ...(product === 'credit' && posted && { postedAt: day(cell('入账')) }), cents: money(cell('金额')), currency: 'CNY', account: cell('卡号'),
+    ...(balance && { balance: money(cell('余额')) }), text: { type: '', party: cell('户名') && prefix + cell('户名'), note: '' },
+  }),
+  // Two formats that print too little in common: each has identities of its own.
+  identity: ({ text, balance }) => [id, text.party, balance],
+  role: ({ cents, text }) => /转账/.test(text.party) ? 'own-transfer' : /基金/.test(text.party) ? 'investment' : cents > 0 ? 'unknown' : 'purchase',
+})
+const debit = { a: format('icbc-debit-a', 'debit'), b: format('icbc-debit-b', 'debit', { prefix: '网上-' }) }
+const printed = { a: format('icbc-debit-a', 'debit', { balance: true }), b: format('icbc-debit-b', 'debit', { balance: true }) }
+const credit = { a: format('citic-credit-a', 'credit'), b: format('citic-credit-b', 'credit') }
+const unposted = { a: credit.a, b: format('citic-credit-b', 'credit', { posted: false }) }
+
+const on = (n: number) => `2026-01-${String(n).padStart(2, '0')}`
+const pay = (n: number, cents: number, party = '', more: Partial<Payment> = {}): Payment => ({ day: on(n), cents: -cents, party, ...more })
+
+let root: string
+let template: string
+const open: Awaited<ReturnType<typeof connect>>[] = []
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), 'ledger-overlap-'))
+  template = join(root, 'migrated.db')
+  execFileSync('pnpm', ['migrate'], { env: { ...process.env, DATABASE_URL: `file:${template}` } })
+})
+afterEach(async () => { for (const db of open.splice(0)) await db.$disconnect() })
+afterAll(async () => { await rm(root, { recursive: true, force: true }) })
+
+async function books(formats: { a: Provider; b: Provider } = debit) {
+  const data = await mkdtemp(join(root, 'case-'))
+  await copyFile(template, join(data, 'ledger.db'))
+  const db = await connect('file:' + join(data, 'ledger.db'))
+  open.push(db)
+  const { matching, categories, pipeline } = createIntake(db, data)
+  const statement = ({ format, rows, period, exported }: File) => read(formats[format], { kind: 'table', rows: [
+    [[...period ?? [], exported ?? ''].join(' ').trim()], ['日期', '入账', '金额', '户名', '卡号', '用途', '余额'],
+    ...rows.map(row => [row.day, row.posted ?? row.day, (row.cents / 100).toFixed(2), row.party ?? '', row.account ?? '9876', '', ((row.balance ?? 0) / 100).toFixed(2)]),
+  ] })
+  const imports = new Imports(db, data, async (name, bytes) => {
+    return { files: (JSON.parse(bytes.toString()) as File[]).map((file, i) => ({ hash: `${name}${i}${bytes.toString()}`, statement: statement(file) })) }
+  }, pipeline)
+  let uploads = 0
+  const upload = async (...files: File[]) => {
+    const batch = await imports.upload(`${uploads++}.zip`, Buffer.from(JSON.stringify(files)))
+    expect(batch).toMatchObject({ status: 'completed', error: null })
+    return batch.coverage.map(item => item.overlap)
+  }
+  const inbox = new MatchingContributor(db, matching, pipeline, categories)
+  return {
+    db, upload, inbox,
+    booked: async () => (await db.transaction.findMany({ where: { state: 'posted', mergedIntoId: null } })).map(item => `${item.effectiveAt.slice(8, 10)} ${item.amountCents}`).sort(),
+    balance: async () => Number((await db.posting.aggregate({ where: { transaction: { state: 'posted' }, accountId: { startsWith: 'bank:' } }, _sum: { amountCents: true } }))._sum.amountCents ?? 0n),
+    questions: async () => (await inbox.list()).filter(item => item.detail === 'possible_same_payment'),
+  }
+}
+
+// Complete from the 1st to the 20th, and from the 10th to the 31st.
+const early = (format: 'a' | 'b', ...rows: Payment[]): File => ({ format, rows, period: [on(1), on(20)], exported: on(21) })
+const late = (format: 'a' | 'b', ...rows: Payment[]): File => ({ format, rows, period: [on(10), on(31)], exported: '2026-02-01' })
+const month = [pay(2, 100, '示例书店'), pay(10, 200, '示例书店'), pay(15, 300), pay(15, 300), pay(20, 400, '示例饭店'), pay(21, 400, '示例饭店'), pay(30, 500)]
+const between = (from: number, to: number) => month.filter(item => item.day >= on(from) && item.day <= on(to))
+const all = month.map(item => `${item.day.slice(8)} ${-item.cents}`)
+
+describe.each([['a', 'b'], ['b', 'a']] as const)('first %s, then %s', (one, two) => {
+  test('a day that the first file covers completely is booked once', async () => {
+    const { upload, booked, balance } = await books()
+    expect(await upload(early(one, ...between(1, 20)))).toEqual([undefined])
+    expect(await upload(late(two, ...between(10, 31)))).toEqual([{ rows: 4, unmatched: 0, unclear: 0 }])
+    expect(await booked()).toEqual(all)
+    expect(await balance()).toBe(-2200)
+  })
+
+  test('the later days first', async () => {
+    const { upload, booked } = await books()
+    await upload(late(one, ...between(10, 31)))
+    expect(await upload(early(two, ...between(1, 20)))).toEqual([{ rows: 4, unmatched: 0, unclear: 0 }])
+    expect(await booked()).toEqual(all)
+  })
+
+  test('both files in one upload', async () => {
+    const { upload, booked } = await books()
+    expect(await upload(early(one, ...between(1, 20)), late(two, ...between(10, 31)))).toEqual([undefined, { rows: 4, unmatched: 0, unclear: 0 }])
+    expect(await booked()).toEqual(all)
+  })
+
+  test('says how many rows of a covered day are not in the books', async () => {
+    const { upload, booked } = await books()
+    await upload(early(one, pay(2, 100), pay(15, 300)))
+    expect(await upload(late(two, pay(15, 300), pay(15, 300), pay(16, 700), pay(25, 900)))).toEqual([{ rows: 3, unmatched: 2, unclear: 0 }])
+    expect(await booked()).toEqual(['02 100', '15 300', '25 900'])
+  })
+
+  test('on the last day of a file exported that day, only the rows without a partner are booked', async () => {
+    const { upload, booked } = await books()
+    await upload({ ...early(one, pay(2, 100), pay(20, 400, '示例饭店')), exported: on(20) })
+    expect(await upload(late(two, pay(20, 400, '示例饭店'), pay(20, 400, '示例饭店'), pay(20, 800, '示例药店')))).toEqual([{ rows: 1, unmatched: 0, unclear: 0 }])
+    expect(await booked()).toEqual(['02 100', '20 400', '20 400', '20 800'])
+  })
+
+  test('the same without a printed period, on the first and the last day', async () => {
+    const { upload, booked } = await books()
+    await upload({ format: one, rows: [pay(5, 100, '示例书店'), pay(7, 200), pay(9, 300, '示例饭店')] })
+    expect(await upload({ format: two, rows: [pay(4, 50), pay(5, 100, '示例书店'), pay(5, 150), pay(7, 200), pay(9, 300, '示例饭店'), pay(9, 350), pay(10, 400)] }))
+      .toEqual([{ rows: 3, unmatched: 0, unclear: 0 }])
+    expect(await booked()).toEqual(['04 50', '05 100', '05 150', '07 200', '09 300', '09 350', '10 400'])
+  })
+
+  test('a row that could be the same one waits for the owner', async () => {
+    for (const [action, rows, cents] of [['captured', ['02 100', '20 400', '20 400'], -900], ['not_charged', ['02 100', '20 400'], -500]] as const) {
+      const { upload, booked, balance, questions, inbox, db } = await books()
+      await upload({ ...early(one, pay(2, 100), pay(20, 400, '示例饭店')), exported: on(20) })
+      const again = late(two, pay(20, 400, '示例药店'))
+      expect(await upload(again)).toEqual([{ rows: 0, unmatched: 0, unclear: 1 }])
+      expect(await booked()).toEqual(['02 100', '20 400'])
+      expect(await balance()).toBe(-500)
+      const metrics = await new MetricsService(db).read()
+      const january = { from: on(1), to: on(31) }
+      expect(metrics.reasons(january)).toContain('unresolved_rows')
+      expect(metrics.totals(january).expense.cents).toBe(500)
+      const [question, ...more] = await questions()
+      expect(more).toEqual([])
+      expect(question.actions.map(item => item.id)).toEqual(['captured', 'not_charged'])
+      expect(question.transactions).toHaveLength(1)
+      // The row stays a question when another file of the format has it, until there is an answer, and the answer stays.
+      const longer = late(two, pay(20, 400, '示例药店'), pay(28, 50))
+      await upload(longer)
+      expect(await questions()).toHaveLength(1)
+      await inbox.act((await questions())[0].id, { action, value: undefined } as never)
+      expect(await questions()).toEqual([])
+      expect(await booked()).toEqual([...rows, '28 50'])
+      expect(await balance()).toBe(cents - 50)
+      await upload(late(two, pay(20, 400, '示例药店'), pay(28, 50), pay(29, 60)))
+      expect(await questions()).toEqual([])
+      expect(await booked()).toEqual([...rows, '28 50', '29 60'])
+    }
+  })
+
+  test('an unclear transfer is open again after the answer, like any other one', async () => {
+    for (const [party, reason] of [['转账', 'unknown_transfer_counterpart'], ['示例基金', 'fund_in_transit']]) {
+      const { upload, questions, inbox, db } = await books()
+      await upload({ ...early(one, pay(2, 100), pay(20, 400, '示例饭店')), exported: on(20) })
+      await upload(late(two, pay(20, 400, party)))
+      const [question] = await questions()
+      await inbox.act(question.id, { action: 'captured' } as never)
+      const [row] = await db.transaction.findMany({ where: { kind: 'transfer' }, include: { postings: true } })
+      expect(row).toMatchObject({ state: 'posted', reason })
+      expect(row.postings.reduce((sum, leg) => sum + leg.amountCents, 0n)).toBe(0n)
+    }
+  })
+
+  test('equal balances are the same row and different ones are not', async () => {
+    const { upload, booked, questions } = await books(printed)
+    await upload({ ...early(one, pay(19, 100, '甲店', { balance: 1000 }), pay(20, 400, '乙店', { balance: 600 })), exported: on(20) })
+    expect(await upload(late(two, pay(20, 400, '丙店', { balance: 600 }), pay(20, 400, '乙店', { balance: 200 })))).toEqual([{ rows: 1, unmatched: 0, unclear: 0 }])
+    expect(await booked()).toEqual(['19 100', '20 400', '20 400'])
+    expect(await questions()).toEqual([])
+  })
+
+  test('another card is not covered', async () => {
+    const { upload, booked } = await books()
+    await upload(early(one, pay(15, 300)))
+    expect(await upload(late(two, pay(15, 300, '', { account: '1111' })))).toEqual([undefined])
+    expect(await booked()).toEqual(['15 300', '15 300'])
+  })
+
+  test('a third file of the first format adds only what is missing', async () => {
+    const { upload, booked } = await books()
+    await upload(early(one, ...between(1, 20)))
+    await upload(late(two, ...between(10, 31)))
+    await upload({ format: one, rows: month, period: [on(1), on(31)], exported: '2026-02-01' })
+    expect(await booked()).toEqual(all)
+  })
+
+  test('a card bill counts by the day of the booking', async () => {
+    const { upload, booked } = await books(credit)
+    // Paid on the 20th, booked on the 21st: not in the first bill.
+    await upload(early(one, pay(14, 100), pay(20, 200, '示例饭店')))
+    expect(await upload(late(two, pay(20, 200, '示例饭店'), pay(20, 200, '示例饭店', { posted: on(21) })))).toEqual([{ rows: 1, unmatched: 0, unclear: 0 }])
+    expect(await booked()).toEqual(['14 100', '20 200', '20 200'])
+  })
+
+  test('without the day of the booking, the days around the edge of a bill are not taken as complete', async () => {
+    const { upload, booked } = await books(unposted)
+    await upload({ format: one, rows: [pay(5, 90), pay(18, 200, '示例饭店')], period: [on(1), on(20)], exported: on(21) })
+    await upload({ format: two, rows: [pay(10, 90), pay(18, 200, '示例饭店'), pay(19, 300, '示例药店')], period: [on(1), on(25)], exported: on(26) })
+    // The 10th is complete in both. The 19th may be in the next bill of the first format, so it is booked.
+    expect(await booked()).toEqual(['05 90', '18 200', '19 300'])
+  })
+})
+
+test('one format alone never withholds its own rows', async () => {
+  const { upload, booked } = await books()
+  await upload(early('a', ...between(1, 20)))
+  expect(await upload(late('a', ...between(10, 31)))).toEqual([undefined])
+  expect(await booked()).toEqual(all)
+})

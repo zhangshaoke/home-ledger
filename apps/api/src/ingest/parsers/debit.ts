@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
 import { cents, IntakeError, type BillRow, type Statement } from '../parser'
+import { deposit, cardRepayment, cardTransfer } from '../providers/booking'
+import { bankOf, type DebitSource, sourcesOf } from '../providers/index'
+import { maskNumbers } from '../providers/values'
 import { compact } from './pdf'
 
 /** The bank of every source that is the statement of a debit card. */
-export const debitBanks = { cmb_debit: '招商银行', cgb_debit: '广发银行' } as const
-export type DebitSource = keyof typeof debitBanks
+export const debitBanks: Record<DebitSource, string> = { cmb_debit: '招商银行', cgb_debit: '广发银行',
+  ...Object.fromEntries(sourcesOf('debit').map(source => [source, bankOf(source)!.bank])) }
 export const debitSources = Object.keys(debitBanks) as DebitSource[]
 export const isDebit = (source: string | undefined): source is DebitSource => debitSources.some(item => item === source)
 
@@ -17,8 +20,8 @@ const organization = /公司|银行|中心|清算|备付金/
  * Whether the text of a row allows that it moves money between this card and the wallet.
  * 'likely' names the wallet, the holder or nobody. 'possible' names another organization, so only the owner can tell.
  */
-export function walletMove(row: Pick<BillRow, 'type' | 'direction' | 'counterparty'>, wallet: 'alipay' | 'wechat') {
-  if (!['self', 'person', 'other'].includes(debitKind(row))) return undefined
+export function walletMove(row: Pick<BillRow, 'type' | 'direction' | 'counterparty'>, wallet: 'alipay' | 'wechat', kind = debitKind(row)) {
+  if (!['self', 'person', 'other'].includes(kind)) return undefined
   const [summary, party] = [row.type, row.counterparty].map(text => text.normalize('NFKC').replace(/[\s\d*]/g, ''))
   if (otherPurpose.test(summary)) return undefined
   const other = walletNames[wallet === 'alipay' ? 'wechat' : 'alipay']
@@ -65,6 +68,17 @@ export function debitKind({ type, direction, counterparty }: Pick<BillRow, 'type
   return 'other'
 }
 
+const storedKinds: Record<string, DebitKind> = { [cardTransfer]: 'self', [deposit]: 'deposit', [cardRepayment]: 'repayment' }
+/** The same for a booked row. The folders in providers say it with the category, the older importers with the text. */
+export function bookedKind({ source, kind, category, description, counterparty, out }: {
+  source: string; kind: string; category: string | null; description: string; counterparty: string; out: boolean
+}): DebitKind {
+  if (!bankOf(source)) return debitKind({ type: description, counterparty, direction: out ? '支出' : '收入' })
+  if (kind === 'transfer') return storedKinds[category ?? ''] ?? 'other'
+  // Whatever else the bank names is no move between two accounts of the owner.
+  return kind === 'refund' ? 'refund' : category === cardTransfer ? 'person' : category ? 'insurance' : 'other'
+}
+
 const amountPattern = /^[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}$/
 export const isAmount = (text: string) => amountPattern.test(text)
 export const signedCents = (text: string) => (text.startsWith('-') ? -1 : 1) * cents(text.replace(/[-+,]/g, ''))
@@ -82,8 +96,7 @@ export function debitStatement({ source, last4, holder, from, to, lines, broken 
   const holderText = new RegExp([...compact(holder)].map(c => c.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')).join('\\s*'), 'gu')
   // Only the last four digits of an account are stored, and never the holder's name.
   const scrub = (text: string) => {
-    const masked = text.replace(/\d[\d*]{2,}\*+(\d{4})/g, '****$1')
-      .replace(/\d(?:[ -]?\d){7,}/g, digits => '****' + digits.slice(-4))
+    const masked = maskNumbers(text)
     return holder.length > 1 ? masked.replace(holderText, '本人') : masked
   }
   const rows: BillRow[] = []

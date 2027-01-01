@@ -171,6 +171,9 @@ export const investments: Investments = {
   ],
 }
 export const batches: ImportBatch[] = [
+  { id: 'batch-new-bank', filename: '账单明细.xls', status: 'completed', createdAt: '2026-12-20T00:00:00Z', completedAt: '2026-12-20T00:00:00Z', error: null, day: null,
+    coverage: [{ hash: 'new-bank', source: 'citic_credit', parsed: 31, rejected: 0, skipped: 0, headerTotal: null, coverageNote: null,
+      name: '中信银行信用卡', unconfirmed: true, unproven: true, overlap: { rows: 6, unmatched: 1, unclear: 2 } }] },
   { id: 'batch-locked', filename: '微信支付账单_2026-11.zip', status: 'waiting_password', createdAt: '2026-12-21T00:00:00Z', completedAt: null, coverage: [], error: null, day: null },
   { id: 'batch-ok', filename: '支付宝账单_2026-11.csv', status: 'completed', createdAt: '2026-12-21T00:00:00Z', completedAt: '2026-12-21T00:00:00Z',
     coverage: [{ hash: 'synthetic', source: 'alipay', parsed: 52, rejected: 1, skipped: 3, headerTotal: 58, coverageNote: '差两条' }], error: null, day: null },

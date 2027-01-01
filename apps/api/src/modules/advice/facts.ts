@@ -2,6 +2,7 @@ import type { AccountGroupKey, AdviceDistribution, AdvicePartKey, HoldingView } 
 import type { PrismaClient } from '../../generated/client'
 import { isWallet } from '../../ingest/login-accounts'
 import { debitBanks, depositText, isDebit } from '../../ingest/parsers/debit'
+import { bankOf, isCredit, productName } from '../../ingest/providers/index'
 import { accountLabel, loginNames } from '../../ingest/people'
 import { nodes } from '../categories/taxonomy'
 import { cents } from '../categories/transaction-view'
@@ -118,8 +119,8 @@ async function readSources(db: PrismaClient, today: string) {
       Math.min(counts.get(monthOffset(month, -1)) ?? 0, counts.get(monthOffset(month, 1)) ?? 0) >= limits.holeRows
     const missing = candidates.filter(hole)
     return {
-      name: isDebit(source) ? `${debitBanks[source]}储蓄卡 ${key.slice(-4)}` : isWallet(source) ? logins.get(key)! : sourceNames[source] ?? source, to, missing,
-      card: source === 'cmb_credit', behind: covered < monthEnd(monthOffset(current, -1)),
+      name: bankOf(source) ? `${productName(bankOf(source)!)} ${key.split(':')[1]}`.trim() : isDebit(source) ? `${debitBanks[source]}储蓄卡 ${key.slice(-4)}` : isWallet(source) ? logins.get(key)! : sourceNames[source] ?? source, to, missing,
+      card: isCredit(source), behind: covered < monthEnd(monthOffset(current, -1)),
       ended: covered < monthEnd(monthOffset(current, -limits.endedMonths)),
       covers: (month: string) => first <= month + '-05' && covered >= monthEnd(month) && !hole(month),
     }

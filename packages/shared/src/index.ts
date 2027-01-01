@@ -36,7 +36,7 @@ export interface Transactions {
 export interface Coverage {
   hash: string
   /** locked_pdf: a PDF in an archive with a password of its own, listed as a separate batch */
-  source: 'wechat' | 'alipay' | 'cmb_credit' | 'cmb_debit' | 'cgb_debit' | 'locked_pdf'
+  source: 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | 'locked_pdf'
   parsed: number
   skipped: number
   rejected: number
@@ -46,6 +46,14 @@ export interface Coverage {
   owed?: { currency: string; cents: number }[]
   /** whose Alipay or WeChat file it is, once the accounts belong to two people. null while nobody has said. */
   person?: string | null
+  /** the bank and the kind of card, for a source that the page has no name for */
+  name?: string
+  /** no real statement of this format was read yet */
+  unconfirmed?: boolean
+  /** the file prints nothing to check its rows against */
+  unproven?: boolean
+  /** rows of days that another format of the same account covers. unmatched: of these, not found in the books. unclear: asked in the inbox. */
+  overlap?: { rows: number; unmatched: number; unclear: number }
 }
 export interface ImportBatch {
   id: string

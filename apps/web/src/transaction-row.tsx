@@ -25,6 +25,7 @@ const reasons: Record<string, string> = {
   unknown_direction: '资金方向待核对',
   fund_in_transit: '基金交易暂按成本计入在途资金',
   unconfirmed_daily_row: '月账单里没有这笔，可能已撤销',
+  possible_same_payment: '另一种格式的账单里有一笔同样金额的，可能是同一笔',
   foreign_unbilled: '人民币金额以月账单为准',
   unlinked_refund: '退款原单待核对',
 }

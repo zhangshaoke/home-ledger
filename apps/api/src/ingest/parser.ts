@@ -1,6 +1,7 @@
-import ExcelJS from 'exceljs'
-import { parse as parseCsv } from 'csv-parse/sync'
-import iconv from 'iconv-lite'
+import type { BankSource, CreditSource, DebitSource } from './providers/index'
+import type { Span } from './providers/overlap'
+import type { Role } from './providers/contract'
+import { readCsv, readXlsx } from './readers'
 
 const datePattern = /\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/
 const blank = (value: string) => /^[/-]*$/.test(value) ? '' : value
@@ -24,13 +25,20 @@ export interface BillRow {
   private?: boolean
   /** last four digits of the holder's other account, when the statement prints its number */
   peer?: string
+  /** What the row means to the bank. Only rows of a folder in providers have it, with the two below. */
+  role?: Role
+  balance?: number
+  /** which format and which line of the file it was read from */
+  origin?: { provider: string; line: number }
+  /** Another format of the same account may have booked this payment. Only the owner can tell. */
+  unclear?: true
 }
 
 /** What the top of a wallet file prints about its owner. Only for logins.ts, which forgets it. */
 export interface Holder { account?: string; name?: string }
 
 export interface Statement {
-  source: 'wechat' | 'alipay' | 'cmb_credit' | 'cmb_debit' | 'cgb_debit'
+  source: 'wechat' | 'alipay' | DebitSource | CreditSource
   exportedAt: string | null
   rows: BillRow[]
   parsed: number
@@ -43,6 +51,8 @@ export interface Statement {
   day?: string
   /** what a card bill prints as owed on its closing day, by currency */
   owed?: { currency: string; cents: number }[]
+  /** the folder in providers that read it, and the days it covers */
+  provider?: { id: string; source: BankSource; spans: Span[] }
   /** printed balances of one card, in signed cents. from and to are the statement period. */
   balances?: { last4: string; from: string; to: string; opening: number; closing: { date: string; cents: number }[] }
 }
@@ -86,33 +96,9 @@ export function detect(rows: string[][], allowAlipay: boolean) {
   throw new IntakeError('Unrecognized WeChat or Alipay statement header')
 }
 
-export async function parse(bytes: Buffer, format: 'csv' | 'xlsx'): Promise<Statement> {
-  let rows: string[][] = []
-  if (format === 'xlsx') {
-    const workbook = new ExcelJS.Workbook()
-    await workbook.xlsx.load(Uint8Array.from(bytes).buffer)
-    if (workbook.worksheets.length !== 1) throw new IntakeError('Expected one worksheet')
-    workbook.worksheets[0].eachRow({ includeEmpty: true }, row => {
-      const cells: string[] = []
-      row.eachCell({ includeEmpty: true }, (cell, i) => {
-        const value = cell.value
-        cells[i - 1] = value == null ? '' : value instanceof Date
-          ? value.toISOString().slice(0, 19).replace('T', ' ')
-          : cell.text.trim()
-      })
-      rows.push(cells)
-    })
-  } else {
-    let decoded: string
-    try {
-      decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-    } catch {
-      decoded = iconv.decode(bytes, 'gb18030')
-    }
-    if (decoded.includes('\0') || decoded.includes('\uFFFD')) throw new IntakeError('Invalid CSV encoding')
-    rows = parseCsv(decoded, { bom: true, relax_column_count: true, relax_quotes: true, record_delimiter: ['\r\n', '\n', '\r'], max_record_size: 65536, trim: true })
-  }
-  rows = rows.map(row => row.map(cell => cell.trim()))
+export const parse = async (bytes: Buffer, format: 'csv' | 'xlsx') => parseRows(format === 'xlsx' ? await readXlsx(bytes) : readCsv(bytes), format)
+
+export function parseRows(rows: string[][], format: 'csv' | 'xlsx'): Statement {
   const { source, index } = detect(rows, format === 'csv')
   const preamble = rows.slice(0, index).map(row => row.join(' ')).join('\n')
   const exportedAt = timestamp(preamble.match(/(?:导出|生成)时间[：:]\s*\[?\s*(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2})/)?.[1] ?? '')

@@ -2,6 +2,7 @@ import type { Amount, PartialReason, TransactionView } from '@ledger/shared'
 import { Prisma, type PrismaClient } from '../../generated/client'
 import { isWallet } from '../../ingest/login-accounts'
 import { isDebit } from '../../ingest/parsers/debit'
+import { bankOf, productName } from '../../ingest/providers/index'
 import { loginNames } from '../../ingest/people'
 import { bankInterest, organizationName, personName, withoutPrefix } from '../categories/person-name'
 import { directEvidence, personalCardName, sharedEvidence } from '../categories/privacy'
@@ -115,8 +116,9 @@ export async function statementCoverage(db: PrismaClient): Promise<Source[]> {
   for (const { source, account, first, last, closing } of rows) {
     // A wallet export can be much newer than the period it contains.
     const to = source === 'wechat' || source === 'alipay' ? last : [last, closing ?? ''].sort()[1]
-    const digits = isDebit(source) ? ' ' + account.slice(-4) : ''
-    const item = sources.get(account) ?? { source, account, name: wallets.get(account) ?? (sourceNames[source] ?? source) + digits, covered: [] }
+    const bank = bankOf(source)
+    const digits = bank ? ` ${account.split(':')[1]}`.trimEnd() : isDebit(source) ? ' ' + account.slice(-4) : ''
+    const item = sources.get(account) ?? { source, account, name: wallets.get(account) ?? (bank ? productName(bank) : sourceNames[source] ?? source) + digits, covered: [] }
     sources.set(account, item)
     const previous = item.covered.at(-1)
     if (previous && first < shiftDay(previous.to, statementDays)) previous.to = [previous.to, to].sort()[1]

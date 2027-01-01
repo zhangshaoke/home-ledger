@@ -3,13 +3,15 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
-import type { ImportBatch, PrismaClient } from '../generated/client'
+import type { ImportBatch, Prisma, PrismaClient } from '../generated/client'
 import { retryWrite } from '../database'
 import { replaceFile, syncPath } from '../files'
 import { compressedLimit, digest, parseTimeoutMs, type LockedPdf, type ParsedFile } from './archive'
 import type { Coverage } from '@ledger/shared'
 import type { EventPipeline, Intake } from '../ports'
-import { applyStatements } from './ledger'
+import { applyProviders, applyStatements } from './ledger'
+import { productName, providerById } from './providers/index'
+import type { Earlier } from './providers/overlap'
 import { isWallet } from './login-accounts'
 import { loginPeople, shownPeople } from './people'
 import { MarkerKey, settleLogins, splitLogins, type StoredCoverage, undecided } from './logins'
@@ -47,10 +49,18 @@ const publicBatch = ({ id, filename, status, createdAt, completedAt, error, day,
   id, filename, status, createdAt, completedAt, error, day,
   coverage: coverageOf({ coverage }).map((item): Coverage => {
     const person = item.login === undecided ? null : item.login && nameOf(item.login)
-    const { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, owed } = item
-    return { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(owed && { owed }), ...(person !== undefined && { person }) }
+    const { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, owed, provider, overlap } = item
+    const format = providerById(provider)
+    return { hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(owed && { owed }), ...(person !== undefined && { person }),
+      ...(format && { name: productName(format), unconfirmed: !format.confirmed, unproven: !format.proves.length }), ...(overlap && { overlap }) }
   }),
 })
+/** What the files of the folders in providers already cover. */
+async function coveredDays(tx: Prisma.TransactionClient): Promise<Earlier[]> {
+  const batches = await tx.importBatch.findMany({ where: { status: { in: ['completed', 'waiting_login'] }, coverage: { contains: '"spans":' } }, select: { coverage: true } })
+  return batches.flatMap(coverageOf).flatMap(({ source, provider, spans }) => provider && spans ? [{ source, provider, spans }] : [])
+}
+
 type PublicBatch = ReturnType<typeof publicBatch>
 
 export class Imports implements Intake {
@@ -92,7 +102,7 @@ export class Imports implements Intake {
 
   async upload(name: string, bytes: Buffer) {
     const filename = cleanName(name)
-    if (!/\.(?:csv|xlsx|eml|pdf|zip)$/i.test(filename)) throw new BadRequestException('Only CSV, XLSX, EML, PDF and ZIP are supported')
+    if (!/\.(?:csv|xlsx?|eml|pdf|zip)$/i.test(filename)) throw new BadRequestException('Only CSV, XLSX, XLS, EML, PDF and ZIP are supported')
     if (!bytes.length || bytes.length > compressedLimit) throw new BadRequestException('Upload size limit exceeded')
     const id = digest(bytes)
     return this.exclusive(async () => {
@@ -161,8 +171,9 @@ export class Imports implements Intake {
     const locked = parsed.locked ?? []
     for (const { hash, bytes } of locked) await this.keep(hash, bytes)
     const coverage: StoredCoverage[] = [
-      ...parsed.files.map(({ hash, statement: { source, parsed, skipped, rejected, headerTotal, coverageNote, owed } }) =>
-        ({ hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(owed && { owed }), ...(isWallet(source) && { login: undecided, markers: owners.get(hash) }) })),
+      ...parsed.files.map(({ hash, statement: { source, parsed, skipped, rejected, headerTotal, coverageNote, owed, provider } }) =>
+        ({ hash, source, parsed, skipped, rejected, headerTotal, coverageNote, ...(owed && { owed }), ...(isWallet(source) && { login: undecided, markers: owners.get(hash) }),
+          ...(provider && { provider: provider.id, spans: provider.spans }) })),
       ...locked.map(({ hash }) =>
         ({ hash, source: lockedSource, parsed: 0, skipped: 0, rejected: 0, headerTotal: null, coverageNote: null } as const)),
     ]
@@ -171,7 +182,13 @@ export class Imports implements Intake {
       const fresh = await tx.importBatch.findUniqueOrThrow({ where: { id: batch.id } })
       if (fresh.status === 'completed') return fresh
       const wallets = parsed.files.filter(file => isWallet(file.statement.source))
-      const changed = await applyStatements(tx, batch.id, parsed.files.filter(file => !wallets.includes(file)))
+      const provided = parsed.files.filter(file => file.statement.provider)
+      const changed = await applyStatements(tx, batch.id, parsed.files.filter(file => !wallets.includes(file) && !provided.includes(file)))
+      if (provided.length) {
+        const banks = await applyProviders(tx, batch.id, provided, await coveredDays(tx))
+        changed.push(...banks.changed)
+        for (const item of coverage) if (banks.overlaps.has(item.hash)) item.overlap = banks.overlaps.get(item.hash)
+      }
       const data = { error: null, coverage: JSON.stringify(coverage), day }
       if (wallets.length) {
         // The files wait until it is known whose they are, which most of them prove at once.

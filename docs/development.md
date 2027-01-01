@@ -70,7 +70,7 @@ pnpm dist --mac --arm64
 | `deploy` | Commands for start and maintenance in the image |
 | `scripts` | Screenshots, list of licenses, checks before publishing |
 
-The code that reads each kind of statement is in `apps/api/src/ingest`. When you add a new kind, also write a `*.test-helper.ts` that makes invented files. Do not add any real file.
+The code that reads statements is in `apps/api/src/ingest`. A new bank is one folder in `apps/api/src/ingest/providers`, and [the guide there](../apps/api/src/ingest/providers/README.md) has everything it needs. Do not add any real file.
 
 ## Database
 
