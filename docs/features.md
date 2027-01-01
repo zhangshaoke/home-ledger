@@ -49,6 +49,7 @@ Common ones are:
 
 - A statement waits for a password, or it is not known whose it is or which card it is of
 - Two transactions may be the same one. If you answered 「是另一笔」 (Another payment) for an order of 京东 or 美团 and a later file says that it is the same payment, your answer still counts, and the ledger asks once more and names the file
+- Two transactions in two currencies may be one exchange between your own accounts. If you said yes, and WeChat or Alipay has a payment of the same amount from that card, your answer still counts, and the ledger asks whether the two are the same money
 - It is not known which account paid
 - The category of a merchant cannot be judged at all
 - A balance does not fit the transactions

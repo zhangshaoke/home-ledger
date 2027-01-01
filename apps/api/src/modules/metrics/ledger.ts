@@ -10,7 +10,7 @@ import { accountLabel, withPeople } from '../../ingest/people'
 import { isHidden } from '../hidden/hidden'
 import { shiftDay } from '../investments/dates'
 import { unconfirmedReason } from '../../ingest/daily'
-import { contradictedReason } from '../../ingest/providers/booking'
+import { contradictedReason, exchangeContradicted } from '../../ingest/providers/booking'
 import { fundTransitReason, isFundTransitDescription } from '../../ingest/ledger'
 import { dailyPrefix } from '../../ingest/providers/index'
 
@@ -236,7 +236,7 @@ export class LedgerMetrics {
     if (this.unmatchedMonths.some(month => month >= range.from.slice(0, 7) && month <= range.to.slice(0, 7))) reasons.add('unmatched_candidates')
     for (const row of this.rows) {
       if (!within(row.date, range)) continue
-      if (row.state === 'unresolved' || row.reason === 'unknown_funding_account' || row.reason === contradictedReason) reasons.add('unresolved_rows')
+      if (row.state === 'unresolved' || row.reason === 'unknown_funding_account' || row.reason === contradictedReason || row.reason === exchangeContradicted) reasons.add('unresolved_rows')
       if (row.reason === 'ambiguous_no_id_repeat' || row.reason === 'unknown_transfer_counterpart' || row.reason?.startsWith('unmatched')) reasons.add('unmatched_candidates')
       if (this.eligible(row) && row.currency !== 'CNY') reasons.add(row.daily && row.reason !== unconfirmedReason ? 'foreign_unbilled' : 'foreign_liability')
     }

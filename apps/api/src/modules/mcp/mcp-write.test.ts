@@ -8,7 +8,7 @@ import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clockAt } from '../../clock.test-helper'
-import { csv, row } from '../../ingest/fixtures.test-helper'
+import { csv, row, row as wechatRow } from '../../ingest/fixtures.test-helper'
 import { cardRow, mail, section, summary } from '../../ingest/parsers/cmb-credit.test-helper'
 import { debitPdf, holder, type DebitRow } from '../../ingest/parsers/cmb-debit.test-helper'
 import { organizationName, personName } from '../categories/person-name'
@@ -435,6 +435,28 @@ it('an exchange in two currencies is answered and taken back', async () => {
     expect(await call(mcp, 'undo_changes', { change_id: done.change_id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', left_alone: [] })
     expect([books(), await figures()]).toEqual(before)
   }
+})
+
+it.each([['exchange', '是两笔，以后不再问'], ['no_exchange', '是同一笔，不是换汇']])('a second answer about an exchange can be taken back, and then it is asked again: %s', async (action, label) => {
+  const row = (currency: string, amount: string, balance: string) => ['2026-01-15', '10:00:00', currency, amount, balance, amount.startsWith('-') ? '转账支出' : '转账收入', '手机银行', '', '', '测试甲', '', '', '9876']
+  const file = (...row: string[]) => csvBytes([['中国银行交易流水明细单'], [...bocColumns, '借记卡号'], row])
+  await upload(['a.csv', file(...row('人民币', '-900.00', '100.00'))], ['b.csv', file(...row('港币', '1000.00', '1000.00'))])
+  const mcp = await connected('测试助手', 'write')
+  const questions = async () => (await call(mcp, 'list_open_questions', { type: 'unresolved' })).questions as Answer[]
+  await write(mcp, 'answer_open_question', { question_id: (await questions())[0].question_id, action: 'exchange' })
+  expect(await questions()).toEqual([])
+  await upload(['wechat.csv', csv([wechatRow({ id: 'w1', date: '2026-01-15 09:00:00', label: '示例商店', amount: '900.00', method: '中国银行储蓄卡(9876)' })])])
+  const [asked, before, shown] = [await questions(), books(), await figures()]
+  expect(asked).toHaveLength(1)
+  expect(asked[0]).toMatchObject({ payment_count: 2, detail: expect.stringContaining('「wechat.csv」') })
+  const input = { ...common(), question_id: asked[0].question_id, action }
+  expect(await call(mcp, 'answer_open_question', { ...input, dry_run: true })).toMatchObject({ status: 'dry_run', title: expect.stringContaining(label) })
+  expect(books()).toEqual(before)
+  const { change_id: id } = await call(mcp, 'answer_open_question', input)
+  expect((await questions()).map(item => item.detail)).toEqual(action === 'exchange' ? [] : [expect.not.stringContaining('你回答过')])
+  expect(await spent('2026-01')).toBe(90_000)
+  expect(await call(mcp, 'undo_changes', { change_id: id, reason: '合成的撤销理由' })).toMatchObject({ status: 'done', undone: [{ change_id: id }], left_alone: [] })
+  expect([await questions(), books(), await figures()]).toEqual([asked, before, shown])
 })
 
 it('undo leaves alone what somebody changed later, one by one and for a whole round', async () => {

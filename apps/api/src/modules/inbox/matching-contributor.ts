@@ -5,7 +5,7 @@ import { unconfirmedReason } from '../../ingest/daily'
 import { fundTransitReason, isFundTransitDescription, paidByOtherReason } from '../../ingest/ledger'
 import { accountLabel, withPeople } from '../../ingest/people'
 import { debitSources } from '../../ingest/providers/index'
-import { contradictedReason, possiblySameReason } from '../../ingest/providers/booking'
+import { contradictedReason, exchangeContradicted, possiblySameReason } from '../../ingest/providers/booking'
 import { digest } from '../../ingest/archive'
 import type { EventPipeline, InboxContributor, TransactionViews } from '../../ports'
 import { type Event, outsideReason, transitId, unknownReason } from '../matching/candidates'
@@ -13,7 +13,7 @@ import { isCard } from '../categories/privacy'
 import { hiddenIds } from '../hidden/hidden'
 import { saveCorrection } from '../matching/corrections'
 import { printedDigits } from '../matching/counterparts'
-import { answerExchange, exchanges, possibleExchange } from '../matching/exchange'
+import { answerExchange, exchangeDoubts, exchanges, keepExchange, possibleExchange } from '../matching/exchange'
 import { ambiguousReason, type Matching, matchWrite } from '../matching/matching'
 import { contradictions } from '../matching/shops'
 
@@ -34,22 +34,23 @@ async function unresolvedGroups(tx: Prisma.TransactionClient, hidden: Set<string
     // Prisma cannot split a query for ordered postings of many rows. Their ids are new after every reading, so the question goes without them.
     postings: row.postings.sort((a, b) => a.id < b.id ? -1 : 1).map(({ accountId, amountCents, account }) => ({ accountId, amountCents, account })) }))
   const contradicted = await contradictions(tx, found.flatMap(row => row.reason === contradictedReason ? [row.id] : []), hidden)
+  const doubts = await exchangeDoubts(tx, found.flatMap(row => row.reason === exchangeContradicted ? [row.id] : []), hidden)
   // Like an exchange, it is only asked while the owner can see both sides.
-  const rows = found.filter(row => !contradicted.get(row.id)?.hidden)
+  const rows = found.filter(row => !contradicted.get(row.id)?.hidden && !doubts.get(row.id)?.hidden)
   const groups = new Map<string, typeof rows>()
   for (const row of rows) {
     if (row.state === 'posted' && row.kind === 'transfer' && row.reason === 'unknown_transfer_counterpart' &&
         row.sourceRecord?.source === 'alipay' && row.category === '投资理财' && isFundTransitDescription(row.description)) continue
     // A refund counts in its month under the category of its merchant, with or without its purchase. The transaction list shows the mark.
     if (row.state === 'posted' && row.kind === 'refund' && row.reason === 'unlinked_refund') continue
-    const key = row.reason === paidByOtherReason ? paidByOtherReason + row.kind : row.kind === 'refund' || isOwnTransfer(row) || [unconfirmedReason, possiblySameReason, contradictedReason].includes(row.reason ?? '') ? row.id : JSON.stringify([row.counterparty, row.kind, row.category, row.reason])
+    const key = row.reason === paidByOtherReason ? paidByOtherReason + row.kind : row.kind === 'refund' || isOwnTransfer(row) || [unconfirmedReason, possiblySameReason, contradictedReason, exchangeContradicted].includes(row.reason ?? '') ? row.id : JSON.stringify([row.counterparty, row.kind, row.category, row.reason])
     const group = groups.get(key)
     if (group) group.push(row)
     else groups.set(key, [row])
   }
   return [...groups.values()].map(group => ({
     key: digest(JSON.stringify(group, (_, value) => typeof value === 'bigint' ? String(value) : value)), group,
-    ...(group[0].reason === contradictedReason && { against: contradicted.get(group[0].id)!.file }),
+    ...(group[0].reason === contradictedReason && { against: contradicted.get(group[0].id)!.file }), doubt: doubts.get(group[0].id),
   }))
 }
 
@@ -98,7 +99,7 @@ export class MatchingContributor implements InboxContributor {
       people: new Map((await withPeople(tx, await tx.account.findMany())).map(account => [account.id, account.person])),
       }
     }, { timeout: 30_000 })
-    const ids = [...new Set([...groups.flatMap(group => group.map(event => event.id)), ...unresolved.flatMap(({ group }) => group.map(row => row.id)),
+    const ids = [...new Set([...groups.flatMap(group => group.map(event => event.id)), ...unresolved.flatMap(({ group, doubt }) => [...group.map(row => row.id), ...doubt ? [doubt.bankId] : []]),
       ...exchanged.flatMap(({ sides }) => sides.map(({ row }) => row.id))])]
     const entries = new Map<string, TransactionView>()
     for (let i = 0; i < ids.length; i += 100) {
@@ -134,7 +135,7 @@ export class MatchingContributor implements InboxContributor {
           batchId: null, accountId: null, actions: [action('exchange', '是自己换汇，不算收支', 'none'), action('no_exchange', '不是', 'none')],
         }
       }),
-      ...unresolved.map(({ key, group, against }) => {
+      ...unresolved.map(({ key, group, against, doubt }) => {
         const row = group[0]
         const latest = group.map(entry => entry.effectiveAt).sort().at(-1)!
         const own = isOwnTransfer(row)
@@ -142,12 +143,14 @@ export class MatchingContributor implements InboxContributor {
         const inTransit = group.every(entry => entry.postings.some(posting => posting.accountId === transitId))
         return {
           id: `unresolved:${key}`, type: 'unresolved' as const, title: own ? transferTitle(row, people, digits.get(row.id)) : groupTitle(group),
-          detail: against === undefined ? row.reason ?? 'unverified_status'
+          detail: doubt ? `你回答过「是自己换汇」。但${doubt.file === null ? '后来的账单' : `「${doubt.file}」`}里有一笔 ${format(row.amountCents, row.currency)}，是同一张卡、同样的金额，看来是同一笔钱。现在两笔都先照原样记着。`
+            : against === undefined ? row.reason ?? 'unverified_status'
             : `你回答过「是另一笔」。但${against === null ? '后来的账单' : `「${against}」`}里，同样金额的那一笔写着同一个商家，看来是同一笔。现在仍按你的回答，记两笔。`,
-          month: latest.slice(0, 7), createdAt: latest, transactions: group.flatMap(entry => entries.get(entry.id) ?? []),
+          month: latest.slice(0, 7), createdAt: latest, transactions: [...group.map(entry => entry.id), ...doubt ? [doubt.bankId] : []].flatMap(id => entries.get(id) ?? []),
           batchId: null, accountId: row.postings.find(posting => posting.accountId !== transitId)?.accountId ?? null,
           actions: row.reason === unconfirmedReason ? [action('captured', '标为已扣款', 'none'), action('not_charged', '标为未扣款', 'none')]
             : row.reason === possiblySameReason ? [action('captured', '是另一笔，记下来', 'none'), action('not_charged', '是同一笔，不再记', 'none')]
+            : row.reason === exchangeContradicted ? [action('exchange', '是两笔，以后不再问', 'none'), action('no_exchange', '是同一笔，不是换汇', 'none')]
             : row.reason === contradictedReason ? [action('captured', '是另一笔，以后不再问', 'none'), action('not_charged', '是同一笔，只记一笔', 'none')]
             : row.reason === paidByOtherReason ? [action('not_charged', '不计入账本', 'none'), action('funding_account', '选择付款的账户', 'account')] : [
             ...(row.kind === 'transfer' && !(statement && row.state === 'unresolved') ? [] : [action('captured', '标为已扣款', 'none')]),
@@ -190,8 +193,12 @@ export class MatchingContributor implements InboxContributor {
       return
     }
     await matchWrite(this.db, this.pipeline, async tx => {
-      const group = (await unresolvedGroups(tx, await hiddenIds(tx))).find(candidate => candidate.key === key)?.group
+      const { group, doubt } = (await unresolvedGroups(tx, await hiddenIds(tx))).find(candidate => candidate.key === key) ?? {}
       if (!group) throw new ConflictException('The match candidates changed')
+      if (doubt) {
+        if (!['exchange', 'no_exchange'].includes(input.action)) throw new BadRequestException('Invalid unresolved action')
+        return input.action === 'exchange' ? keepExchange(tx, group[0].id) : this.matching.confirm(tx, group[0].id, doubt.bankId)
+      }
       if (input.action === 'link_refund' && group.length !== 1) throw new BadRequestException('Choose one refund')
       const ids = group.map(row => row.id)
       for (const id of ids) await saveCorrection(tx, id, input)

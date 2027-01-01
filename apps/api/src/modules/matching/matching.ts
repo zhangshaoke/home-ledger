@@ -3,9 +3,10 @@ import { Prisma, type PrismaClient } from '../../generated/client'
 import { retryWrite } from '../../database'
 import type { EventPipeline, EventStage } from '../../ports'
 import { cardDigits } from '../../ingest/cards'
+import { exchangeContradicted } from '../../ingest/providers/booking'
 import { funding } from '../../ingest/ledger'
 import { accountPlacer } from '../../ingest/login-accounts'
-import { isShop } from '../../ingest/providers/index'
+import { isDebit, isShop } from '../../ingest/providers/index'
 import type { BillRow } from '../../ingest/parser'
 import { payee } from '../categories/person-name'
 import { isCard, privateName, privateEvidence } from '../categories/privacy'
@@ -14,6 +15,7 @@ import { isAdded, takeOver, withdrawAdded } from './added'
 import { joinShops, linkShops, withdrawShops } from './shops'
 import { applyCorrections } from './corrections'
 import { assignCounterparts, withdrawCounterparts } from './counterparts'
+import { dropExchange, exchangedRows, linkExchanged, withdrawDoubts } from './exchange'
 import { householdDecisions, isHousehold, joinHousehold, linkHousehold, withdrawHousehold } from './household'
 import { baseline, project, restore } from './projection'
 
@@ -77,11 +79,29 @@ async function graphState(tx: Prisma.TransactionClient) {
   const graph = candidates(events.values())
   linkHousehold(events.values(), graph)
   linkShops(events.values(), graph)
+  const sides = await exchangedRows(tx)
+  for (const id of locked) sides.delete(id)
+  const against = linkExchanged(events, sides, graph)
   const available = without(graph, locked)
-  return { events, decisions, graph, available, linked, ...settle(available, undone) }
+  return { events, decisions, graph, available, linked, against, ...settle(without(available, new Set(sides.keys())), undone) }
 }
 
 type State = Awaited<ReturnType<typeof graphState>>
+
+/** Wallet rows without a bank row of their own, beside an exchange that could be the same money. The owner is asked, and until then both count as they are. */
+async function markDoubts(tx: Prisma.TransactionClient, { events, decisions, auto, questions, against }: State) {
+  const marked = new Set<string>()
+  if (!against.size) return marked
+  const pairs = [...[...auto.values()].map(({ winner, loser }) => ({ winnerId: winner.id, loserId: loser.id })), ...decisions.filter(item => item.status === 'confirmed')]
+  const explained = new Set([...questions.flat(), ...pairs.flatMap(({ winnerId, loserId }) => isDebit(events.get(loserId)?.source ?? '') ? [winnerId, loserId] : [loserId])])
+  const undone = new Set(decisions.filter(item => item.status === 'undone').map(item => item.id))
+  for (const [id, sides] of against) {
+    if (explained.has(id) || sides.every(side => undone.has(pairKey(id, side)))) continue
+    const { count } = await tx.transaction.updateMany({ where: { id, mergedIntoId: null, OR: [{ reason: null }, { reason: 'unlinked_refund' }] }, data: { reason: exchangeContradicted } })
+    if (count) marked.add(id)
+  }
+  return marked
+}
 
 // A card refund without a wallet row belongs to the only earlier purchase that prints the same text.
 // known: refunds whose purchase a shop knows by the number of the order.
@@ -151,7 +171,7 @@ async function takeApart(tx: Prisma.TransactionClient) {
   const derived = await withdrawCounterparts(tx)
   const household = await withdrawHousehold(tx)
   const added = await withdrawAdded(tx)
-  return { derived, household, added, shops: await withdrawShops(tx) }
+  return { derived, household, added, shops: await withdrawShops(tx), doubts: await withdrawDoubts(tx) }
 }
 
 export class Matching implements EventStage {
@@ -237,6 +257,8 @@ export class Matching implements EventStage {
     for (const ids of batches(clear)) await tx.transaction.updateMany({
       where: { id: { in: ids }, reason: ambiguousReason }, data: { reason: null },
     })
+    const doubts = await markDoubts(tx, state)
+    for (const id of [...before.doubts, ...doubts]) if (before.doubts.has(id) !== doubts.has(id)) changed.add(id)
     // What the owner took apart stays a question, or the same money could reach an account twice.
     const apart = decisions.filter(decision => decision.status === 'undone' && !isAdded(decision.loserId)).flatMap(decision => [decision.winnerId, decision.loserId])
     const assigned = new Map([...await assignCounterparts(tx, new Set([...ambiguous, ...apart])), ...completed])
@@ -278,7 +300,7 @@ export class Matching implements EventStage {
     if (!pair) throw new ConflictException('These transactions are no longer eligible to merge')
     const data = { winnerId: pair.winner.id, loserId: pair.loser.id, status: 'confirmed', patch: null }
     await tx.matchDecision.upsert({ where: { id: key }, update: data, create: { id: key, ...data } })
-    return [pair.winner.id, pair.loser.id]
+    return [pair.winner.id, pair.loser.id, ...await dropExchange(tx, [pair.winner.id, pair.loser.id])]
   }
 
   async undo(tx: Prisma.TransactionClient, id: string, other?: string) {
