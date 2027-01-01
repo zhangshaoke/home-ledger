@@ -12,6 +12,7 @@ import { unpack } from './archive'
 import { csv, row as wallet } from './fixtures.test-helper'
 import { Imports } from './imports'
 import { createIntake } from './intake'
+import cib from './providers/cib-debit-xlsx/sample.test-helper'
 import * as jd from './providers/jd-shop-csv/sample.test-helper'
 import * as meituan from './providers/meituan-shop-csv/sample.test-helper'
 import { csvBytes, yuan } from './providers/sample.test-helper'
@@ -52,6 +53,14 @@ function citic(...rows: Booked[]): File {
   utils.book_append_sheet(book, utils.aoa_to_sheet([['本期账单明细(人民币)'], ['交易日期', '入账日期', '交易描述', '卡末四位', '交易币种', '结算币种', '交易金额', '结算金额'],
     ...rows.map(([day, name, cents]) => [day, day, name, '4321', '人民币', '人民币', yuan(-cents), yuan(-cents)])]), '示例')
   return ['账单.xls', write(book, { type: 'buffer', bookType: 'biff8' }) as Buffer]
+}
+/** One account of the debit card 1357 of 兴业银行, which has one in yuan and one in Hong Kong dollars. */
+function cibFile(currency: 'CNY' | 'HKD', ...rows: Booked[]): File {
+  const whole = cib.cells()
+  const words = { CNY: '001 活期储蓄存款 人民币', HKD: '002 活期储蓄存款 港币 现汇' }[currency]
+  let balance = 1_000_000
+  return [`兴业 ${currency}.xlsx`, cib.write([...whole.slice(0, 11).map(row => row[0] === '卡内账户' ? [row[0], words] : row),
+    ...rows.map(([day, name, cents, type = '快捷支付']) => [`${day} 10:00:00`, day, cents < 0 ? yuan(-cents) : '', cents > 0 ? yuan(cents) : '', yuan(balance += cents), type, name, '', '', '', '手机银行', '']), whole[whole.length - 1]])]
 }
 
 async function books(...files: File[]) {
@@ -413,6 +422,50 @@ describe('keeps what the owner did', () => {
       // Apart again, the refund of the bank knows nothing, and the one of the shop still has its own purchase.
       await self.part(view.id, view.mergedCopies[0].id)
       expect(await self.db.transaction.findUnique({ where: { id: view.id } })).toMatchObject({ parentId: null, reason: 'unlinked_refund' })
+    }
+  })
+})
+
+describe('beside an account in another currency', () => {
+  const cibId = 'bank:兴业银行:1357'
+  const order: jd.Order = { ...kettle, paid: '兴业银行储蓄卡(1357)' }
+
+  test('a payment of the same number in Hong Kong dollars is not the one of the shop', () => everyOrder([
+    jdFile(order), cibFile('HKD', ['2026-01-05', '京东支付-京东商城', -13_177]),
+  ], { spent: 13_177, accounts: { [cibId]: -13_177, [`${cibId}:HKD`]: -13_177 } }))
+
+  test('the shop takes the payment in yuan, although the one in Hong Kong dollars is closer', () => everyOrder([
+    jdFile(order), cibFile('HKD', ['2026-01-05', '京东支付-京东商城', -13_177]), cibFile('CNY', ['2026-01-07', '京东支付-京东商城', -13_177]),
+  ], { spent: 13_177, accounts: { [cibId]: -13_177, [`${cibId}:HKD`]: -13_177 } }))
+
+  test('the repayment of 白条 is no half of an exchange', () => everyOrder([
+    jdFile({ ...kettle, paid: '京东白条' }, { day: '2026-01-15', shop: '京东金融', goods: '白条还款', cents: 13_177, way: '不计收支', paid: order.paid, order: '300000000009' }),
+    cibFile('CNY', ['2026-01-15', '京东支付-白条还款', -13_177]), cibFile('HKD', ['2026-01-15', '示例银行', 14_000, '结汇']),
+  ], { spent: 13_177, accounts: { [cibId]: -13_177, [`${cibId}:HKD`]: 14_000, 'in-transit': -14_000 }, open: ['unknown_transfer_counterpart 14000'] }))
+
+  test('a payment is either an exchange or the one of the shop, whatever the owner says first', async () => {
+    const files = [jdFile(order), cibFile('CNY', ['2026-01-05', '示例公司', -13_177, '示例摘要']), cibFile('HKD', ['2026-01-06', '示例银行', 14_000, '结汇'])]
+    const longer = jdFile(order, { ...kettle, day: '2026-01-20', paid: '京东白条', cents: 500, order: '300000000002' })
+    for (const list of orders(files)) {
+      const asked = { spent: 13_177, income: 0, open: ['possible_exchange 13177 14000', 'possible_same_payment 13177', 'unknown_transfer_counterpart 14000'] }
+      const exchanged = await books(...list)
+      expect(await exchanged.result()).toMatchObject(asked)
+      await exchanged.answer(14_000, 'exchange')
+      // The order was paid in some other way then, and counts by itself.
+      const byItself = { spent: 13_177, income: 0, open: [] }
+      expect(await exchanged.result()).toMatchObject(byItself)
+      await exchanged.add(longer)
+      expect(await exchanged.result()).toMatchObject({ ...byItself, spent: 13_677 })
+      expect(await exchanged.db.transaction.count({ where: { mergedIntoId: { not: null } } })).toBe(0)
+
+      const same = await books(...list)
+      const { id } = (await same.view()).find(item => item.reason === 'possible_same_payment')!
+      const { id: paid } = (await same.view()).find(item => item.amountCents === 13_177 && item.id !== id)!
+      await same.merge(id, paid)
+      const joined = { spent: 13_177, income: 0, open: ['unknown_transfer_counterpart 14000'] }
+      expect(await same.result()).toMatchObject(joined)
+      await same.add(longer)
+      expect(await same.result()).toMatchObject({ ...joined, spent: 13_677 })
     }
   })
 })
