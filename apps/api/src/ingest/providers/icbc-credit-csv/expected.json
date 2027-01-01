@@ -1,0 +1,380 @@
+{
+  "source": "icbc_credit",
+  "exportedAt": "2026-01-28",
+  "rows": [
+    {
+      "providerId": "69193903e59a29e8b4e0b7865978c63edadbada9aa010a11912ed8229cd48329",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "消费",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "财付通-示例面包店",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 3450,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "balance": -253450,
+      "role": "wallet",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 21
+      }
+    },
+    {
+      "providerId": "3cc9ca5696c303c230da4f119f6583dd052fed22a64eb0b7fd6aea9a4782bdf8",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02",
+      "type": "消费",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "财付通-示例面包店",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 3450,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "balance": -256900,
+      "role": "wallet",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 20
+      }
+    },
+    {
+      "providerId": "4558fe1f89e1628f2bb6261071fd3e2adddb8d71934c7d3a41f1c67e529db1a7",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-04",
+      "type": "消费",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "支付宝-示例超市",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 12900,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "balance": -269800,
+      "role": "wallet",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 19
+      }
+    },
+    {
+      "providerId": "63798bbe2b95a8fd5c6e10dd0174082f9b8577bc77d1e8ff8b4656b65e7a8317",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-06",
+      "type": "ETC",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "示例高速收费",
+      "description": "ETC",
+      "direction": "支出",
+      "cents": 1235,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-06"
+      },
+      "balance": -271035,
+      "role": "purchase",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 18
+      }
+    },
+    {
+      "providerId": "db7ec8094ed60b226f4dd8ab6d3b48b6a47a48548ed9d540de6471750d00ed11",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08",
+      "type": "消费",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "EXAMPLE SHOP",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 7180,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-10",
+        "originalCurrency": "USD",
+        "originalCents": 1000
+      },
+      "balance": -278215,
+      "role": "purchase",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 17
+      }
+    },
+    {
+      "providerId": "e5893749cb3ecf00bc1ae8a94e53bf6f56a052d3768e7c290586356b6114a7c0",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-13",
+      "type": "退款",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "支付宝-示例超市",
+      "description": "退款",
+      "direction": "收入",
+      "cents": 12900,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-13"
+      },
+      "balance": -265315,
+      "role": "refund",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 16
+      }
+    },
+    {
+      "providerId": "ccc293101ed48995c6b8fd8ff547afe2215f51c09fc6d2c6ca4b70cff50330ce",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15",
+      "type": "人民币自动转帐还款",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "示例分行银行卡中心",
+      "description": "人民币自动转帐还款",
+      "direction": "收入",
+      "cents": 230000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-15"
+      },
+      "balance": -35315,
+      "role": "card-repayment",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 15
+      }
+    },
+    {
+      "providerId": "4247383f81b8b684080f8086f87bb1aa8ede9ad7440e4f7cbb203d2bd42abc6e",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-16",
+      "type": "银联在线支付",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "示例旗舰店",
+      "description": "银联在线支付",
+      "direction": "支出",
+      "cents": 8800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-16"
+      },
+      "balance": -44115,
+      "role": "purchase",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 14
+      }
+    },
+    {
+      "providerId": "2ce63712bc5a0a946a367eb8ca8e62a2a7e9f677e609af7c8245c34bcf8b32ec",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-18",
+      "type": "********************",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "示例高速收费",
+      "description": "********************",
+      "direction": "支出",
+      "cents": 2945,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-18"
+      },
+      "balance": -47060,
+      "role": "purchase",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 13
+      }
+    },
+    {
+      "providerId": "e95c7390a1299ed9de3c564a11e7b8d90845b5ab6b8740acbceeb4d34ad9bcee",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-20",
+      "type": "退货",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "EXAMPLE SHOP",
+      "description": "退货",
+      "direction": "收入",
+      "cents": 7180,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21",
+        "originalCurrency": "USD",
+        "originalCents": 1000
+      },
+      "balance": -39880,
+      "role": "refund",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "4723f98160bdc4c93e7d9c7acc10e5f7e97a5e96bfbd9e5340cb6c5e5c4b7cb4",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-22",
+      "type": "刷卡返现",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "示例活动",
+      "description": "刷卡返现",
+      "direction": "收入",
+      "cents": 888,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-22"
+      },
+      "balance": -38992,
+      "role": "reward",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "f9e59a92318ddfb1dbbaa5612917ee7a8252bd553ae858544a899fa0e9c0f727",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-24",
+      "type": "分期手续费",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "",
+      "description": "分期手续费",
+      "direction": "支出",
+      "cents": 1500,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-24"
+      },
+      "balance": -40492,
+      "role": "fee",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "09f84f5c970fa389393de9f6a8a16a62944378ba5542f9144e048785390f943b",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-26",
+      "type": "取现",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "示例自助银行",
+      "description": "取现",
+      "direction": "支出",
+      "cents": 50000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-26"
+      },
+      "balance": -90492,
+      "role": "unknown",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "24123f23b4a5c24d87319fe0bae14439f02e9318f17c3228c620b6ebd09be97d",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-28",
+      "type": "贷方调整",
+      "status": "posted",
+      "method": "5678",
+      "counterparty": "",
+      "description": "贷方调整",
+      "direction": "收入",
+      "cents": 100,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-28"
+      },
+      "balance": -90392,
+      "role": "unknown",
+      "origin": {
+        "provider": "icbc-credit-csv",
+        "line": 8
+      }
+    }
+  ],
+  "parsed": 14,
+  "skipped": 0,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "icbc-credit-csv",
+    "source": "icbc_credit",
+    "spans": [
+      {
+        "account": "5678",
+        "currency": "CNY",
+        "by": "posted",
+        "from": "2026-01-02",
+        "to": "2026-01-28",
+        "wholeFrom": "2026-01-03",
+        "wholeTo": "2026-01-27"
+      }
+    ]
+  }
+}
