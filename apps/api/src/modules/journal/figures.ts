@@ -1,0 +1,191 @@
+import type { CategoryKind } from '@ledger/shared'
+import type { BalanceSnapshot } from '../../generated/client'
+import type { InvestmentSource } from '../../ports'
+import { shiftDay } from '../investments/dates'
+import { marketCents } from '../investments/numbers'
+import { clearingOf, linkedOf } from '../investments/source'
+import { priceAmount, priceAt } from '../investments/valuation'
+import { cents } from '../categories/transaction-view'
+import { amount, LedgerMetrics, within, type Account, type Counted, type Entry as Row, type Leg, type Range } from '../metrics/metrics.service'
+import { journal, type Books, type Entry, type Equity, type Line } from './journal'
+
+/** Sums of lines up to a moment. */
+class Running {
+  private readonly times: string[] = []
+  private readonly sums: bigint[] = []
+
+  constructor(lines: { at: string; cents: bigint }[]) {
+    let sum = 0n
+    for (const { at, cents } of [...lines].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) {
+      this.times.push(at)
+      this.sums.push(sum += cents)
+    }
+  }
+
+  until(moment: string) {
+    let low = 0
+    let high = this.times.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (this.times[middle] <= moment) low = middle + 1
+      else high = middle
+    }
+    return this.sums[low - 1] ?? 0n
+  }
+}
+
+const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
+  const list = map.get(key)
+  if (list) list.push(value)
+  else map.set(key, [value])
+}
+const endOf = (day: string) => day + ' 23:59:59.999'
+const keyOf = (line: Line) => `${line.book} ${line.id} ${line.currency}`
+
+/** What holdings cost and bring, read from the entries. Only the price of a day comes from outside. */
+export class JournalHoldings implements InvestmentSource {
+  private readonly held
+
+  constructor(entries: Entry[], private readonly books: Books) {
+    const own = new Map<string, Entry[]>()
+    for (const entry of entries) if (entry.kind === 'trade') push(own, entry.lines.find(line => line.book === 'holding')?.id ?? '', entry)
+    const types = new Map(books.positions.flatMap(({ trades }) => trades.map(trade => [trade.id, trade.type])))
+    this.held = books.positions.map(({ id, accountId, trades, security: { prices } }) => {
+      const ids = new Set(trades.map(trade => trade.id))
+      // A trade without money and shares has no line that names its holding.
+      const list = [...own.get(id) ?? [], ...(own.get('') ?? []).filter(entry => ids.has(entry.origin.id))].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0)
+      return { id, accountId, prices, entries: list.map(entry => {
+        const sum = (wanted: (line: Line) => boolean, value = (line: Line) => line.cents) => entry.lines.filter(wanted).reduce((total, line) => total + value(line), 0n)
+        return { day: entry.day, type: types.get(entry.origin.id)!, unpriced: Boolean(entry.unpriced), shares: sum(line => line.book === 'holding', line => line.shares ?? 0n),
+          cost: sum(line => line.book === 'holding'), gain: -sum(line => line.book === 'gain'),
+          paid: -sum(line => line.book === 'transit' || line.book === 'equity' && (line.id === 'opening' || line.id === 'unlinked_trade')),
+          unlinked: entry.lines.some(line => line.book === 'equity' && line.id === 'unlinked_trade') }
+      }) }
+    })
+  }
+
+  private opened(date: string, accountId?: string) {
+    return this.held.filter(item => (accountId === undefined || item.accountId === accountId) && item.entries.some(({ type, day }) => type === 'opening' && day <= date))
+  }
+
+  private value({ prices }: JournalHoldings['held'][number], day: string, shares: bigint) {
+    if (shares === 0n) return 0n
+    const price = priceAt(prices, day)
+    return price ? marketCents(shares, price.price) : null
+  }
+
+  private valueOn(item: JournalHoldings['held'][number], date: string) {
+    return this.value(item, date, item.entries.reduce((total, { day, shares }) => day <= date ? total + shares : total, 0n))
+  }
+
+  /** What the holding earned in a period: what it is worth more, without what was put in. */
+  private earned(item: JournalHoldings['held'][number], from: string, to: string) {
+    const entries = item.entries.filter(({ day }) => day >= from && day <= to)
+    const opening = entries.find(({ type }) => type === 'opening')
+    const values = [this.valueOn(item, to), opening ? this.value(item, opening.day, opening.shares) : this.valueOn(item, shiftDay(from, -1)),
+      ...entries.filter(({ type }) => type === 'adjustment').map(({ day, shares }) => this.value(item, day, shares))]
+    if (values.includes(null)) return null
+    const [closing, ...before] = values as bigint[]
+    return closing - before.reduce((a, b) => a + b, 0n) - entries.reduce((sum, { type, paid }) => type === 'opening' ? sum : sum + paid, 0n)
+  }
+
+  /** The figures of each holding at the end of a period. null: a price is missing. */
+  each(from: string, to: string) {
+    return this.opened(to).map(item => {
+      const entries = item.entries.filter(({ day }) => day <= to)
+      const shares = entries.reduce((sum, entry) => sum + entry.shares, 0n)
+      const value = this.valueOn(item, to)
+      const cost = entries.at(-1)?.unpriced ? null : entries.reduce((sum, entry) => sum + entry.cost, 0n)
+      const known = cost !== null && value !== null && entries.every(({ type, day, shares }) => type !== 'adjustment' || this.value(item, day, shares) !== null)
+      return { id: item.id, shares, value, cost, holding: known ? value - cost : null, realized: known ? entries.reduce((sum, { gain }) => sum + gain, 0n) : null, earned: this.earned(item, from, to) }
+    })
+  }
+
+  async valueAt(date: string, accountId?: string) { return priceAmount(this.opened(date, accountId).map(item => this.valueOn(item, date))) }
+
+  async heldAt(date: string) {
+    const counts = new Map<string, number>()
+    for (const { accountId, entries } of this.opened(date)) {
+      if (entries.reduce((sum, { day, shares }) => day <= date ? sum + shares : sum, 0n) !== 0n) counts.set(accountId, (counts.get(accountId) ?? 0) + 1)
+    }
+    return counts
+  }
+
+  async returnBetween(from: string, to: string) { return priceAmount(this.opened(to).map(item => this.earned(item, from, to))) }
+
+  async adjustmentsBetween(from: string, to: string) {
+    const pieces: (bigint | null)[] = this.books.funds.filter(({ date }) => date >= from && date <= to).map(({ cents }) => BigInt(cents))
+    let unlinked = false
+    for (const item of this.opened(to)) for (const entry of item.entries) {
+      if (entry.day < from || entry.day > to) continue
+      if (entry.type === 'opening' || entry.type === 'adjustment') pieces.push(this.value(item, entry.day, entry.shares))
+      else if (entry.unlinked) {
+        pieces.push(entry.paid)
+        unlinked = true
+      }
+    }
+    const result = priceAmount(pieces)
+    return unlinked ? { ...result, partial: true, reasons: [...result.reasons, 'unlinked_trade' as const] } : result
+  }
+
+  async linkedTransactionIds() { return linkedOf(this.books.links) }
+  async clearing() { return clearingOf(this.books) }
+}
+
+/** Where a bridge of net worth stands that is neither income, spending, return, balance nor a transfer out of the books. */
+export const named: Equity[] = ['timing', 'unknown_account', 'by_hand']
+
+/** The figures of the page, read from the journal. What is unknown, hidden or partial is said as before, above the journal. */
+export class JournalLedger extends LedgerMetrics {
+  readonly entries: Entry[]
+  private readonly sums = new Map<string, Running>()
+  private readonly lines = new Map<string, Line[]>()
+  private readonly moves = new Map<string, Leg[]>()
+  private readonly gaps = new Map<string, bigint>()
+  private readonly categories: Record<'income' | 'expense', Counted[]> = { income: [], expense: [] }
+
+  constructor(private readonly books: Books, unmatchedMonths: string[] = [], entries = journal(books)) {
+    super(books.rows, books.legs, books.accounts, books.snapshots, new Set(linkedOf(books.links)), clearingOf(books), new JournalHoldings(entries, books), unmatchedMonths)
+    this.entries = entries
+    const rows = new Map<string, Row>(books.rows.map(row => [row.id, row]))
+    const transit: Line[] = []
+    for (const entry of entries) {
+      for (const line of entry.lines) {
+        if (line.book === 'income' || line.book === 'expense') {
+          const row = rows.get(entry.origin.id)!
+          if (line.currency === 'CNY') this.categories[line.book].push({ ...row, categoryId: line.id || null, date: line.at, money: line.book === 'income' ? -line.cents : line.cents })
+        } else if (line.book === 'transit') {
+          // A payment of a later day has not happened yet. A trade and its money belong together.
+          if (line.currency === 'CNY' && (['trade', 'trade_cash', 'funds'].includes(entry.kind) || entry.day <= books.today)) transit.push(line)
+        } else push(this.lines, keyOf(line), line)
+        if (line.book === 'account' && entry.origin.type === 'transaction') push(this.moves, line.id, { accountId: line.id, transactionId: entry.origin.id, date: line.at, cents: line.cents, currency: line.currency })
+        if (line.book === 'account' && entry.kind === 'difference') this.gaps.set(entry.origin.id, line.cents)
+      }
+    }
+    this.sums.set('transit', new Running(transit))
+  }
+
+  private until(key: string, moment: string) {
+    let sums = this.sums.get(key)
+    if (!sums) this.sums.set(key, sums = new Running(this.lines.get(key) ?? []))
+    return sums.until(moment)
+  }
+
+  /** What the named places of the other side took in a period, as a part of the change of net worth. */
+  other(range: Range, ids: Equity[], today = '9999') {
+    return -ids.reduce((total, id) => total + (this.lines.get(`equity ${id} CNY`) ?? [])
+      .reduce((sum, line) => within(line.at, range) && line.at.slice(0, 10) <= today ? sum + line.cents : sum, 0n), 0n)
+  }
+
+  override counted(range: Range, kind: CategoryKind) {
+    // A transfer has no category in the journal. Its rows are only listed.
+    return kind === 'transfer' ? super.counted(range, kind) : this.categories[kind].filter(row => within(row.date, range))
+  }
+
+
+  protected override movements(account: Account) { return this.moves.get(account.id) ?? [] }
+  protected override held(account: Account, date: string) { return this.until(`account ${account.id} ${account.currency}`, endOf(date)) }
+  protected override gap(_account: Account, snapshot: BalanceSnapshot) { return this.gaps.get(snapshot.id) ?? 0n }
+  protected override onTheWay(date: string) { return this.until('transit', endOf(date)) }
+  override unrecorded(range: Range) { return amount(cents(this.other(range, ['left', 'loan_principal', 'by_hand_transfer'], this.books.today))) }
+}

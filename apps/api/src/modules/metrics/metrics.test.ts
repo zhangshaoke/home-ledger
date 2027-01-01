@@ -15,6 +15,7 @@ import { AccountsModule, AccountsService } from '../accounts/accounts.module'
 import { CategoriesService } from '../categories/categories.service'
 import { CategoriesModule } from '../categories/categories.module'
 import { dashboardInbox } from '../categories/inbox'
+import { expectSameBooks } from '../journal/compare.test-helper'
 import { OverviewModule } from '../overview/overview.module'
 import { SettingsModule, SettingsService } from '../settings/settings.module'
 import { amount, MetricsService } from './metrics.service'
@@ -40,7 +41,12 @@ beforeEach(async () => {
   metrics = new MetricsService(db)
   accounts = new AccountsService(db, metrics)
 })
-afterEach(async () => { await db.$disconnect() })
+afterEach(async () => {
+  try {
+    // The reference has its trades in a fake only. journal.test.ts compares the same seeds with real ones.
+    await expectSameBooks(db, ['agrees with independent chronological replay on 256 seeded SQLite ledgers'])
+  } finally { await db.$disconnect() }
+})
 afterAll(async () => { await rm(directory, { recursive: true, force: true }) })
 
 const cash = { id: 'cash', name: 'Cash', kind: 'bank' }

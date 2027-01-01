@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { checkSchema, connect } from '../../database'
 import { Eastmoney, MarketFailure } from '../../market/eastmoney'
 import { createPriceJobs } from '../../market/job'
+import { expectSameBooks } from '../journal/compare.test-helper'
 import { InvestmentsModule, InvestmentsService, createTradeLinkInbox, tradeLinkStage } from './index'
 import { marketCents, parseScaled } from './numbers'
 import type { SecurityType, TradeInput } from '@ledger/shared'
@@ -38,8 +39,13 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await db?.$disconnect()
-  if (directory) await rm(directory, { recursive: true, force: true })
+  try {
+    // One of these books holds a transfer that is one cent short.
+    if (db) await expectSameBooks(db, ['fails mismatched links atomically, suspends merged conflicts and restores links on unmerge'])
+  } finally {
+    await db?.$disconnect()
+    if (directory) await rm(directory, { recursive: true, force: true })
+  }
 })
 afterAll(async () => { if (root) await rm(root, { recursive: true, force: true }) })
 
