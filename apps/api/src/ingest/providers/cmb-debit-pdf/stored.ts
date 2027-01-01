@@ -1,3 +1,4 @@
+// Written for version 1.0 of this ledger.
 import { IntakeError, type Statement } from '../../parser'
 import { debitStatement, isAmount, realDate, signedCents } from '../../parsers/debit'
 import { cell, compact, joinTouching, labelled, type Item } from '../../parsers/pdf'

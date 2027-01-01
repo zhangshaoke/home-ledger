@@ -1,3 +1,4 @@
+// Written for version 1.0 of this ledger.
 import { IntakeError } from '../../parser'
 import type { StoredProvider } from '../stored'
 import { headerAt, walletStatement } from '../wallet'

@@ -23,7 +23,11 @@ test('names every project that something was taken from', () => {
   const { text } = notices({ texts })
   const providers = join(import.meta.dirname, '../apps/api/src/ingest/providers')
   for (const folder of readdirSync(providers, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== 'generated')) {
-    const code = readFileSync(join(providers, folder.name, 'provider.ts'), 'utf8')
+    // A format of version 1.0 has a stored.ts instead. Each says where its names or its code are from.
+    const files = ['provider.ts', 'stored.ts'].map(name => join(providers, folder.name, name)).filter(file => existsSync(file))
+    assert.equal(files.length, 1, folder.name)
+    const code = readFileSync(files[0], 'utf8')
+    assert.match(code, /^\/\/ .*(?:\n\/\/ .*)*(?:third-party\/[\w-]+\.txt|Written for version 1\.0 of this ledger)/, `${folder.name} names no origin`)
     for (const [, file] of code.matchAll(/third-party\/([\w-]+)\.txt/g)) assert.ok(existsSync(join(import.meta.dirname, '../third-party', file + '.txt')), folder.name)
     if (/double-entry-generator/.test(code)) assert.match(code, /third-party\/double-entry-generator\.txt/, folder.name)
   }
