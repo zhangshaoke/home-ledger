@@ -192,6 +192,17 @@ async function login(server: Awaited<ReturnType<typeof launch>>) {
   return header?.split(';')[0] ?? ''
 }
 
+/** The server renames its temporary files. When one is gone, the folder is read again, so that the file with its final name is not missed. */
+async function everyFile(folder: string, tries = 20): Promise<Buffer[]> {
+  try {
+    const files = (await readdir(folder, { recursive: true, withFileTypes: true })).filter(item => item.isFile())
+    return await Promise.all(files.map(file => readFile(join(file.parentPath, file.name))))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || tries === 1) throw error
+    return everyFile(folder, tries - 1)
+  }
+}
+
 it.each([false, true])('safely retries encrypted ZIP after restart (ZipCrypto=%s)', async zipCrypto => {
   let server = await launch()
   const cookie = await login(server)
@@ -224,9 +235,7 @@ it.each([false, true])('safely retries encrypted ZIP after restart (ZipCrypto=%s
   expect(await submit(password)).toMatchObject({ status: 'completed', error: null })
   expect(await submit(password)).toMatchObject({ status: 'completed' })
   expect(await db.sourceRecord.count()).toBe(1)
-  const files = await readdir(data, { recursive: true, withFileTypes: true })
-  for (const file of files.filter(item => item.isFile())) {
-    const content = await readFile(join(file.parentPath, file.name)).catch(() => Buffer.alloc(0))
+  for (const content of await everyFile(data)) {
     expect(content.includes(password)).toBe(false)
     expect(content.includes('wrong-synthetic-password')).toBe(false)
   }
