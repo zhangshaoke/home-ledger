@@ -139,9 +139,9 @@ describe('where the figures come from', () => {
     expect(await figureSource(folder)).toBe('journal')
   })
   it('decides which figures the service gives', async () => {
-    const db = { $transaction: async () => ({ rows: [], legs: [], accounts: [], snapshots: [], today: '2026-01-01', positions: [], links: new Map(), funds: [] }) } as never
+    const db = { $transaction: async () => ({ rows: [], legs: [], accounts: [], snapshots: [], today: '2026-01-01', loans: { list: [], choices: new Map() }, positions: [], links: new Map(), funds: [] }) } as never
     expect(await new MetricsService(db, { source: async () => 'journal' }).read()).toBeInstanceOf(JournalLedger)
-    const sums = { $transaction: async () => [[], [], [], []] } as never
+    const sums = { $transaction: async (load: (tx: unknown) => unknown) => load(new Proxy({}, { get: (_, name) => name === '$queryRaw' ? async () => [] : { findMany: async () => [], groupBy: async () => [] } })) } as never
     expect(await new MetricsService(sums, { source: async () => 'sums' }).read()).not.toBeInstanceOf(JournalLedger)
   })
 })

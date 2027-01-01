@@ -475,9 +475,10 @@ it.each([['the first', wallet, second], ['the second', second, wallet]])('calls 
   const before = { dump: it.dump(), totals: await it.totals(), balances: await it.balances() }
   await it.db.$disconnect()
   const raw = new Database(it.file)
+  raw.exec('DROP TABLE loans; DROP TABLE loan_rates; DROP TABLE loan_rules; DROP TABLE loan_choices; DROP TABLE loan_payments')
   raw.prepare("DELETE FROM _prisma_migrations WHERE migration_name >= '20261224100000_yuebao_name'").run()
   raw.close()
-  expect(migrate(it.file)).toEqual(['20261224100000_yuebao_name', '20261224120000_open_source'])
+  expect(migrate(it.file)).toEqual(['20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans'])
 
   const again = await it.start()
   const names = async () => Object.fromEntries((await again.db.account.findMany()).map(account => [account.id, account.name]))

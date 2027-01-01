@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { checkSchema } from '../../database'
 import { PrismaClient } from '../../generated/client'
 import { version } from '../../version'
+import { hideLoans } from '../loans/books'
 import { compare, readBooks } from './compare'
 import { journal, lackOf } from './journal'
 
@@ -40,7 +41,8 @@ async function main([file]: string[]) {
   const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: 'file:' + path, readonly: true, fileMustExist: true }) })
   try {
     await checkSchema(db)
-    const books = await readBooks(db)
+    const all = await readBooks(db)
+    const books = hideLoans(all)
     const start = performance.now()
     const entries = journal(books)
     const made = performance.now()
@@ -48,6 +50,7 @@ async function main([file]: string[]) {
     const different = Object.values(differences).reduce((sum, count) => sum + count, 0)
     console.log(`Home Ledger ${version}`)
     console.log(`Read: ${books.rows.length} payments, ${books.accounts.length} accounts, ${books.snapshots.length} balances, ${books.positions.length} holdings`)
+    if (all.loans.list.length) console.log(`Left out: ${all.loans.list.length} loans`)
     console.log(`Entries: ${counted(entries.map(({ kind }) => kind))}`)
     console.log(`Other sides: ${counted(entries.flatMap(({ lines }) => [...new Set(lines.flatMap(line => line.book === 'equity' ? [line.id] : []))]))}`)
     console.log(`Not zero: ${counted(entries.filter(({ lines }) => lackOf(lines).length).map(({ kind }) => kind))}`)

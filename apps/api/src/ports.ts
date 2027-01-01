@@ -1,6 +1,7 @@
 // What the modules of the server need from each other.
 import type { Amount, InboxActionInput, InboxItem, InboxType, TransactionView, UpcomingItem } from '@ledger/shared'
 import type { Prisma } from './generated/client'
+import type { LedgerMetrics } from './modules/metrics/ledger'
 
 /** Dates are YYYY-MM-DD in Asia/Shanghai. Ranges include both ends. Values are at the close of the day. */
 export interface InvestmentSource {
@@ -38,7 +39,8 @@ export interface TransactionViews {
 
 export interface InboxContributor {
   types: InboxType[]
-  list(): Promise<InboxItem[]>
+  /** ledger: figures that are being read already, so that nobody reads all books twice. */
+  list(ledger?: Promise<LedgerMetrics>): Promise<InboxItem[]>
   act(id: string, input: InboxActionInput): Promise<void>
 }
 

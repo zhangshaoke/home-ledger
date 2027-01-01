@@ -51,7 +51,7 @@ async function ledger(from: string, entries: Entry[] = [], sql = '') {
   // The current client uses these. They are dropped again before the real migrations add them.
   if (from === previous) raw.exec(`ALTER TABLE transactions ADD COLUMN card TEXT; ALTER TABLE transactions ADD COLUMN method TEXT; ALTER TABLE dashboard_settings ADD COLUMN chatEnabled BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE accounts ADD COLUMN personId INTEGER NOT NULL DEFAULT 1; ALTER TABLE accounts ADD COLUMN personChosen BOOLEAN NOT NULL DEFAULT false; ALTER TABLE dashboard_settings ADD COLUMN firstPerson TEXT NOT NULL DEFAULT '我'; ALTER TABLE dashboard_settings ADD COLUMN secondPerson TEXT NOT NULL DEFAULT '老婆'; ALTER TABLE dashboard_settings ADD COLUMN province TEXT;
-    CREATE TABLE login_people (login TEXT PRIMARY KEY, personId INTEGER);
+    CREATE TABLE login_people (login TEXT PRIMARY KEY, personId INTEGER); CREATE TABLE loans (accountId TEXT PRIMARY KEY, dueDay INTEGER, converted BOOLEAN, previousGroup TEXT, previousRepaymentDay INTEGER);
     CREATE TABLE hidden_transactions (transactionId TEXT PRIMARY KEY, hiddenAt DATETIME); CREATE TABLE hidden_merchants (merchant TEXT PRIMARY KEY)`)
   raw.close()
   const db = await connect('file:' + file)
@@ -68,7 +68,7 @@ async function ledger(from: string, entries: Entry[] = [], sql = '') {
     db, metrics, inbox, accounts: new AccountsService(db, metrics),
     upgrade: () => {
       const old = new Database(file)
-      old.exec('ALTER TABLE transactions DROP COLUMN card; ALTER TABLE transactions DROP COLUMN method; ALTER TABLE dashboard_settings DROP COLUMN chatEnabled; ALTER TABLE accounts DROP COLUMN personId; ALTER TABLE accounts DROP COLUMN personChosen; ALTER TABLE dashboard_settings DROP COLUMN firstPerson; ALTER TABLE dashboard_settings DROP COLUMN secondPerson; ALTER TABLE dashboard_settings DROP COLUMN province; DROP TABLE login_people; DROP TABLE hidden_transactions; DROP TABLE hidden_merchants')
+      old.exec('ALTER TABLE transactions DROP COLUMN card; ALTER TABLE transactions DROP COLUMN method; ALTER TABLE dashboard_settings DROP COLUMN chatEnabled; ALTER TABLE accounts DROP COLUMN personId; ALTER TABLE accounts DROP COLUMN personChosen; ALTER TABLE dashboard_settings DROP COLUMN firstPerson; ALTER TABLE dashboard_settings DROP COLUMN secondPerson; ALTER TABLE dashboard_settings DROP COLUMN province; DROP TABLE login_people; DROP TABLE loans; DROP TABLE hidden_transactions; DROP TABLE hidden_merchants')
       old.close()
       return migrate(file)
     },
@@ -116,7 +116,7 @@ it.each(Object.entries(filled))('keeps every number of every month with entries:
   const before = await it.numbers()
   const gaps = await it.gaps()
   const legs = await it.postings()
-  expect(it.upgrade()).toEqual([latest, '20261223120000_money_advice', '20261223130000_private_names', '20261223140000_chat', '20261223150000_delete_transactions', '20261223160000_family_login', '20261223170000_hide_transactions', '20261223180000_daily_card_mail', '20261223190000_card_payments', '20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source'])
+  expect(it.upgrade()).toEqual([latest, '20261223120000_money_advice', '20261223130000_private_names', '20261223140000_chat', '20261223150000_delete_transactions', '20261223160000_family_login', '20261223170000_hide_transactions', '20261223180000_daily_card_mail', '20261223190000_card_payments', '20261223200000_utilities', '20261223210000_mcp_write', '20261223220000_two_logins', '20261224100000_yuebao_name', '20261224120000_open_source', '20270101000000_loans'])
   expect(await it.numbers()).toEqual(before)
   expect((await it.gaps()).map(([, ...gap]) => gap)).toEqual(gaps.map(([, ...gap]) => gap))
   const moved = (rows: typeof legs) => rows.map(([id, account, ...rest]) => JSON.stringify([id, account === 'alipay-fund' ? wallet : account, ...rest])).sort()

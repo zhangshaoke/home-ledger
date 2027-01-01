@@ -7,6 +7,8 @@ import { AdviceService } from './modules/advice/service'
 import { dashboardInbox } from './modules/categories/inbox'
 import { MatchingContributor } from './modules/inbox/matching-contributor'
 import { createTradeLinkInbox, InvestmentsService } from './modules/investments'
+import { loansInbox } from './modules/loans/inbox'
+import { LoansService } from './modules/loans/service'
 import { MetricsService } from './modules/metrics/metrics.service'
 import { RecurringCharges } from './modules/recurring/recurring'
 import { aiConfig } from './modules/settings/ai'
@@ -26,13 +28,14 @@ export function createServices(db: PrismaClient, { matching, categories, pipelin
   const metrics = new MetricsService(db, {
     investments,
     upcoming: recurring,
-    inboxCount: async () => (await Promise.all(contributors.map(contributor => contributor.list())))
+    inboxCount: async ledger => (await Promise.all(contributors.map(contributor => contributor.list(ledger))))
       .reduce((total, items) => total + items.length, 0),
     unmatchedMonths: () => db.$transaction(async tx => {
       const groups = await matching.groups(tx)
       return [...new Set(groups.flatMap(group => group.map(event => event.effectiveAt.slice(0, 7))))]
     }, { timeout: 30_000 }),
   })
+  const loans = new LoansService(db, metrics, { investments })
   contributors.push(
     new MatchingContributor(db, matching, pipeline, categories),
     dashboardInbox(db, categories, metrics, async () => {
@@ -43,10 +46,11 @@ export function createServices(db: PrismaClient, { matching, categories, pipelin
     new ManualMailInbox(db),
     new LoginInbox(db, pipeline, categories),
     new TopUpInbox(utilities),
+    loansInbox(db, metrics, loans),
   )
   const accounts = new AccountsService(db, metrics)
   const advice = new AdviceService(db, metrics, investments, aiConfig())
-  return { db, matching, categories, pipeline, accounts, metrics, investments, recurring, utilities, advice, settings, inbox: contributors }
+  return { db, matching, categories, pipeline, accounts, loans, metrics, investments, recurring, utilities, advice, settings, inbox: contributors }
 }
 
 export type Services = ReturnType<typeof createServices>

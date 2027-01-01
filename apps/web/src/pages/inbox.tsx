@@ -11,7 +11,7 @@ import { batchError, passwordForm } from '../password'
 
 const types: Record<InboxItem['type'], string> = {
   password: '等待密码', match: '待确认合并', unresolved: '流水待核对', uncategorized: '待分类',
-  balance_gap: '余额差额', foreign_liability: '外币负债', mail_manual: '邮件待手动导入', trade_link: '待关联投资交易', top_up: '该充值了', login: '账单是谁的', open_entry: '未平',
+  balance_gap: '余额差额', foreign_liability: '外币负债', mail_manual: '邮件待手动导入', trade_link: '待关联投资交易', top_up: '该充值了', login: '账单是谁的', open_entry: '未平', loan_payment: '是不是还贷款', loan_check: '贷款待核对',
 }
 
 export function Inbox() {
@@ -54,7 +54,7 @@ function Action({ item, action, secondary }: { item: InboxItem; action: InboxAct
   const searchRefund = item.type === 'unresolved' && input === 'transaction'
   const kind = action.id.startsWith('category:') ? action.id.slice(9) : undefined
   const selection = input === 'category' ? categories.data?.filter(category => !kind || category.kind === kind) : input === 'account'
-    ? accounts.data?.filter(account => item.transactions[0]?.kind !== 'transfer' || account.id !== item.accountId || isAlipayWallet(account.id)) : transactions
+    ? accounts.data?.filter(account => account.group !== 'loan' && (item.transactions[0]?.kind !== 'transfer' || account.id !== item.accountId || isAlipayWallet(account.id))) : transactions
   const form = <SaveForm compact secondary={secondary} inline={input !== 'none'} label={action.label} save={form => {
     const value = field(form, 'value')
     return api.inboxAction(item.id, { action: action.id,

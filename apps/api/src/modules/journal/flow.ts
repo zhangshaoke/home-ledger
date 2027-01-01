@@ -3,6 +3,7 @@ import type { Prisma } from '../../generated/client'
 import { accountLabel } from '../../ingest/people'
 import { loanPrincipal, nodes } from '../categories/taxonomy'
 import { evaluateLinks } from '../investments/links'
+import { readLoans } from '../loans/books'
 import { readAccounts, readPayments, shanghaiToday } from '../metrics/ledger'
 import { journal, type Equity, type Line } from './journal'
 import { figureSource } from './source'
@@ -14,6 +15,8 @@ export async function paymentFlows(tx: Prisma.TransactionClient, ids: string[]):
   const result = new Map<string, PaymentFlow>()
   if (!ids.length || await figureSource() === 'sums') return result
   const [[rows, legs], accounts, { valid: links }] = [await readPayments(tx, ids), await readAccounts(tx), await evaluateLinks(tx)]
+  const loans = await readLoans(tx)
+  const snapshots = loans.list.length ? await tx.balanceSnapshot.findMany({ where: { accountId: { in: loans.list.map(loan => loan.id) } }, orderBy: { effectiveAt: 'asc' } }) : []
   const labels = new Map(accounts.map(account => [account.id, accountLabel(account)]))
   const trades = new Map([...links.values()].flatMap(({ trade, eventIds }) => eventIds.filter(id => ids.includes(id)).map(id => [id, trade.holdingId])))
   const holdings = new Map((await tx.holding.findMany({ where: { id: { in: [...trades.values()] } }, select: { id: true, accountId: true } })).map(item => [item.id, item.accountId]))
@@ -26,7 +29,9 @@ export async function paymentFlows(tx: Prisma.TransactionClient, ids: string[]):
     if (line.book === 'equity') return line.of ? labels.get(line.of)! : names[line.id]
     return undefined
   }
-  for (const { origin: { id }, lines } of journal({ rows, legs, accounts, links, snapshots: [], positions: [], funds: [], today: shanghaiToday() })) {
+  for (const { origin: { type, id }, lines } of journal({ rows, legs, accounts, links, snapshots, loans, positions: [], funds: [], today: shanghaiToday() })) {
+    // What the payment did to a debt is not where the money went.
+    if (type === 'loan') continue
     const sums = places.get(id) ?? new Map<string, { name: string; cents: bigint }>()
     for (const line of lines) {
       const name = nameOf(line, id)

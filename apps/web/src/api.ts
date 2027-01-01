@@ -1,6 +1,6 @@
 import type {
   Advice, AiChanges, AiProgress, AiUndoResult, ChatEvent, ChatMessage, AccountDetail, AccountInput, AccountSummary, AccountsOverview, BooksCheck, FamilyLogin, FigureSource, Role, CategoryDetail, CategoryKind, CategoryNode, CategorySummary,
-  HoldingInput, HoldingView, DailyImports, ImportBatch, InboxActionInput, InboxItem, MailboxInput, MailboxSettings, McpAccess, McpToken, Overview, OwnerLogin, Setup, Period, Recurring, RecurringInput,
+  HoldingInput, HoldingView, LoanInput, LoanPaymentInput, LoanPreview, LoanPrincipalInput, LoanProposal, LoanRateInput, LoanView, DailyImports, ImportBatch, InboxActionInput, InboxItem, MailboxInput, MailboxSettings, McpAccess, McpToken, Overview, OwnerLogin, Setup, Period, Recurring, RecurringInput,
   HideInput, Rule, RuleInput, Settings, SettingsPatch, SnapshotInput, SnapshotResult, Trade, TradeInput, TransactionHiding, TransactionPatch,
   TransactionsPage, TransactionView, Utilities, UtilityBillsInput, UtilityReadingInput, UtilityTariffInput, VisibleInvestments,
 } from '@ledger/shared'
@@ -77,6 +77,19 @@ export const api = {
   saveAccount: (input: AccountInput, key?: string) => key
     ? request<AccountSummary>(`/accounts/${id(key)}`, json(input, 'PATCH')) : request<AccountSummary>('/accounts', json(input)),
   snapshot: (key: string, input: SnapshotInput) => request<SnapshotResult>(`/accounts/${id(key)}/snapshots`, json(input)),
+  loanProposal: () => request<LoanProposal>('/loans/new'),
+  previewLoan: (input: LoanInput) => request<LoanPreview>('/loans/preview', json(input)),
+  addLoan: (input: LoanInput) => request<{ id: string }>('/loans', json(input)),
+  loan: (key: string) => request<LoanView>(`/loans/${id(key)}`),
+  previewLoanRemoval: (key: string) => request<LoanPreview>(`/loans/${id(key)}/removal`),
+  removeLoan: (key: string) => request<{ ok: true }>(`/loans/${id(key)}`, deleteMethod),
+  setLoanRate: (key: string, input: LoanRateInput) => request<LoanView>(`/loans/${id(key)}/rate`, json(input)),
+  previewLoanPrincipal: (key: string, principal: string, input: LoanPrincipalInput | null) => input
+    ? request<LoanPreview>(`/loans/${id(key)}/principals/${id(principal)}/preview`, json(input)) : request<LoanPreview>(`/loans/${id(key)}/principals/${id(principal)}/removal`),
+  setLoanPrincipal: (key: string, principal: string, input: LoanPrincipalInput) => request<LoanView>(`/loans/${id(key)}/principals/${id(principal)}`, json(input, 'PUT')),
+  removeLoanPrincipal: (key: string, principal: string) => request<LoanView>(`/loans/${id(key)}/principals/${id(principal)}`, deleteMethod),
+  addLoanPayment: (key: string, input: LoanPaymentInput) => request<LoanView>(`/loans/${id(key)}/payments`, json(input)),
+  removeLoanPayment: (key: string, payment: string) => request<LoanView>(`/loans/${id(key)}/payments/${id(payment)}`, deleteMethod),
   categories: () => request<CategoryNode[]>('/categories'),
   categorySummary: (month: string, kind: CategoryKind) => request<CategorySummary>(`/categories/summary?month=${month}&kind=${kind}`),
   category: (key: string, month: string) => request<CategoryDetail>(`/categories/${id(key)}?month=${month}`),

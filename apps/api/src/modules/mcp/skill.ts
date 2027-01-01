@@ -1,5 +1,5 @@
 /** Goes up when an installed copy of the document has to be replaced. */
-export const skillVersion = 3
+export const skillVersion = 4
 
 /**
  * The public document at /skill.md: a skill file that also tells an agent how to install it.
@@ -165,7 +165,8 @@ Ask the user to revoke the token on the page where it was created. Then, for you
 | Which rules give merchants a category | \`list_category_rules\` |
 
 - **Never add up rows.** Totals come from \`get_overview\` and \`get_spending\`. They leave out transfers and duplicates and subtract refunds.
-- **Loan principal:** a row that the user put under 还贷款本金 is a transfer and not in any total of spending. Regular loan payments under 房租房贷 are spending.
+- **Loan principal:** a row that the user put under 还贷款本金 is a transfer and not in any total of spending. Regular loan payments under 房租房贷 are spending, the whole instalment. \`loan_principal_in_spending\` in \`get_overview\` says how much of it lowered the debt. Say it beside the spending, never subtract it.
+- **Loans** (贷款) are in \`list_accounts\`. \`left_to_repay\` is what the user typed from the bank on \`principal_typed_on\`, and with \`estimated_since: true\` an estimate since then: say 估算. \`waiting_for_a_statement\` means that a payment is not in the books yet. Without \`value_of_the_home_included\` net worth has the debt but not the home: say so. Only the user can set up or change a loan, on the page. A loan is no card: do not look for its bills.
 - **Signs:** read \`sign_rule\` in each answer. Totals of spending are positive. In \`list_transactions\` money out is negative and a transfer has no sign.
 - **Amounts** are yuan as decimal text unless a currency stands beside them. \`null\` means unknown, never zero.
 - **Periods:** months are \`YYYY-MM\` in Asia/Shanghai. \`finished: false\` means that the period is still running, so do not compare it with a full one without saying so. Work out words such as 上个月 from today's date.

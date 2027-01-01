@@ -54,7 +54,7 @@ export function overviewOf(person?: string): AccountsOverview {
     people: [{ id: 1, name: '我' }, { id: 2, name: '小林' }],
     assets: kpi(assets / 100, .021, past(assets)), liabilities: kpi(liabilities / 100, -.045),
     netWorth: { ...kpi((assets + liabilities) / 100, .0219, past(assets + liabilities)), change: amount(person === '2' ? 252800 : 2752800), accountsCents: assets + liabilities - onTheWayCents, onTheWayCents, unfilledCents: 0 },
-    toVerify: { count: 3, names: accounts.slice(0, 3).map(a => a.name), dueDate: '12月31日' }, groups,
+    toVerify: { count: 3, names: accounts.slice(0, 3).map(a => a.name), dueDate: '12月31日' }, loan: null, groups,
   }
 }
 export const accountOverview = overviewOf()
@@ -117,12 +117,12 @@ const allocation = ['居住缴费', '餐饮', '购物消费', '其他支出', '�
 })
 export const overview: Overview = {
   period: 'month', month: '2026-11', from: '2026-11-01', to: '2026-11-30', lastImportAt: '2026-12-21T00:00:00Z', inboxCount: 3,
-  netWorth: { total: amount(128456000), change: amount(2752800), changeRate: .0219, yearChange: amount(27238000),
+  netWorth: { loan: null, total: amount(128456000), change: amount(2752800), changeRate: .0219, yearChange: amount(27238000),
     assets: amount(129484600), liabilities: amount(-1028600), cash: amount(85776000), investments: amount(42680000), series: series(worth),
     bridge: { opening: amount(125703200), income: amount(3860000), expense: amount(-1428600), investmentReturn: amount(321400),
       adjustments: amount(0), unrecorded: amount(0), named: [{ key: 'timing', value: amount(-35600) }, { key: 'by_hand', value: amount(35600) }], unexplained: amount(0), closing: amount(128456000) } },
   income: { ...kpi(38600), reimbursementCents: 260000 },
-  expense: { ...kpi(14286, .091), dailyAverageCents: 47600, count: 126 },
+  expense: { ...kpi(14286, .091), dailyAverageCents: 47600, count: 126, repaid: null },
   surplus: { ...kpi(24314, .062), yearToDate: amount(25130000) },
   investmentReturn: { ...kpi(3214, .0076), marketValue: amount(42680000) },
   allocation, savings: { rate: .63, target: .5, aboveTargetCents: 501400, averageRate: .60, monthsMet: 11,
