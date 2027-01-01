@@ -18,5 +18,6 @@ test('a payment shows what the shop lists about it', () => {
   expect(bare).toContain('>京东 · 示例抽纸<')
   expect(transactionReason('possible_same_payment')).toBe('账本里有一笔很像的，可能是同一笔')
   expect(transactionReason('exchange_contradicted')).toBe('和你说的换汇可能是同一笔钱，在「待处理」里等你确认')
+  expect(transactionReason('account_contradicted')).toBe('和另一个账户里的一笔可能是同一笔钱，在「待处理」里等你确认')
   expect(transactionReason('answer_contradicted')).toBe('你回答过「是另一笔」，后来的账单看来是同一笔，先按你的回答记')
 })

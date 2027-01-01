@@ -3,17 +3,18 @@ import { Prisma, type PrismaClient } from '../../generated/client'
 import { retryWrite } from '../../database'
 import type { EventPipeline, EventStage } from '../../ports'
 import { cardDigits } from '../../ingest/cards'
-import { exchangeContradicted } from '../../ingest/providers/booking'
+import { exchangeContradicted, otherField } from '../../ingest/providers/booking'
 import { funding } from '../../ingest/ledger'
 import { accountPlacer } from '../../ingest/login-accounts'
 import { isDebit, isShop } from '../../ingest/providers/index'
 import type { BillRow } from '../../ingest/parser'
 import { payee } from '../categories/person-name'
 import { isCard, privateName, privateEvidence } from '../categories/privacy'
-import { ambiguousReason, booking, candidates, complementary, type Event, type Graph, loadEvents, pairKey, settle, without } from './candidates'
+import { ambiguousReason, booking, candidates, complementary, type Event, type Graph, loadEvents, pairKey, settle, unknownReason, without } from './candidates'
 import { isAdded, takeOver, withdrawAdded } from './added'
 import { joinShops, linkShops, withdrawShops } from './shops'
 import { applyCorrections } from './corrections'
+import { markChosen } from './chosen'
 import { assignCounterparts, withdrawCounterparts } from './counterparts'
 import { dropExchange, exchangedRows, linkExchanged, withdrawDoubts } from './exchange'
 import { householdDecisions, isHousehold, joinHousehold, linkHousehold, withdrawHousehold } from './household'
@@ -83,21 +84,25 @@ async function graphState(tx: Prisma.TransactionClient) {
   for (const id of locked) sides.delete(id)
   const against = linkExchanged(events, sides, graph)
   const available = without(graph, locked)
-  return { events, decisions, graph, available, linked, against, ...settle(without(available, new Set(sides.keys())), undone) }
+  return { events, decisions, graph, available, linked, against, sides, ...settle(without(available, new Set(sides.keys())), undone) }
 }
 
 type State = Awaited<ReturnType<typeof graphState>>
 
-/** Wallet rows without a bank row of their own, beside an exchange that could be the same money. The owner is asked, and until then both count as they are. */
+/** Rows of wallets and shops without a bank row of their own, beside an exchange that could be the same money. The owner is asked, and until then both count as they are. */
 async function markDoubts(tx: Prisma.TransactionClient, { events, decisions, auto, questions, against }: State) {
   const marked = new Set<string>()
   if (!against.size) return marked
   const pairs = [...[...auto.values()].map(({ winner, loser }) => ({ winnerId: winner.id, loserId: loser.id })), ...decisions.filter(item => item.status === 'confirmed')]
   const explained = new Set([...questions.flat(), ...pairs.flatMap(({ winnerId, loserId }) => isDebit(events.get(loserId)?.source ?? '') ? [winnerId, loserId] : [loserId])])
   const undone = new Set(decisions.filter(item => item.status === 'undone').map(item => item.id))
+  // The owner said already that the order is another payment than these.
+  for (const { eventId, value } of await tx.ownerCorrection.findMany({ where: { field: { startsWith: otherField } } })) undone.add(pairKey(eventId, value))
   for (const [id, sides] of against) {
     if (explained.has(id) || sides.every(side => undone.has(pairKey(id, side)))) continue
-    const { count } = await tx.transaction.updateMany({ where: { id, mergedIntoId: null, OR: [{ reason: null }, { reason: 'unlinked_refund' }] }, data: { reason: exchangeContradicted } })
+    // An order that was joined with its payment, or that waits for another answer, is none.
+    const reasons = ['unlinked_refund', ...isShop(events.get(id)!.source) ? ['unknown_funding_account', unknownReason] : []]
+    const { count } = await tx.transaction.updateMany({ where: { id, mergedIntoId: null, state: 'posted', OR: [{ reason: null }, { reason: { in: reasons } }] }, data: { reason: exchangeContradicted } })
     if (count) marked.add(id)
   }
   return marked
@@ -235,7 +240,7 @@ export class Matching implements EventStage {
       changed.add(pair.loser.id)
     }
     // After all pairs, so that a shop and then an added payment join the visible row.
-    const shops = await joinShops(tx)
+    const shops = await joinShops(tx, new Set(state.sides.keys()))
     for (const id of shops.changed) changed.add(id)
     const { joined, assigned: completed } = await takeOver(tx)
     const household = await joinHousehold(tx)
@@ -258,11 +263,12 @@ export class Matching implements EventStage {
       where: { id: { in: ids }, reason: ambiguousReason }, data: { reason: null },
     })
     const doubts = await markDoubts(tx, state)
-    for (const id of [...before.doubts, ...doubts]) if (before.doubts.has(id) !== doubts.has(id)) changed.add(id)
     // What the owner took apart stays a question, or the same money could reach an account twice.
     const apart = decisions.filter(decision => decision.status === 'undone' && !isAdded(decision.loserId)).flatMap(decision => [decision.winnerId, decision.loserId])
     const assigned = new Map([...await assignCounterparts(tx, new Set([...ambiguous, ...apart])), ...completed])
     for (const id of new Set([...before.derived.keys(), ...assigned.keys()])) if (before.derived.get(id) !== assigned.get(id)) changed.add(id)
+    const chosen = await markChosen(tx)
+    for (const id of [...before.doubts, ...doubts, ...chosen]) if (before.doubts.has(id) !== (doubts.has(id) || chosen.has(id))) changed.add(id)
     const affected = new Set([...changed, ...set, ...clear])
     for (const ids of batches([...affected])) {
       const children = await tx.transaction.findMany({ where: { parentId: { in: ids } }, select: { id: true } })

@@ -2,6 +2,7 @@ import type { Prisma } from '../../generated/client'
 import { contradictedReason, otherField, possiblySameReason } from '../../ingest/providers/booking'
 import { isShop, type ShopSource, sourcesOf } from '../../ingest/providers/index'
 import type { BillRow } from '../../ingest/parser'
+import { bankName } from '../../ingest/login-accounts'
 import { namesShop, shopCredit, shopWallet } from '../../ingest/shops'
 import { isCard } from '../categories/privacy'
 import { type Event, type Graph, link, type Pair, pairKey, paidThrough, transitId, unknownReason } from './candidates'
@@ -15,7 +16,8 @@ const seconds = (date: string) => Date.parse(date.replace(' ', 'T') + (date.leng
 const latest = (kind: string) => kind === 'refund' ? 15 : 3
 const earliest = -1
 
-type Row = Event & { sourceRecordId: string }
+/** refused: the owner said that it is not to be counted, so what the shop lists about it is not either. */
+type Row = Event & { sourceRecordId: string; refused?: boolean }
 /** A payment of the wallets and banks: its visible row first, then the copies. */
 type Payment = Row[]
 /** shop: it names the shop itself. named: it names the shop or the seller. */
@@ -32,10 +34,10 @@ function paidFrom(row: Event) {
 const kinds: Record<string, string[]> = { expense: ['expense'], refund: ['refund', 'income'], transfer: ['expense', 'transfer'], income: ['income'] }
 
 /** How a payment fits to what a shop lists, or undefined if they cannot be the same. Only the amount and the name may differ. */
-function compare(row: Event, payment: Event[]): Found | undefined {
+export function compare(row: Event, payment: (Event & { refused?: boolean })[]): Found | undefined {
   const source = row.source as ShopSource
   const [root] = payment
-  if (!kinds[row.kind]?.includes(root.kind) || root.currency !== row.currency || root.state === 'voided' || root.reason === 'closed_without_capture_evidence') return
+  if (!kinds[row.kind]?.includes(root.kind) || root.currency !== row.currency || root.state === 'voided' && !root.refused || root.reason === 'closed_without_capture_evidence') return
   const known = new Set(payment.flatMap(legsOf).map(leg => leg.accountId))
   const account = paidFrom(row)
   if (account && known.size && !known.has(account)) return
@@ -54,6 +56,15 @@ function compare(row: Event, payment: Event[]): Found | undefined {
   const named = shop || payment.some(item => sameMerchant(merchant(item.counterparty || item.description), merchant(row.counterparty)))
   const timed = payment.filter(item => item.effectiveAt.length > 10 && row.effectiveAt.length > 10).map(item => Math.abs(seconds(item.effectiveAt) - seconds(row.effectiveAt)))
   return { days: Math.min(...offsets.map(Math.abs)), gap: timed.length ? Math.min(...timed) : dayMs, shop, named }
+}
+
+/** Whether the shop says or allows that this row of a debit card paid. What names another bank, a credit card or another way of paying does not. */
+export function couldPay(row: Event, bank: Event) {
+  if (!compare(row, [bank])) return false
+  if (paidFrom(row)) return true
+  const method = (row.method ?? '').normalize('NFKC').replace(/\s/g, '').replace(/^(?:微信支付|微信|财付通|支付宝)[-—]?/, '')
+  const [, printed, credit] = /^([\p{Script=Han}]{2,30}?银行)(信用卡)?/u.exec(method) ?? []
+  return printed ? !credit && legsOf(bank).some(leg => leg.accountId.split(':')[1] === bankName(printed)) : /^(?:未知|[-/]|银行卡|储蓄卡|借记卡)?$/.test(method)
 }
 
 /**
@@ -78,7 +89,7 @@ export function linkShops(events: Iterable<Event>, graph: Graph) {
 }
 
 /** Whether a row of a shop is a payment. One that waits for an answer of the owner is, until they say that it is not. */
-const isLive = (row: Pick<Event, 'state' | 'reason'>) => row.state === 'posted' || row.state === 'unresolved' && row.reason === possiblySameReason
+export const isLive = (row: Pick<Event, 'state' | 'reason'>) => row.state === 'posted' || row.state === 'unresolved' && row.reason === possiblySameReason
 
 const changesNothing = (patch: string) => {
   const { after, legs, added } = JSON.parse(patch) as { after: object; legs: unknown[]; added: unknown[] }
@@ -138,8 +149,9 @@ function pick(options: Option[]) {
  * itself. If there is one that could be it, but for another amount or without the name of the shop, the owner is asked and the row does not
  * count before. Runs after the pairs of the wallets and banks and decides everything anew, so the order of imports does not matter.
  * Returns the payment of every row, and the refunds that now have their purchase from the shop.
+ * exchanged: rows of a bank that the owner called an exchange. Whether the shop has the same money is a question of its own.
  */
-export async function joinShops(tx: Prisma.TransactionClient) {
+export async function joinShops(tx: Prisma.TransactionClient, exchanged = new Set<string>()) {
   const joined: Joined = new Map()
   const linked = new Set<string>()
   const changed = new Set<string>()
@@ -150,6 +162,9 @@ export async function joinShops(tx: Prisma.TransactionClient) {
   const shift = (date: string, by: number) => new Date(Date.parse(date) + by * dayMs).toISOString().slice(0, 10)
   // A copy can be a few days from its payment.
   const near = rows.length ? await load(tx, { NOT: ofShop, kind: { in: ['expense', 'refund', 'income', 'transfer'] }, effectiveAt: { gte: shift(days[0], -10), lt: shift(days[days.length - 1], 30) } }) : []
+  const corrected = await tx.ownerCorrection.findMany({ where: { field: 'state' } })
+  const refused = new Set(corrected.flatMap(item => item.value === 'voided' ? [item.eventId] : []))
+  for (const row of near) row.refused = refused.has(row.id)
   const byId = new Map(near.map(row => [row.id, row]))
   const payments = new Map<string, Payment>()
   for (const row of near) if (!row.mergedIntoId) payments.set(row.id, [row])
@@ -162,7 +177,7 @@ export async function joinShops(tx: Prisma.TransactionClient) {
   // A refund points to the visible row of its purchase. Here it is the row of the shop again.
   const shown = new Map([...active.values()].map(item => [item.winnerId, item.loserId]))
   const purchaseOf = ({ parentId }: Row) => parentId && !ids.has(parentId) ? shown.get(parentId) ?? parentId : parentId
-  const said = new Map((await tx.ownerCorrection.findMany({ where: { field: 'state' } })).filter(item => ids.has(item.eventId)).map(item => [item.eventId, item.value]))
+  const said = new Map(corrected.filter(item => ids.has(item.eventId)).map(item => [item.eventId, item.value]))
 
   const answers = new Map<string, string>()
   const others = new Map<string, Set<string>>()
@@ -173,7 +188,7 @@ export async function joinShops(tx: Prisma.TransactionClient) {
   for (const row of rows) {
     if (answers.get(row.id) !== 'other') continue
     const fits = [...payments.values()].filter(payment => payment[0].amountCents === row.amountCents || compare(row, payment)?.named)
-    const ids = fits.flat().map(member => member.id)
+    const ids = fits.flat().map(member => member.id).filter(id => !exchanged.has(id))
     await tx.ownerCorrection.deleteMany({ where: { eventId: row.id, field: { startsWith: otherField } } })
     if (ids.length) await tx.ownerCorrection.createMany({ data: ids.map((value, i) => ({ eventId: row.id, field: otherField + i, value })) })
     others.set(row.id, new Set(ids))
@@ -197,6 +212,8 @@ export async function joinShops(tx: Prisma.TransactionClient) {
   for (const row of rows) if (!result.has(row.id)) for (const payment of byAmount.get(row.amountCents) ?? []) {
     const found = used.has(payment[0].id) || wasParted(row, payment) ? undefined : compare(row, payment)
     if (!found?.named) continue
+    // A shop that names the account says that it was paid after all, which is a question.
+    if (payment[0].refused && (paidFrom(row) || others.get(row.id)?.has(payment[0].id))) continue
     if (payment.some(member => others.get(row.id)?.has(member.id))) {
       against.set(row.id, [...against.get(row.id) ?? [], { ...found, row, payment }].sort(byDistance))
       continue
@@ -279,7 +296,7 @@ export async function joinShops(tx: Prisma.TransactionClient) {
 }
 
 /** What is open about a row that counts by itself. */
-const reasonOf = (row: Row) => row.kind === 'transfer' ? row.postings.some(leg => leg.accountId === transitId) ? unknownReason : null
+export const reasonOf = (row: Pick<Event, 'kind' | 'parentId' | 'postings'>) => row.kind === 'transfer' ? row.postings.some(leg => leg.accountId === transitId) ? unknownReason : null
   : !row.postings.length ? 'unknown_funding_account' : row.kind === 'refund' && !row.parentId ? 'unlinked_refund' : null
 
 /** For rows whose answer a later file contradicts: that file, and whether the owner has hidden the payment it speaks of. */

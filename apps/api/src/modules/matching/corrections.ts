@@ -13,7 +13,7 @@ import { outsideReason, transitId, unknownReason } from './candidates'
 import { applyExchange, exchangeField } from './exchange'
 import { answerField, type ShopAnswer } from './shops'
 
-const states = new Map([['captured', 'posted'], ['not_charged', 'voided']])
+export const states = new Map([['captured', 'posted'], ['not_charged', 'voided']])
 
 /** The counterpart of an Alipay row can be the other pocket of the same account. */
 const isPocket = (record: { source: string; sourceAccount: string } | null, accountId: string) => record?.source === 'alipay' && accountId === ownId(record.sourceAccount, alipayId)

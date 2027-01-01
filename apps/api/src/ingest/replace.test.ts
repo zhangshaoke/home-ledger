@@ -318,9 +318,9 @@ describe('the days of one format from another one', () => {
     expect(await it.payments()).toHaveLength(all.length - 1)
   })
 
-  test('an answer about an exchange holds when the days come from another file, and the question goes when that file has the payment too', async () => {
+  test.each(['wechat.csv', '京东.csv'])('an answer about an exchange holds when the days come from another file, and the question goes when that file has the payment of %s too', async which => {
     const rows = [{ date: '2026-01-05', cents: -2_000, summary: '快捷支付', party: '示例面馆' }, { date: '2026-01-10', cents: -500_000, summary: '转账汇款', party: '示例公司' }, { date: '2026-01-15', cents: 1_000, summary: '汇入汇款', party: '示例公司' }]
-    const paid = { date: '2026-01-10', cents: -500_000, summary: '快捷支付', party: '财付通-示例商店' }
+    const paid = { date: '2026-01-10', cents: -500_000, summary: '快捷支付', party: which === '京东.csv' ? '京东支付-京东商城' : '财付通-示例商店' }
     const last = { date: '2026-01-21', cents: 321, summary: '账户结息', party: '' }
     const first: File = ['a.pdf', debitPdf(rows, { opening: 2_000_000, period: ['2026-01-04', '2026-01-16'] })]
     let balance = 2_000_000 + 1_000
@@ -330,7 +330,7 @@ describe('the days of one format from another one', () => {
     const cells = cib.cells()
     const hkd: File = ['兴业.xlsx', cib.write([...cells.slice(0, 11).map(row => row[0] === '卡内账户' ? [row[0], '002 活期储蓄存款 港币 现汇'] : row),
       ['2026-01-11 10:00:00', '2026-01-11', '', '5400.00', '15400.00', '结汇', '示例银行', '', '', '', '手机银行', ''], cells[cells.length - 1]])]
-    const pay: File = ['wechat.csv', csvBytes([['微信支付账单明细'], ['共1笔记录'], ['交易时间', '交易类型', '交易对方', '商品', '收/支', '金额(元)', '支付方式', '当前状态', '交易单号', '商户单号', '备注'],
+    const pay: File = which === '京东.csv' ? [which, csvBytes(jd.file([{ day: '2026-01-10', goods: '示例电器', cents: 500_000, paid: '招商银行储蓄卡(5500)', order: '300000000001' }]))] : [which, csvBytes([['微信支付账单明细'], ['共1笔记录'], ['交易时间', '交易类型', '交易对方', '商品', '收/支', '金额(元)', '支付方式', '当前状态', '交易单号', '商户单号', '备注'],
       ['2026-01-10 10:00:00', '商户消费', '示例商店', '示例商品', '支出', '5000.00', '招商银行储蓄卡(5500)', '支付成功', 'w1', 'w1', '/']])]
     const it = await books()
     await it.upload(first)
@@ -349,6 +349,34 @@ describe('the days of one format from another one', () => {
       expect([await asked(), await exchange(), await it.db.transaction.count({ where: { mergedIntoId: { not: null } } })]).toEqual([0, said, 1])
       await it.replace(first)
       expect([await asked(), await exchange(), (await it.payments()).filter(row => all.includes(row))]).toEqual([1, said, all])
+      await whole(it)
+    }
+  })
+
+  test('an account that the owner chose holds when the days come from another file, and the question comes and goes with its payment', async () => {
+    const rows = [{ date: '2026-01-05', cents: -2_000, summary: '快捷支付', party: '示例面馆' }, { date: '2026-01-15', cents: 1_000, summary: '汇入汇款', party: '示例公司' }]
+    const first: File = ['a.pdf', debitPdf(rows, { opening: 2_000_000, period: ['2026-01-04', '2026-01-16'] })]
+    let balance = 2_000_000 + 1_000
+    const own = [{ date: '2026-01-03', cents: -1_000, summary: '快捷支付', party: '示例书店' }, rows[0], { date: '2026-01-10', cents: -500_000, summary: '快捷支付', party: '京东支付-京东商城' }, rows[1], { date: '2026-01-21', cents: 321, summary: '账户结息', party: '' }]
+    const later: File = ['records.csv', csvBytes([['记账日期', '货币', '交易金额', '联机余额', '交易摘要', '对手信息', '客户摘要'],
+      ...own.map(row => [row.date, 'CNY', yuan(row.cents), yuan(balance += row.cents), row.summary, row.party, ''])])]
+    const cells = cib.cells()
+    const it = await books()
+    await it.upload(['兴业.xlsx', cib.write([...cells.slice(0, 11), ['2026-01-02 10:00:00', '2026-01-02', '1.00', '', '9999.00', '快捷支付', '示例店', '', '', '', '手机银行', ''], cells[cells.length - 1]])])
+    await it.upload(first)
+    await it.upload(['京东.csv', csvBytes(jd.file([{ day: '2026-01-10', goods: '示例电器', cents: 500_000, paid: '', order: '300000000001' }]))])
+    const account = (await it.db.account.findFirstOrThrow({ where: { id: { startsWith: 'bank:兴业银行:' } } })).id
+    await it.inbox.act((await it.inbox.list()).find(item => item.detail === 'unknown_funding_account')!.id, { action: 'funding_account', value: account })
+    const asked = async () => (await it.inbox.list()).filter(item => item.detail.startsWith('你选过')).length
+    const answer = () => it.db.ownerCorrection.findMany()
+    const [said, all] = [await answer(), await it.payments()]
+    expect([said.length, await asked()]).toEqual([1, 0])
+    await it.upload(later)
+    for (let round = 0; round < 2; round++) {
+      await it.replace(later)
+      expect([await asked(), await answer(), await it.db.transaction.count({ where: { mergedIntoId: { not: null } } })]).toEqual([1, said, 0])
+      await it.replace(first)
+      expect([await asked(), await answer(), (await it.payments()).filter(row => all.includes(row))]).toEqual([0, said, all])
       await whole(it)
     }
   })
