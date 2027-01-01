@@ -1,6 +1,6 @@
-import { cents, IntakeError, type BillRow, type Statement } from '../parser'
-import { isDailySubject, parseCmbDaily } from './cmb-daily'
-import { clean, readCmbMail } from './cmb-mail'
+import { cents, IntakeError, type BillRow, type Statement } from '../../parser'
+import { clean } from '../../parsers/cmb-mail'
+import type { StoredProvider } from '../stored'
 
 const oldHeader = ['', '交易日', '记账日', '交易摘要', '人民币金额', '卡号末四位', '交易地', '交易地金额']
 
@@ -102,11 +102,8 @@ function bands(html: string) {
   return { rows, summaries, text: text.join(' ') }
 }
 
-export function parseCmbCredit(filename: string, bytes: Buffer, budget: { remaining: number; entries: number }): Statement {
-  const { html, subject } = readCmbMail(bytes, budget)
-  if (isDailySubject(subject)) return parseCmbDaily(html)
+function read(filename: string, subject: string, html: string): Statement {
   const { rows, summaries, text } = bands(html)
-  if (!/招商银行/.test(text + subject)) throw new IntakeError('Unrecognized CMB statement')
   const cycle = /\d{4}\/\d{2}\/\d{2}\s*[-–]\s*(\d{4})\/(\d{2})\/(\d{2})/.exec(text)
   const month = /(\d{4})年\s*(\d{1,2})月/.exec(text + ' ' + subject + ' ' + filename)
   let cutoff: string | null = null
@@ -186,3 +183,9 @@ export function parseCmbCredit(filename: string, bytes: Buffer, budget: { remain
   statement.coverageNote = notes.join('. ') || null
   return statement
 }
+
+export default {
+  id: 'cmb-credit-mail', source: 'cmb_credit', bank: '招商银行', product: 'credit', name: '招行信用卡', kind: 'mail', oneBill: true,
+  detect: ({ subject, html }) => /招商银行/.test(bands(html).text + subject),
+  read: ({ filename, subject, html }) => read(filename, subject, html),
+} satisfies StoredProvider<'mail'>

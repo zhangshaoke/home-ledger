@@ -1,8 +1,7 @@
 import type { Amount, PartialReason, TransactionView } from '@ledger/shared'
 import { Prisma, type PrismaClient } from '../../generated/client'
 import { isWallet } from '../../ingest/login-accounts'
-import { isDebit } from '../../ingest/parsers/debit'
-import { bankOf, productName } from '../../ingest/providers/index'
+import { bankOf, oneBill, sourceName } from '../../ingest/providers/index'
 import { loginNames } from '../../ingest/people'
 import { bankInterest, organizationName, personName, withoutPrefix } from '../categories/person-name'
 import { directEvidence, personalCardName, sharedEvidence } from '../categories/privacy'
@@ -96,16 +95,13 @@ export function names(entry: TransactionView, { direct, bank, code }: Evidence, 
 
 type Source = { source: string; account: string; name: string; covered: Range[] }
 
-export const sourceNames: Record<string, string> = {
-  wechat: '微信', alipay: '支付宝', cmb_credit: '招行信用卡', cmb_debit: '招行储蓄卡', cgb_debit: '广发储蓄卡',
-}
 /** One missing monthly statement leaves at least this many days without a row. */
 const statementDays = 28
 
 /** Which days the imported statements cover. A statement reaches from its first row to its last row or closing day. */
 export async function statementCoverage(db: PrismaClient): Promise<Source[]> {
   const rows = await db.$queryRaw<{ source: string; account: string; first: string; last: string; closing: string | null }[]>`
-    SELECT r.source, CASE WHEN r.source = 'cmb_credit' THEN r.source ELSE r.sourceAccount END AS account,
+    SELECT r.source, CASE WHEN r.source = ${oneBill.source} THEN r.source ELSE r.sourceAccount END AS account,
       min(substr(json_extract(o.payload, '$.date'), 1, 10)) AS first, max(substr(json_extract(o.payload, '$.date'), 1, 10)) AS last,
       max(substr(o.exportedAt, 1, 10)) AS closing
     FROM observations o JOIN source_records r ON r.id = o.sourceRecordId
@@ -116,9 +112,8 @@ export async function statementCoverage(db: PrismaClient): Promise<Source[]> {
   for (const { source, account, first, last, closing } of rows) {
     // A wallet export can be much newer than the period it contains.
     const to = source === 'wechat' || source === 'alipay' ? last : [last, closing ?? ''].sort()[1]
-    const bank = bankOf(source)
-    const digits = bank ? ` ${account.split(':')[1]}`.trimEnd() : isDebit(source) ? ' ' + account.slice(-4) : ''
-    const item = sources.get(account) ?? { source, account, name: wallets.get(account) ?? (bank ? productName(bank) : sourceNames[source] ?? source) + digits, covered: [] }
+    const digits = bankOf(source) ? ` ${account.split(':')[1] ?? ''}`.trimEnd() : ''
+    const item = sources.get(account) ?? { source, account, name: wallets.get(account) ?? (sourceName(source) ?? source) + digits, covered: [] }
     sources.set(account, item)
     const previous = item.covered.at(-1)
     if (previous && first < shiftDay(previous.to, statementDays)) previous.to = [previous.to, to].sort()[1]

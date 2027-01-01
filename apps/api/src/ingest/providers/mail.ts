@@ -1,7 +1,7 @@
-import type { Statement } from '../parser'
+import { IntakeError, type Statement } from '../parser'
 import { clean, readCmbMail } from '../parsers/cmb-mail'
 import type { Mail } from './contract'
-import { find, read } from './engine'
+import { find, findStored, read } from './engine'
 import { providers } from './index'
 
 /** The rows and the text of a mail. Its markup is never run or shown. */
@@ -36,16 +36,14 @@ export function mailDoc(subject: string, html: string): Mail {
   return { kind: 'mail', subject, text: text.join('\n'), rows }
 }
 
-/** The statement in a mail that a folder in providers knows. Any other mail is left to the importer of 招商银行. */
-export function readMail(bytes: Buffer, budget: { remaining: number; entries: number }, list = providers, card?: string): Statement | undefined {
-  if (!list.some(provider => provider.kind === 'mail')) return
-  let mail: ReturnType<typeof readCmbMail>
-  try {
-    mail = readCmbMail(bytes, { ...budget })
-  } catch {
-    return
-  }
-  const doc = mailDoc(mail.subject, mail.html)
+/** The statement in a mail. */
+export async function readMail(filename: string, bytes: Buffer, budget: { remaining: number; entries: number }, card?: string, list = providers): Promise<Statement> {
+  const { subject, html } = readCmbMail(bytes, budget)
+  const doc = mailDoc(subject, html)
   const provider = find(doc, list)
-  return provider && read(provider, doc, card)
+  if (provider) return read(provider, doc, card)
+  const file = { kind: 'mail' as const, subject, html, filename }
+  const known = findStored(file)
+  if (!known) throw new IntakeError('Unrecognized CMB statement')
+  return known.read(file)
 }

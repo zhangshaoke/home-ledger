@@ -1,8 +1,9 @@
 import { Uint8ArrayWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
-import { cents, parse } from './parser'
 import { unpack } from './archive'
+import { cents } from './parser'
 import { csv, row, xlsx, zip } from './fixtures.test-helper'
 
+const parse = async (bytes: Buffer, format: 'csv' | 'xlsx') => (await unpack(`file.${format}`, bytes))[0].statement
 const alipay = ['2026-01-23 19:30:00', '日用百货', '合成商品𠀀', '', '测试说明', '支出', '12.34', '余额', '交易成功', '12345', '', '']
 
 it.each(['utf8', 'gb18030', 'gbk'])('parses Alipay %s and locates columns after preamble', async encoding => {

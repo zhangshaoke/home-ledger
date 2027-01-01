@@ -1,20 +1,22 @@
 import type { Prisma } from '../generated/client'
+import { dailyPrefix, oneBill } from './providers/index'
 
 export type CardAccount = { id: string; name: string; kind: string }
 
-const base = 'bank:招商银行:'
+const base = `bank:${oneBill.bank}:`
+const nameOf = (card: string) => `${oneBill.bank}信用卡 ${card}`
 const billing = 'billing'
 const usd = ':USD'
 const isCredit = ({ id, kind }: CardAccount) => id.startsWith(base) && kind === 'liability'
 
-/** The last four digits in the id of a CMB credit card account, or null for any other account. */
+/** The last four digits in the id of a credit card of the bank with one bill, or null for any other account. */
 export const cardDigits = (account: CardAccount) => {
   const digits = isCredit(account) ? account.id.slice(base.length, base.length + 4) : ''
   return /^\d{4}$/.test(digits) ? digits : null
 }
 
 /**
- * CMB sends one statement for all credit cards of a person, and the balance the owner enters is that of all cards together.
+ * This bank sends one statement for all credit cards of a person, and the balance the owner enters is that of all cards together.
  * So the rows of every card belong to the one account there is. Only a ledger without any gets a new one.
  */
 export async function cardAccounts(db: Prisma.TransactionClient) {
@@ -28,7 +30,7 @@ export async function cardAccounts(db: Prisma.TransactionClient) {
     const [last] = await db.$queryRaw<{ id: string }[]>`
       SELECT p.accountId AS id FROM observations o JOIN transactions t ON t.sourceRecordId = o.sourceRecordId JOIN postings p ON p.transactionId = t.id
       JOIN source_records r ON r.id = o.sourceRecordId
-      WHERE r.source = 'cmb_credit' AND o.exportedAt IS NOT NULL AND p.accountId IN (SELECT id FROM accounts WHERE kind = 'liability' AND substr(id, 1, ${base.length}) = ${base})
+      WHERE r.source = ${oneBill.source} AND o.exportedAt IS NOT NULL AND p.accountId IN (SELECT id FROM accounts WHERE kind = 'liability' AND substr(id, 1, ${base.length}) = ${base})
         AND substr(p.accountId, -4) GLOB '[0-9][0-9][0-9][0-9]'
       GROUP BY o.exportedAt, p.accountId ORDER BY o.exportedAt DESC, count(*) DESC, p.accountId LIMIT 1`
     cards.sort((a, b) => Number(b.id === last?.id) - Number(a.id === last?.id))
@@ -52,13 +54,13 @@ export async function cardAccounts(db: Prisma.TransactionClient) {
       const counts = new Map<string, number>()
       for (const item of digits) if (item) counts.set(item, (counts.get(item) ?? 0) + 1)
       const [first] = [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-      if (first) place({ id: base + first[0], name: `招商银行信用卡 ${first[0]}`, kind: 'liability' })
+      if (first) place({ id: base + first[0], name: nameOf(first[0]), kind: 'liability' })
     },
   }
 }
 
 export const creditCard = (digits: string, foreign: boolean): CardAccount => ({
-  id: `${base}${digits || billing}${foreign ? usd : ''}`, name: `招商银行信用卡 ${digits || '账单账户'}${foreign ? ' USD' : ''}`, kind: 'liability',
+  id: `${base}${digits || billing}${foreign ? usd : ''}`, name: nameOf(digits || '账单账户') + (foreign ? ' USD' : ''), kind: 'liability',
 })
 
 /** Accounts that only the daily mail made for a further card of the same person. Their rows go to the account of the statements. */
@@ -72,7 +74,7 @@ export async function foldDailyAccounts(db: Prisma.TransactionClient) {
     const { _count: count } = card
     if (!count.postings || count.snapshots || count.holdings || card.mode !== 'auto' || card.dashboardGroup || card.repaymentDay !== null) continue
     const [others, corrections, charges] = await Promise.all([
-      db.posting.count({ where: { accountId: card.id, transaction: { NOT: { sourceRecord: { is: { sourceAccount: { startsWith: 'cmb_daily:' } } } } } } }),
+      db.posting.count({ where: { accountId: card.id, transaction: { NOT: { sourceRecord: { is: { sourceAccount: { startsWith: dailyPrefix } } } } } } }),
       db.ownerCorrection.count({ where: { value: card.id } }),
       db.recurringCharge.count({ where: { accountId: card.id } }),
     ])
