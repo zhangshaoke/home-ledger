@@ -1,0 +1,352 @@
+{
+  "source": "abc_debit",
+  "exportedAt": "2026-01-28",
+  "rows": [
+    {
+      "providerId": "201af2671657cb55559ce10d9a419e1f4b64478f4b6950d8cbefc7e99f63c006",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-02 09:05:01",
+      "type": "工资",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例科技有限公司",
+      "description": "工资 工资 批量",
+      "direction": "收入",
+      "cents": 1200000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-02"
+      },
+      "balance": 2200000,
+      "role": "salary",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 2
+      }
+    },
+    {
+      "providerId": "2aefa4d4b20330b5b94a723018a9de53abd5854029f2ca57ae9486da59424cc4",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03 12:13:14",
+      "type": "财付通",
+      "status": "posted",
+      "method": "",
+      "counterparty": "微信支付示例面包店",
+      "description": "财付通 UA****0001微信支付-示例面包店 电子商务",
+      "direction": "支出",
+      "cents": 2350,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "balance": 2197650,
+      "role": "wallet",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 3
+      }
+    },
+    {
+      "providerId": "0afec2330a18df32b96bf9e2a9a60162628feeb008e239f6cfdb5ef4dd7b6e7e",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-03 12:13:14",
+      "type": "财付通",
+      "status": "posted",
+      "method": "",
+      "counterparty": "微信支付示例面包店",
+      "description": "财付通 UA****0002微信支付-示例面包店 电子商务",
+      "direction": "支出",
+      "cents": 2350,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-03"
+      },
+      "balance": 2195300,
+      "role": "wallet",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 4
+      }
+    },
+    {
+      "providerId": "d7e8bc6c330eb2e84a0e22a03866a7a570ca35eb5e2c484239c57c974385af29",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-05 18:30:00",
+      "type": "支付宝",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例超市",
+      "description": "支付宝 支付宝-示例超市 电子商务",
+      "direction": "支出",
+      "cents": 12800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-05"
+      },
+      "balance": 2182500,
+      "role": "wallet",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 5
+      }
+    },
+    {
+      "providerId": "5aed967aa0ede156426c1d2ff2fea32f26425876ded51c28d5fb0f9c00d3c1ba",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-07 10:10:10",
+      "type": "消费",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例书店",
+      "description": "消费",
+      "direction": "支出",
+      "cents": 6600,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-07"
+      },
+      "balance": 2175900,
+      "role": "purchase",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 6
+      }
+    },
+    {
+      "providerId": "029bf9e769f14d9b9c51f6776eb2f46c10955fc92b1b596ee91b0c696b514ee4",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-08 08:00:00",
+      "type": "转支",
+      "status": "posted",
+      "method": "",
+      "counterparty": "测试甲",
+      "description": "转支 转账 掌上银行",
+      "direction": "支出",
+      "cents": 350000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-08"
+      },
+      "balance": 1825900,
+      "role": "person",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 7
+      }
+    },
+    {
+      "providerId": "815e9c0d50b8223ca035c1f4bb791c36522de1acb6ac698fb52c10a06217acb5",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-09 08:01:00",
+      "type": "转支",
+      "status": "posted",
+      "method": "",
+      "counterparty": "测试乙",
+      "description": "转支 示例附言 掌上银行",
+      "direction": "支出",
+      "cents": 50000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-09"
+      },
+      "balance": 1775900,
+      "role": "person",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 8
+      }
+    },
+    {
+      "providerId": "03a54247c237dc630b845d727e07482a710a6aa3f04843fc3154feb13d9182c6",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-12 14:00:00",
+      "type": "退款",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例超市",
+      "description": "退款 支付宝-示例超市 电子商务",
+      "direction": "收入",
+      "cents": 12800,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-12"
+      },
+      "balance": 1788700,
+      "role": "refund",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 9
+      }
+    },
+    {
+      "providerId": "2a4cd4ecd68d0816976980bc7aaa02d2b19f3cfeacf5090cfc60a2351e54ee8a",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-15",
+      "type": "正常还款",
+      "status": "posted",
+      "method": "",
+      "counterparty": "****1234",
+      "description": "正常还款",
+      "direction": "支出",
+      "cents": 410123,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-15"
+      },
+      "peer": "1234",
+      "balance": 1378577,
+      "role": "loan",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 10
+      }
+    },
+    {
+      "providerId": "26fe72cb0d1c0f7b0cd81d7bd30b6cda4fadafc649f2a24904cb207f1cd63810",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-20 12:52:57",
+      "type": "转支",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例住房公积金管理中心分理处",
+      "description": "转支 摘要",
+      "direction": "支出",
+      "cents": 195325,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-20"
+      },
+      "balance": 1183252,
+      "role": "unknown",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 11
+      }
+    },
+    {
+      "providerId": "4bc7acb753290acdf4c92acc50630bd43f7a9718355d0e133304fccbe1bbb974",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-21",
+      "type": "结息",
+      "status": "posted",
+      "method": "",
+      "counterparty": "",
+      "description": "结息 个人活期结息",
+      "direction": "收入",
+      "cents": 367,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-21"
+      },
+      "balance": 1183619,
+      "role": "interest",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 12
+      }
+    },
+    {
+      "providerId": "e1e8618f76c86eafb99d2192a36ee90c60ae2079161895f0d57559c5eb7bcd8c",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-25 20:00:00",
+      "type": "转存",
+      "status": "posted",
+      "method": "",
+      "counterparty": "测试乙",
+      "description": "转存 转账 超级网银",
+      "direction": "收入",
+      "cents": 30000,
+      "fee": 0,
+      "private": true,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-25"
+      },
+      "balance": 1213619,
+      "role": "person",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 14
+      }
+    },
+    {
+      "providerId": "fa2694bac551fdda99347c906a764ff840273083addf38076fa866dc8b1896dd",
+      "originalId": "",
+      "merchantRef": "",
+      "date": "2026-01-28 09:00:00",
+      "type": "转支",
+      "status": "posted",
+      "method": "",
+      "counterparty": "示例银行",
+      "description": "转支 信用卡还款 掌上银行",
+      "direction": "支出",
+      "cents": 230000,
+      "fee": 0,
+      "private": false,
+      "card": {
+        "currency": "CNY",
+        "postedAt": "2026-01-28"
+      },
+      "balance": 983619,
+      "role": "other-repayment",
+      "origin": {
+        "provider": "abc-debit-csv",
+        "line": 15
+      }
+    }
+  ],
+  "parsed": 13,
+  "skipped": 1,
+  "rejected": 0,
+  "headerTotal": null,
+  "coverageNote": null,
+  "provider": {
+    "id": "abc-debit-csv",
+    "source": "abc_debit",
+    "spans": [
+      {
+        "account": "",
+        "currency": "CNY",
+        "by": "paid",
+        "from": "2026-01-02",
+        "to": "2026-01-28",
+        "wholeFrom": "2026-01-03",
+        "wholeTo": "2026-01-27"
+      }
+    ]
+  }
+}
