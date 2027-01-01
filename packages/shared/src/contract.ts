@@ -11,7 +11,13 @@ export interface Amount {
 }
 export type PartialReason =
   | 'unresolved_rows' | 'unmatched_candidates' | 'unverified_account'
-  | 'missing_price' | 'foreign_liability' | 'foreign_unbilled' | 'investments_missing' | 'unlinked_trade'
+  | 'missing_price' | 'foreign_liability' | 'foreign_unbilled' | 'investments_missing' | 'unlinked_trade' | 'open_entry'
+
+/**
+ * timing: a payment whose two dates lie in two periods. unknown_account: its own account is unknown.
+ * by_hand: rows of an account that only shows what the owner enters. not_yet: a transfer of a later day. open: what an entry lacks.
+ */
+export type BridgePart = 'timing' | 'unknown_account' | 'by_hand' | 'not_yet' | 'open'
 
 /** month is YYYY-MM, date is YYYY-MM-DD, both in Asia/Shanghai. Rates are fractions: 0.63 is 63%. */
 export interface MonthPoint { month: string; value: Amount }
@@ -39,7 +45,11 @@ export interface TransactionView extends LedgerEntry {
   mergedCopies: { id: string; channel: Channel; counterparty: string; effectiveAt: string; amountCents: number }[]
   /** what the file of a shop says about this payment. Missing if no shop has it. */
   order?: { shop: string; seller: string; goods: string; number: string | null }
+  /** only in the list of payments, and only while the figures come from the journal. Missing when nothing moved. */
+  flow?: PaymentFlow
 }
+/** Names of accounts and categories, and words such as 在途 and 账本以外. */
+export interface PaymentFlow { from: string[]; to: string[] }
 export type Channel = 'wechat' | 'alipay' | `${string}_credit` | `${string}_debit` | `${string}_shop` | 'manual'
 /** One of the two people of the books. Not a login: both see the same page. */
 export type PersonId = 1 | 2
@@ -112,6 +122,8 @@ export interface Overview {
       adjustments: Amount
       /** transfers to and from accounts that are not in the books */
       unrecorded: Amount
+      /** what moved net worth beside all of these, by its name. Empty while the figures come from the old sums. */
+      named: { key: BridgePart; value: Amount }[]
       unexplained: Amount
       closing: Amount
     }
@@ -351,7 +363,7 @@ export interface Trade extends Omit<TradeInput, 'type'> { id: string; type: Trad
 
 export type InboxType =
   | 'password' | 'match' | 'unresolved' | 'uncategorized' | 'balance_gap' | 'foreign_liability'
-  | 'mail_manual' | 'trade_link' | 'top_up' | 'login' | 'card'
+  | 'mail_manual' | 'trade_link' | 'top_up' | 'login' | 'card' | 'open_entry'
 export interface InboxItem {
   /** always `${type}:${key}` */
   id: string
@@ -489,8 +501,11 @@ export interface Utilities {
   needsProvince: boolean
 }
 
-/** The last comparison of the journal with the figures of the page. It holds counts, no amounts. */
+/** journal: from double entry. sums: as in 1.0, until it is removed. */
+export type FigureSource = 'journal' | 'sums'
+/** Where the figures come from, and the last comparison of the two ways to calculate them. It holds counts, no amounts. */
 export interface BooksCheck {
+  source: FigureSource
   /** null: not compared yet */
   last: {
     checkedAt: string
@@ -682,7 +697,7 @@ export interface Advice {
  * POST /api/utilities/readings, DELETE /:id       Utilities. The same kind, type and date replaces the earlier entry
  * GET|PATCH /api/settings                         Settings
  * GET /api/settings/ai-progress                   AiProgress
- * GET /api/settings/books                         BooksCheck
+ * GET /api/settings/books, PUT { source }         BooksCheck
  * PUT|DELETE /api/settings/deepseek-key            Settings (key metadata only)
  * GET|DELETE /api/settings/mailbox, PUT MailboxInput   MailboxSettings
  * POST /api/settings/mailbox/test MailboxInput    { ok: true }

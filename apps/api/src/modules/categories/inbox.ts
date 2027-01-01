@@ -4,6 +4,7 @@ import type { CategoryKind, InboxActionInput, InboxItem } from '@ledger/shared'
 import { retryWrite } from '../../database'
 import type { Prisma, PrismaClient } from '../../generated/client'
 import type { InboxContributor } from '../../ports'
+import { JournalLedger } from '../journal/figures'
 import { groupOf, MetricsService } from '../metrics/metrics.service'
 import { statementSnapshot } from '../../ingest/ledger'
 import { accountLabel } from '../../ingest/people'
@@ -13,7 +14,7 @@ import { unclassified } from '../settings/ai'
 import { categoryKind, nodes } from './taxonomy'
 import { categoryJoins, cents, transactionViews } from './transaction-view'
 
-const types: InboxContributor['types'] = ['uncategorized', 'balance_gap', 'foreign_liability']
+const types: InboxContributor['types'] = ['uncategorized', 'balance_gap', 'foreign_liability', 'open_entry']
 // A line break cannot be part of a merchant key.
 const personGroup = '\npersons:'
 const personTitles: Record<CategoryKind, string> = { expense: '付给个人的转账和扫码', income: '个人转来的转账和收款', transfer: '' }
@@ -77,6 +78,17 @@ export function dashboardInbox(db: PrismaClient, categories: CategoriesService, 
     return [...items.values()]
   }
 
+  /** 未平. There is nothing to answer, but the payment is named. A hidden one stays hidden. */
+  async function openItems(ledger: JournalLedger) {
+    const views = new Map((await viewsOf(db, ledger.open.map(({ origin }) => origin.id).filter(id => !ledger.hidden.has(id)))).map(view => [view.id, view]))
+    return ledger.open.map(({ origin, day, lacks }, index): InboxItem => {
+      const view = views.get(origin.id)
+      return { id: `open_entry:${view ? origin.id : `hidden-${index + 1}`}`, type: 'open_entry', title: !view ? '一笔已隐藏的流水' : view.counterparty || view.description || '一笔流水',
+        detail: '两边相差 ' + lacks.map(({ currency, cents: value }) => currency === 'CNY' ? `${Math.abs(cents(value))} 分` : `${currency} ${Math.abs(cents(value)) / 100}`).join('、'),
+        month: day.slice(0, 7), createdAt: day, transactions: view ? [view] : [], batchId: null, accountId: null, actions: [] }
+    })
+  }
+
   return {
     types,
     async list() {
@@ -96,6 +108,7 @@ export function dashboardInbox(db: PrismaClient, categories: CategoriesService, 
             `${account.currency} ${cents(quote.balanceCents) / 100}`))
         }
       }
+      if (ledger instanceof JournalLedger) items.push(...await openItems(ledger))
       return items
     },
     async act(id: string, input: InboxActionInput) {

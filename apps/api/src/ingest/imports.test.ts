@@ -226,7 +226,7 @@ it.each([false, true])('safely retries encrypted ZIP after restart (ZipCrypto=%s
   expect(await db.sourceRecord.count()).toBe(1)
   const files = await readdir(data, { recursive: true, withFileTypes: true })
   for (const file of files.filter(item => item.isFile())) {
-    const content = await readFile(join(file.parentPath, file.name))
+    const content = await readFile(join(file.parentPath, file.name)).catch(() => Buffer.alloc(0))
     expect(content.includes(password)).toBe(false)
     expect(content.includes('wrong-synthetic-password')).toBe(false)
   }

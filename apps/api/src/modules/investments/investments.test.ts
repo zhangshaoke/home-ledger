@@ -10,7 +10,7 @@ import { createPriceJobs } from '../../market/job'
 import { expectSameBooks } from '../journal/compare.test-helper'
 import { InvestmentsModule, InvestmentsService, createTradeLinkInbox, tradeLinkStage } from './index'
 import { marketCents, parseScaled } from './numbers'
-import type { SecurityType, TradeInput } from '@ledger/shared'
+import type { FigureSource, SecurityType, TradeInput } from '@ledger/shared'
 
 let root: string
 let directory: string
@@ -42,6 +42,8 @@ afterEach(async () => {
   try {
     // One of these books holds a transfer that is one cent short.
     if (db) await expectSameBooks(db, ['fails mismatched links atomically, suspends merged conflicts and restores links on unmerge'])
+    const page = (source: FigureSource, month: string) => new InvestmentsService(db, now, async () => source).overview(month)
+    for (const month of ['2026-01', '2026-02', '2026-03']) expect([month, await page('journal', month)]).toEqual([month, await page('sums', month)])
   } finally {
     await db?.$disconnect()
     if (directory) await rm(directory, { recursive: true, force: true })

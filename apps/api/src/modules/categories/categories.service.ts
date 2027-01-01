@@ -5,6 +5,7 @@ import { Prisma, type PrismaClient, type CategoryRule } from '../../generated/cl
 import type { TransactionViews } from '../../ports'
 import { peopleField, shownPeople } from '../../ingest/people'
 import { hiddenNames, isHidden, requireVisible } from '../hidden/hidden'
+import { paymentFlows } from '../journal/flow'
 import { Merchants } from './merchants'
 import { addRule, Categorizer, ruleData } from './classify'
 import { categoryKind, loanPrincipal, nodes } from './taxonomy'
@@ -87,7 +88,8 @@ export class CategoriesService implements TransactionViews {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         SELECT t.id ${filter} ORDER BY t.effectiveAt DESC, t.id ASC LIMIT ${size} OFFSET ${(current - 1) * size}
       `
-      const entries = await transactionViews(tx, rows.map(row => row.id))
+      const flows = await paymentFlows(tx, rows.map(row => row.id))
+      const entries = (await transactionViews(tx, rows.map(row => row.id))).map(entry => ({ ...entry, ...(flows.has(entry.id) && { flow: flows.get(entry.id) }) }))
       const people = await shownPeople(tx)
       const accounts = await tx.account.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }], take: 100 })
       const listed = new Map<string, Account>(accounts.map(account => [account.id, publicAccount(account, people)]))

@@ -82,13 +82,14 @@ export class SettingsService {
 
 @Module({})
 export class SettingsModule {
-  static register(settings: SettingsService, books: Pick<BooksCheck, 'last'>) {
+  static register(settings: SettingsService, books: Pick<BooksCheck, 'read' | 'choose'>) {
     @Controller('api/settings')
     class SettingsController {
       @Get() get() { return settings.get() }
       @Get('ai-progress') progress() { return settings.progress() }
       /** Whether the journal agrees with the figures of the page. */
-      @Get('books') books() { return books.last() }
+      @Get('books') books() { return books.read() }
+      @Put('books') chooseFigures(@Body() body: unknown) { return books.choose(body) }
       @Put('deepseek-key') setKey(@Body() body: { key?: unknown }) { return settings.setKey(body) }
       @Delete('deepseek-key') deleteKey() { return settings.deleteKey() }
       @Patch() patch(@Body() body: SettingsPatch) { return settings.patch(body) }

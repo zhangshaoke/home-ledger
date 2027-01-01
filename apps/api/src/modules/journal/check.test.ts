@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import { inspect } from 'node:util'
 import { connect } from '../../database'
 import { version } from '../../version'
+import { MetricsService } from '../metrics/metrics.service'
 import { BooksCheck } from './check'
+import { JournalLedger } from './figures'
+import { figureSource } from './source'
 
 describe('the check of the books', () => {
   let directory: string
@@ -35,19 +38,19 @@ describe('the check of the books', () => {
   }
   const run = async (check: BooksCheck) => {
     await check.job().run()
-    return (await check.last()).last
+    return check.last()
   }
 
   it('keeps time, version and counts of the last run, and logs nothing when all agree', async () => {
     await repay('fixture-good', 98765n)
     const check = new BooksCheck(db, directory, () => new Date('2026-04-01T03:30:00Z'))
-    expect(await check.last()).toEqual({ last: null })
+    expect(await check.last()).toBeNull()
     const last = await run(check)
     expect(last).toEqual({ checkedAt: '2026-04-01T03:30:00.000Z', version, failed: false, figures: expect.any(Number), differences: [] })
     expect(last!.figures).toBeGreaterThan(50)
     expect(logged).toEqual([])
     // Another process reads the same file, and no half-written one is left.
-    expect(await new BooksCheck(db, directory).last()).toEqual({ last })
+    expect(await new BooksCheck(db, directory).last()).toEqual(last)
     expect((await readdir(directory)).filter(name => name.startsWith('books-check'))).toEqual(['books-check.json'])
   })
 
@@ -74,6 +77,15 @@ describe('the check of the books', () => {
     await new BooksCheck(db, join(directory, 'not-there')).job().run()
   })
 
+  it('goes on comparing when the page shows the old sums', async () => {
+    const folder = await mkdtemp(join(directory, 'old-'))
+    const check = new BooksCheck(db, folder)
+    await check.choose({ source: 'sums' })
+    await repay('fixture-bad', 98764n)
+    await run(check)
+    expect(await check.read()).toMatchObject({ source: 'sums', last: { failed: false, differences: [{ name: '未平的分录', count: 1 }, { name: '净资产变化', count: 1 }] } })
+  })
+
   it('compares again what changed while it ran, and only once for many imports', async () => {
     const original = db.$transaction.bind(db) as (...input: unknown[]) => Promise<unknown>
     let release = () => {}
@@ -90,15 +102,46 @@ describe('the check of the books', () => {
     release()
     await check.idle()
     expect(reads).toHaveBeenCalledTimes(2)
-    expect((await check.last()).last!.differences).toContainEqual({ name: '未平的分录', count: 1 })
+    expect((await check.last())!.differences).toContainEqual({ name: '未平的分录', count: 1 })
   })
 
   it('has no result when the file is damaged', async () => {
     await writeFile(join(directory, 'books-check.json'), '{"checkedAt":"2026')
-    expect(await new BooksCheck(db, directory).last()).toEqual({ last: null })
+    expect(await new BooksCheck(db, directory).last()).toBeNull()
   })
 })
 
 it('names the version of the release', async () => {
   expect(version).toBe((JSON.parse(await readFile('../../package.json', 'utf8')) as { version: string }).version)
+})
+
+describe('where the figures come from', () => {
+  let folder: string
+  beforeEach(async () => { folder = await mkdtemp(join(tmpdir(), 'ledger-source-')) })
+  afterEach(async () => { await rm(folder, { recursive: true, force: true }) })
+
+  it('is the journal until the owner goes back, and both ways stay possible', async () => {
+    const check = new BooksCheck(undefined as never, folder)
+    expect(await check.read()).toEqual({ source: 'journal', last: null })
+    expect(await check.choose({ source: 'sums' })).toEqual({ source: 'sums', last: null })
+    expect(await figureSource(folder)).toBe('sums')
+    expect(await check.choose({ source: 'journal' })).toEqual({ source: 'journal', last: null })
+    expect(await readdir(folder)).toEqual(['figures.json'])
+  })
+  it('refuses anything else and keeps the choice', async () => {
+    const check = new BooksCheck(undefined as never, folder)
+    await check.choose({ source: 'sums' })
+    for (const body of [null, undefined, {}, [], 'sums', { source: 'other' }, { source: true }]) await expect(check.choose(body)).rejects.toThrow('Invalid settings')
+    expect(await figureSource(folder)).toBe('sums')
+  })
+  it('is the journal when the file is damaged', async () => {
+    await writeFile(join(folder, 'figures.json'), '{"source":"su')
+    expect(await figureSource(folder)).toBe('journal')
+  })
+  it('decides which figures the service gives', async () => {
+    const db = { $transaction: async () => ({ rows: [], legs: [], accounts: [], snapshots: [], today: '2026-01-01', positions: [], links: new Map(), funds: [] }) } as never
+    expect(await new MetricsService(db, { source: async () => 'journal' }).read()).toBeInstanceOf(JournalLedger)
+    const sums = { $transaction: async () => [[], [], [], []] } as never
+    expect(await new MetricsService(sums, { source: async () => 'sums' }).read()).not.toBeInstanceOf(JournalLedger)
+  })
 })

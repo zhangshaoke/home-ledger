@@ -20,7 +20,7 @@ export interface LedgerServices {
 
 export const inboxNames: Record<InboxType, string> = {
   password: '等待密码', match: '待确认合并', unresolved: '流水待核对', uncategorized: '待分类',
-  balance_gap: '余额差额', foreign_liability: '外币负债', mail_manual: '邮件待手动导入', trade_link: '待关联投资交易', top_up: '该充值了', login: '账单是谁的', card: '账单是哪张卡的',
+  balance_gap: '余额差额', foreign_liability: '外币负债', mail_manual: '邮件待手动导入', trade_link: '待关联投资交易', top_up: '该充值了', login: '账单是谁的', card: '账单是哪张卡的', open_entry: '未平',
 }
 export const kindNames: Record<string, string> = { expense: 'spending', fee: 'fee', income: 'income', refund: 'refund', transfer: 'transfer' }
 /** A sentence for the model. */

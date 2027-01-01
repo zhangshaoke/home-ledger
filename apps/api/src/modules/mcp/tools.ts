@@ -1,4 +1,4 @@
-import type { AdviceFigure, HoldingView } from '@ledger/shared'
+import type { AdviceFigure, BridgePart, HoldingView } from '@ledger/shared'
 import { accountLabel } from '../../ingest/people'
 import * as z from 'zod/v4'
 import { completeMonths, monthFact } from '../advice/facts'
@@ -25,6 +25,9 @@ export const instructions = `Read-only access to one person's private household 
 - Category and account names are Chinese, as on the owner's page. The books can be of two people. Then every account has a "person", and two accounts can have one name: write it as 余额宝（person） or use the id. The money in an Alipay is the account 余额宝, and the funds bought there are the account 支付宝基金. Start with get_overview, or get_data_status when the question is about completeness.`
 
 const maxTrades = 100
+const bridgeNames: Record<BridgePart, string> = {
+  timing: 'payments_with_two_dates', unknown_account: 'payments_of_unknown_accounts', by_hand: 'rows_of_accounts_kept_by_hand', not_yet: 'transfers_of_later_days', open: 'entries_that_do_not_balance',
+}
 const largestPayments = 5
 const figureText = ({ value, unit, text }: AdviceFigure) => text ?? (unit === 'cents' ? yuan(value) : unit === 'rate' ? percent(value) : unit === 'months' ? value.toFixed(1) : String(value))
 
@@ -82,6 +85,7 @@ export function ledgerTools(services: LedgerServices): LedgerTool[] {
           investment_return: gaps.amount('net_worth_bridge.investment_return', bridge.investmentReturn),
           balance_adjustments: gaps.amount('net_worth_bridge.balance_adjustments', bridge.adjustments),
           transfers_with_unrecorded_accounts: gaps.amount('net_worth_bridge.transfers_with_unrecorded_accounts', bridge.unrecorded),
+          ...Object.fromEntries(bridge.named.map(({ key, value }) => [bridgeNames[key], gaps.amount('net_worth_bridge.' + bridgeNames[key], value)])),
           unexplained: gaps.amount('net_worth_bridge.unexplained', bridge.unexplained),
           closing: gaps.amount('net_worth_bridge.closing', bridge.closing),
         },

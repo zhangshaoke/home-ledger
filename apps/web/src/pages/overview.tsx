@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { Overview, Period, UpcomingItem } from '@ledger/shared'
+import type { BridgePart, Overview, Period, UpcomingItem } from '@ledger/shared'
 import { api } from '../api'
 import { AreaChart, asPoints, PaceChart, RateChart, StackedBar } from '../charts'
 import { AdviceCard } from './advice'
@@ -54,7 +54,7 @@ export function OverviewPage() {
               {data.netWorth.changeRate != null && <> · {percent(data.netWorth.changeRate, true)}</>}
             </Pill></p>}
             <small className={styles.amountHint}><span>年初至今</span><Money value={data.netWorth.yearChange} signed whole notice={false} /></small>
-            <AmountNotice values={[data.netWorth.total, data.netWorth.change, data.netWorth.yearChange, data.netWorth.assets, data.netWorth.liabilities, ...Object.values(data.netWorth.bridge)]} />
+            <AmountNotice values={[data.netWorth.total, data.netWorth.change, data.netWorth.yearChange, data.netWorth.assets, data.netWorth.liabilities, ...bridgeLines(data.netWorth.bridge).map(line => line.value)]} />
             <div className={styles.heroStats}>
               <div><small>资产</small><strong><Money value={data.netWorth.assets} whole notice={false} /></strong></div>
               <div><small>负债</small><strong><Money value={data.netWorth.liabilities} whole notice={false} /></strong></div>
@@ -64,9 +64,7 @@ export function OverviewPage() {
           <AreaChart label="净资产趋势" lastCallout points={asPoints(range === 'all' ? data.netWorth.series : data.netWorth.series.slice(-Number(range)))} />
         </div>
         <details className={styles.sectionGap}><summary>净资产变动明细</summary>
-          {Object.entries({ opening: '期初净资产', income: '收入', expense: '支出', investmentReturn: '投资收益', adjustments: '其他调整', unrecorded: '未记录账户往来',
-            unexplained: '未解释差额', closing: '期末净资产' }).map(([key, name]) =>
-            <LineItem key={key} name={name} value={<Money value={data.netWorth.bridge[key as keyof Overview['netWorth']['bridge']]} notice={false} />} />)}
+          {bridgeLines(data.netWorth.bridge).map(({ name, value }) => <LineItem key={name} name={name} value={<Money value={value} notice={false} />} />)}
         </details>
       </Card>
       <div className={styles.metrics}>
@@ -123,6 +121,20 @@ export function OverviewPage() {
     </>)}</ReadState>
     {recurring && <RecurringDialog close={() => setRecurring(false)} />}
   </main></MissingBalances.Provider>
+}
+
+const partNames: Record<BridgePart, string> = {
+  timing: '跨期入账', unknown_account: '付款账户不明', by_hand: '手动账户的流水', not_yet: '还没到日子的转账', open: '未平',
+}
+export function bridgeLines({ opening, income, expense, investmentReturn, adjustments, unrecorded, named, unexplained, closing }: Overview['netWorth']['bridge']) {
+  return [
+    { name: '期初净资产', value: opening }, { name: '收入', value: income }, { name: '支出', value: expense }, { name: '投资收益', value: investmentReturn },
+    { name: '其他调整', value: adjustments }, { name: '未记录账户往来', value: unrecorded },
+    ...named.map(({ key, value }) => ({ name: partNames[key], value })),
+    // The names explain it all, unless a value is missing.
+    ...(named.length && unexplained.cents === 0 ? [] : [{ name: '未解释差额', value: unexplained }]),
+    { name: '期末净资产', value: closing },
+  ]
 }
 
 function Composition({ data }: { data: Overview['netWorth'] }) {
