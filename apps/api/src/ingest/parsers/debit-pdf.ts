@@ -1,5 +1,5 @@
 import { IntakeError, type Statement } from '../parser'
-import { find, findStored, read } from '../providers/engine'
+import { find, findStored, read, readStored } from '../providers/engine'
 import { productName, providers, stored } from '../providers/index'
 import { damaged, openPages, readLines } from './pdf'
 
@@ -15,7 +15,7 @@ export async function parseDebitPdf(bytes: Buffer, password?: string, card?: str
   // The older ones come first here, because one of them needs no second look at the file.
   const file = { kind: 'pages' as const, pages, lines }
   const known = findStored(file)
-  if (known) return known.read(file)
+  if (known) return readStored(known, file)
   if (providers.some(provider => provider.kind === 'pages')) {
     const drawn = await lines()
     const doc = { kind: 'pages' as const, pages: pages.map((items, i) => ({ items, lines: drawn[i] })) }

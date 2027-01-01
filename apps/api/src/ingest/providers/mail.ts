@@ -1,7 +1,7 @@
 import { IntakeError, type Statement } from '../parser'
 import { clean, readCmbMail } from '../parsers/cmb-mail'
 import type { Mail } from './contract'
-import { find, findStored, read } from './engine'
+import { find, findStored, read, readStored } from './engine'
 import { providers } from './index'
 
 /** The rows and the text of a mail. Its markup is never run or shown. */
@@ -45,5 +45,5 @@ export async function readMail(filename: string, bytes: Buffer, budget: { remain
   const file = { kind: 'mail' as const, subject, html, filename }
   const known = findStored(file)
   if (!known) throw new IntakeError('Unrecognized CMB statement')
-  return known.read(file)
+  return readStored(known, file)
 }

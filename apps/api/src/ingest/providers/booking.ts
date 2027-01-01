@@ -3,7 +3,7 @@ import type { Account } from '../login-accounts'
 import type { BillRow } from '../parser'
 import { type DebitKind, debitKind } from '../parsers/debit'
 import type { Role } from './contract'
-import { bankOf, hasStored, oneBill } from './index'
+import { bankOf, oneBill, storedFormat } from './index'
 
 /** An equal payment is in the books from another format of this account, and nothing tells whether it is the same one. */
 export const possiblySameReason = 'possible_same_payment'
@@ -51,7 +51,7 @@ const storedKinds: Record<string, DebitKind> = { [cardTransfer]: 'self', [deposi
 export function bookedKind({ source, kind, category, description, counterparty, out }: {
   source: string; kind: string; category: string | null; description: string; counterparty: string; out: boolean
 }): DebitKind {
-  if (hasStored(source)) {
+  if (storedFormat(source)) {
     const printed = debitKind({ type: description, counterparty, direction: out ? '支出' : '收入' })
     if (printed !== 'other' || !category) return printed
   }
