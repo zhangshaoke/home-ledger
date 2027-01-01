@@ -52,9 +52,15 @@ test('a day without a year is in the year before when its month comes after that
 })
 
 test('the currency is the one in the title of the table', async () => {
-  for (const [title, reissued] of [['(EUR)外币', false], ['欧元账户', true]] as const) {
-    await expect(statementOf(moved('外币/USD', '外币/EUR'), { titles: { USD: title }, reissued })).rejects.toThrow('暂不支持这种币种的账户')
+  const dollars = (await read(sample)).statement.rows
+  for (const [title, reissued, code] of [['(EUR)外币', false, 'EUR'], ['欧元账户', true, 'EUR'], ['(HKD)外币', false, 'HKD'], ['港币账户', true, 'HKD']] as const) {
+    // A bill ordered again prints the sums below the title, without a currency of their own.
+    const { rows } = await statementOf(reissued ? sample.cells() : moved('外币/USD', `外币/${code}`), { titles: { USD: title }, reissued })
+    expect(rows.map(row => [row.card!.currency, row.cents, row.direction])).toEqual(dollars.map(row => [row.card!.currency === 'USD' ? code : 'CNY', row.cents, row.direction]))
   }
+  // The sums of the monthly bill name the currency a second time.
+  await expect(statementOf(sample.cells(), { titles: { USD: '(EUR)外币' } })).rejects.toThrow('合计和流水的币种对不上')
+  await expect(statementOf(moved('外币/USD', '外币/KRW'), { titles: { USD: '(KRW)外币' } })).rejects.toThrow('暂不支持这种币种的账户')
   for (const title of ['外币', '外币账户', '(XXX)外币']) await expect(statementOf(sample.cells(), { titles: { USD: title } })).rejects.toThrow('币种无法识别')
 })
 

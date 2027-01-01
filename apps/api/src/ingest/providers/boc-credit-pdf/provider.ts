@@ -100,6 +100,8 @@ function named(rows: Row[]) {
 
 export default {
   id: 'boc-credit-pdf', code: 'boc', bank: '中国银行', product: 'credit', kind: 'pages', proves: ['totals'],
+  // The title of a table names it, and the sums are printed for each.
+  currencies: ['HKD', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'SGD', 'THB'],
   detect: doc => titled(doc, title),
   parse(doc) {
     if (!titled(doc, title)) throw new Reject('账单格式无法识别')

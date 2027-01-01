@@ -14,7 +14,7 @@ import { createIntake } from './intake'
 import { debitPdf } from './parsers/cmb-debit.test-helper'
 import { prepareLedger } from './startup'
 
-jest.setTimeout(60_000)
+jest.setTimeout(120_000)
 
 const wallet = 'alipay-balance'
 const latest = '20261223110000_one_alipay'

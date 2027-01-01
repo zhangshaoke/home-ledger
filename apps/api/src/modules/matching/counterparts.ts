@@ -46,7 +46,7 @@ export async function assignCounterparts(tx: Prisma.TransactionClient, open: Set
   const rows = (await tx.transaction.findMany({
     where: { kind: 'transfer', state: 'posted', mergedIntoId: null, reason: unknownReason, sourceRecord: { source: { in: debitSources } } },
     select: { id: true, effectiveAt: true, kind: true, category: true, description: true, counterparty: true, sourceRecord: { select: { source: true } },
-      postings: { select: { id: true, accountId: true, amountCents: true } } },
+      postings: { select: { id: true, accountId: true, amountCents: true, currency: true } } },
   })).filter(row => !open.has(row.id))
   if (!rows.length) return result
   const accounts = (await tx.account.findMany({ orderBy: { id: 'asc' } })).filter(account => account.kind !== 'clearing')
@@ -67,20 +67,22 @@ export async function assignCounterparts(tx: Prisma.TransactionClient, open: Set
     const card = postings.find(leg => leg.accountId.startsWith(`bank:${bank}:`))
     if (!transit || !card) continue
     const kind = bookedKind({ ...row, source: sourceRecord!.source, out: card.amountCents < 0n })
+    // An amount only fits an account in its own currency. The older cards have their dollars in an account that says yuan.
+    const fitting = accounts.filter(account => account.currency === card.currency && (card.currency !== 'CNY' || !account.id.endsWith(':USD')))
     let accountId: string | undefined
     if (kind === 'deposit') {
+      // The account of the deposits is in yuan. A deposit in another currency stays open.
+      if (card.currency !== 'CNY') continue
       accountId = depositPrefix + bank
       await tx.account.upsert({ where: { id: accountId }, update: {}, create: { id: accountId, name: `${bank} 大额存单`, kind: 'bank', institution: bank } })
     } else if (kind === 'repayment') {
-      const cards = accounts.filter(account => groupOf(account) === 'credit' && account.currency === 'CNY' && !account.id.endsWith(':USD') &&
-        (account.id.startsWith(`bank:${bank}:`) || account.institution === bank || account.name.includes(bank)))
+      const cards = fitting.filter(account => groupOf(account) === 'credit' && (account.id.startsWith(`bank:${bank}:`) || account.institution === bank || account.name.includes(bank)))
       // Bill rows without a card number have an account of their own, which is no second card.
       const numbered = cards.filter(account => !account.id.endsWith(':billing'))
       const only = numbered.length ? numbered : cards
       if (only.length === 1) accountId = only[0].id
     } else if (kind === 'self' && digits.has(id)) {
-      const fits = accounts.filter(account => account.id !== card.accountId && !account.id.endsWith(':USD') &&
-        (account.last4 ?? /:(\d{4})$/.exec(account.id)?.[1]) === digits.get(id))
+      const fits = fitting.filter(account => account.id !== card.accountId && (account.last4 ?? /:(\d{4})(?::[A-Z]{3})?$/.exec(account.id)?.[1]) === digits.get(id))
       if (fits.length === 1) accountId = fits[0].id
     }
     if (!accountId || accountId === card.accountId || kind !== 'deposit' && await isExplained(accountId, effectiveAt)) continue

@@ -5,11 +5,16 @@ import { money, ReadState } from './display'
 import { Dialog, SaveForm } from './forms'
 import styles from './styles/ui.module.css'
 
-export function ReplacementEffect({ effect: { kept, added, removed, hidden } }: { effect: Replacement }) {
+export function ReplacementEffect({ effect: { kept, added, removed, hidden, once, onceHidden } }: { effect: Replacement }) {
   const lost = removed.some(row => row.lost.length)
   return <>
     {kept > 0 && <p>{kept} 笔两份都有，改用这份账单的写法。分类、备注、合并和隐藏都保留。</p>}
     {added > 0 && <p>{added} 笔只有这份账单有，会记入账本。</p>}
+    {once.length > 0 && <>
+      <p>下面 {once.length} 笔，你回答过「是另一笔」。{once.some(row => row.card) ? '这份账单印了卡号，能看出' : '从这份账单看，'}账本里其实把同一笔记了两次。改用后这个回答不再算数，每笔只记一次：</p>
+      <ul>{once.map((row, i) => <li key={i}>{row.date} · {row.name || '未写名称'} · {money(row.cents, row.currency)}{row.card && ` · 尾号 ${row.card}`}{row.lost.length > 0 && <strong> · 会丢失：{row.lost.join('、')}</strong>}</li>)}</ul>
+    </>}
+    {onceHidden > 0 && <p>{once.length > 0 ? '另外有' : '有'} {onceHidden} 笔隐藏的流水，你也回答过「是另一笔」，其实也记了两次，改用后只记一次。</p>}
     {removed.length > 0 && <>
       <p>{removed.length} 笔这份账单没有，会从账本里去掉{lost && '，你写过的内容也会一起删掉'}：</p>
       <ul>{removed.map((row, i) => <li key={i}>{row.date} · {row.name || '未写名称'} · {money(row.cents, row.currency)}{row.lost.length > 0 && <strong> · 会丢失：{row.lost.join('、')}</strong>}</li>)}</ul>

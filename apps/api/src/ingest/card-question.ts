@@ -4,7 +4,7 @@ import { retryWrite } from '../database'
 import type { Prisma, PrismaClient } from '../generated/client'
 import type { InboxContributor } from '../ports'
 import type { Imports } from './imports'
-import { bankCard, bankName } from './login-accounts'
+import { anyBankCard, bankName } from './login-accounts'
 import type { StoredCoverage } from './logins'
 import { accountLabel, withPeople } from './people'
 import { bankOf, productName } from './providers/index'
@@ -18,9 +18,11 @@ async function knownCards(db: Prisma.TransactionClient, source: string) {
   const { bank, product } = bankOf(source)!
   const accounts = await withPeople(db, await db.account.findMany({ where: { id: { startsWith: 'bank:' } }, orderBy: { id: 'asc' } }))
   return new Map(accounts.flatMap(account => {
-    const [, printed, digits] = bankCard.exec(account.id) ?? []
+    const [, printed, digits, currency] = anyBankCard.exec(account.id) ?? []
     if (!digits || bankName(printed) !== bank || (account.kind === 'liability') !== (product === 'credit')) return []
-    return [[digits, accountLabel({ ...account, name: account.name.includes(digits) ? account.name : `${account.name} ${digits}` })]]
+    // The accounts of a card in several currencies are one answer.
+    const name = currency && account.name.endsWith(` ${currency}`) ? account.name.slice(0, -currency.length - 1) : account.name
+    return [[digits, accountLabel({ ...account, name: name.includes(digits) ? name : `${name} ${digits}` })]]
   }))
 }
 

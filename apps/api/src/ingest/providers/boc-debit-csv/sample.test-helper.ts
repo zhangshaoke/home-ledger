@@ -9,7 +9,8 @@ export default {
   file: '交易流水明细.csv', cells, write: csvBytes, amounts: ['金额', '余额'],
   rejects: {
     'no title': whole.slice(1),
-    'an account in US dollars': whole.map(row => row.map(cell => cell === '人民币' ? '美元' : cell)),
+    'an account in Korean won': whole.map(row => row.map(cell => cell === '人民币' ? '韩元' : cell)),
+    'a row in the wrong account': whole.map((row, i) => i === 5 ? row.map(cell => cell === '人民币' ? '美元' : cell) : row),
     'an unknown currency': whole.map(row => row.map(cell => cell === '人民币' ? '示例币' : cell)),
     'no card number': whole.map(row => row.map(cell => cell === '9876' ? '' : cell)),
   },

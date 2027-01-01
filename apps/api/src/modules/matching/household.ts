@@ -44,6 +44,12 @@ function evidence({ winner, loser, kind }: NonNullable<ReturnType<typeof sides>>
   return gap <= 5 * minute && sameMerchant(name(winner), name(loser)) ? 1 + day + gap : undefined
 }
 
+/** Whether the files alone show that the first row was paid by the other person with the second one. */
+export function isPaidBy(row: Row, other: Row) {
+  const pair = sides(row, other)
+  return pair?.kind === 'paid' && pair.loser === row && evidence(pair) !== undefined
+}
+
 /** What the owner can join by hand: the same amount within the days a transfer or a payment by somebody else can take. */
 export function linkHousehold(events: Iterable<Event>, graph: Graph) {
   const byAmount = new Map<string, Event[]>()
@@ -112,6 +118,9 @@ export async function joinHousehold(tx: Prisma.TransactionClient) {
   const stored = await householdDecisions(tx)
   const undone = new Set(stored.filter(item => item.status === 'undone').map(item => item.id))
   const agreed = new Set(stored.filter(item => item.status === 'confirmed').map(item => item.id))
+  const chosen = new Map((await tx.ownerCorrection.findMany({ where: { field: 'account' } })).map(item => [item.eventId, item.value]))
+  /** The owner said that it was paid from another account than the file of the other person says. They are asked instead. */
+  const contradicts = ({ winner, loser }: { winner: Row; loser: Row }) => chosen.has(loser.id) && !rows.get(winner.id)!.postings.some(leg => leg.accountId === chosen.get(loser.id))
   const byAmount = new Map<string, Row[]>()
   for (const row of rows.values()) {
     const key = `${row.source} ${row.amountCents}`
@@ -125,7 +134,7 @@ export async function joinHousehold(tx: Prisma.TransactionClient) {
     const id = pair && pairKey(a.id, b.id)
     const confirmed = id && agreed.has(id)
     const rank = pair && (confirmed ? -1 : evidence(pair))
-    if (pair && id && rank !== undefined && !undone.has(id)) options.push({ pair, rank, id })
+    if (pair && id && rank !== undefined && !undone.has(id) && (confirmed || !contradicts(pair))) options.push({ pair, rank, id })
   }
   options.sort((a, b) => a.rank - b.rank || a.pair.winner.effectiveAt.localeCompare(b.pair.winner.effectiveAt) || a.id.localeCompare(b.id))
   const winners = new Set<string>()
@@ -140,7 +149,7 @@ export async function joinHousehold(tx: Prisma.TransactionClient) {
       if (!home || !away || more.length || others.length || home.amountCents !== -away.amountCents || home.accountId === away.accountId) continue
       transfer = { home, away }
     }
-    await project(tx, { id, winner, loser, transfer, household: true }, rank < 0 ? 'confirmed' : 'auto')
+    await project(tx, { id, winner, loser, transfer, household: true, ...(transfer && { kind: 'transfer' }) }, rank < 0 ? 'confirmed' : 'auto')
     joined.set(loser.id, winner.id)
     winners.add(winner.id)
   }

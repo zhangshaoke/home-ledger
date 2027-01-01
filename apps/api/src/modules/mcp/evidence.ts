@@ -7,6 +7,7 @@ import { isWallet } from '../../ingest/login-accounts'
 import { accountLabel, loginNames } from '../../ingest/people'
 import type { BillRow } from '../../ingest/parser'
 import { dailyPrefix, oneBill, sourceName } from '../../ingest/providers/index'
+import { otherField } from '../../ingest/providers/booking'
 import { bankInterest, personName } from '../categories/person-name'
 import { nodes } from '../categories/taxonomy'
 import { transactionViews, visibleId } from '../categories/transaction-view'
@@ -277,7 +278,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
             ...(id === root ? { shown: true } : { shown: false, merged_by: decision?.status === 'confirmed' ? by('match_decisions', decision.id) ?? 'owner' : 'ledger' }),
           }
         }),
-        corrections: corrections.map(({ eventId, field, value }) => ({ copy: shortId(eventId), what: { state: 'charged or not', account: 'account', counterpart: 'other account', parent: 'refund of' }[field] ?? field,
+        corrections: corrections.map(({ eventId, field, value }) => ({ copy: shortId(eventId), what: { state: 'charged or not', account: 'account', counterpart: 'other account', parent: 'refund of', exchange: 'exchange with' }[field] ?? (field.startsWith('no_exchange:') ? 'no exchange with' : field.startsWith(otherField) ? 'another payment than' : field),
           value: field === 'state' ? value === 'posted' ? 'charged' : 'not charged' : field === 'account' ? plain(accountLabel(ledger.accounts.find(account => account.id === value) ?? { name: value }))
             : field === 'counterpart' ? 'not in the books' : hidden.has(value) ? null : shortId(value), by: by('owner_corrections', `${eventId} ${field}`) ?? 'owner' })),
         refund_of: parentRoot && !hidden.has(parentRoot) ? shortId(parentRoot) : null,
@@ -304,7 +305,7 @@ export function evidenceTools({ db, metrics, categories, inbox }: LedgerServices
           question_id: item.id, type: item.type, name: inboxNames[item.type], date: item.createdAt.slice(0, 10),
           // Titles with a merchant can name a person, so the payments speak for themselves.
           ...(['balance_gap', 'foreign_liability', 'trade_link', 'top_up'].includes(item.type) && { about: plain(item.title) }),
-          ...(item.type !== 'match' && { detail: item.detail.replace(/(-?\d+) 分$/, (_, cents) => `${yuan(Number(cents))} 元`) }),
+          ...(item.type !== 'match' && { detail: plain(item.detail).replace(/(-?\d+) 分$/, (_, cents) => `${yuan(Number(cents))} 元`) }),
           payment_count: item.transactions.length, payments: [...rows.get(item.id)!.values()].map(({ row }) => row),
           actions: item.actions.map(action => ({ action: action.id.replace(/^(confirm:)(.+)$/, (_, start, id) => start + shortId(id)), label: item.type === 'match' ? '确认匹配' : action.label,
             value: { none: null, account: 'account name or id', category: 'category name', transaction: 'payment id', cny_amount: 'amount in yuan', text: 'text' }[action.input] })),

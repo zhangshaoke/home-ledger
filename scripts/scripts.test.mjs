@@ -19,6 +19,18 @@ test('knows which licenses fit', () => {
   for (const name of ['GPL-3.0', 'EPL-2.0', 'unknown', 'MIT AND GPL-2.0', 'SEE LICENSE IN LICENSE.md', 'MIT ISC']) assert.equal(fits(name), false, name)
 })
 
+test('takes over the licenses of code that a package has copied into itself', t => {
+  const root = folder(t)
+  const vendor = join(root, 'node_modules/synthetic/dist/vendor')
+  mkdirSync(vendor, { recursive: true })
+  writeFileSync(join(root, 'node_modules/synthetic/package.json'), JSON.stringify({ name: 'synthetic', version: '1.0.0', license: 'MIT' }))
+  writeFileSync(join(root, 'node_modules/synthetic/LICENSE'), 'the own license')
+  writeFileSync(join(vendor, 'html.LICENSES.txt'), 'the license of the copied code')
+  const { text } = notices({ trees: [root] })
+  assert.match(text, /the own license/)
+  assert.match(text, /the license of the copied code/)
+})
+
 test('names every project that something was taken from', () => {
   const texts = taken()
   const { text } = notices({ texts })
@@ -50,12 +62,12 @@ test('names the file of every bank on the import page and in the guides', () => 
   assert.ok(banks.length > 20)
   const [pageZh, pageEn, listZh, listEn] = ['docs/statements.zh-CN.md', 'docs/statements.md', 'README.zh-CN.md', 'README.md'].map(read)
   for (const { name, older, bank, product } of banks) {
-    const card = { debit: '储蓄卡', credit: '信用卡' }[product]
+    const card = { debit: '储蓄卡', credit: '信用卡', shop: '' }[product]
     const shown = statementFiles.filter(item => item.name.startsWith(bank) && item.name.includes(card))
     assert.ok(shown.some(item => older || item.unconfirmed), `${name}: import page`)
     assert.ok(pageZh.includes(`**${bank}${card}**`), `${name}: Chinese guide`)
-    assert.ok(pageEn.includes(`(${bank}) ${product} card**`), `${name}: English guide`)
-    assert.match(listZh, new RegExp(`^\\| ${bank}.*${card}.* \\|`, 'm'), `${name}: Chinese README`)
+    assert.ok(pageEn.includes(product === 'shop' ? `(${bank})**` : `(${bank}) ${product} card**`), `${name}: English guide`)
+    assert.match(listZh, new RegExp(`^\\| .*${bank}.*${card}.* \\|`, 'm'), `${name}: Chinese README`)
     assert.ok(listEn.includes(`(${bank})`), `${name}: English README`)
   }
   // Only what version 1.0 read was compared with real files.

@@ -25,7 +25,11 @@ const reasons: Record<string, string> = {
   unknown_direction: '资金方向待核对',
   fund_in_transit: '基金交易暂按成本计入在途资金',
   unconfirmed_daily_row: '月账单里没有这笔，可能已撤销',
-  possible_same_payment: '另一种格式的账单里有一笔同样金额的，可能是同一笔',
+  possible_same_payment: '账本里有一笔很像的，可能是同一笔',
+  answer_contradicted: '你回答过「是另一笔」，后来的账单看来是同一笔，先按你的回答记',
+  account_contradicted: '和另一个账户里的一笔可能是同一笔钱，在「待处理」里等你确认',
+  exchange_contradicted: '和你说的换汇可能是同一笔钱，在「待处理」里等你确认',
+  possible_exchange: '同一时间两种币种一出一进，可能是自己换汇',
   foreign_unbilled: '人民币金额以月账单为准',
   unlinked_refund: '退款原单待核对',
 }
@@ -55,6 +59,10 @@ export function EntryAmount({ entry, account }: { entry: TransactionView; accoun
   const tone = kind === 'transfer' || state !== 'posted' ? 'neutral' : value > 0 ? 'blue' : 'ink'
   return <Money value={value} currency={currency} signed={state === 'posted' && !inside} tone={tone} />
 }
+
+/** What the shop itself lists, such as 京东 · 示例旗舰店 · 示例电水壶 · 订单 300000000001. */
+const orderText = ({ shop, seller, goods, number }: NonNullable<TransactionView['order']>) =>
+  [...new Set([shop, seller, goods])].filter(Boolean).join(' · ') + (number ? ` · 订单 ${number}` : '')
 
 function categoryNote({ categorySource, categoryGuessed }: TransactionView) {
   if (categoryGuessed) return categorySource === 'ai' ? 'AI 猜的' : '猜的'
@@ -88,7 +96,7 @@ export function TransactionRow({ entry, actions, hidden = false }: { entry: Tran
         <strong>{name}</strong><EntryAmount entry={entry} />
       </button>
       <strong className={styles.desktopEntry}>{name}</strong>
-      {description && description !== counterparty && <small className={`${styles.detail} ${styles.entryExtra}`}>{description}</small>}
+      {entry.order ? <small className={`${styles.detail} ${styles.entryExtra}`}>{orderText(entry.order)}</small> : description && description !== counterparty && <small className={`${styles.detail} ${styles.entryExtra}`}>{description}</small>}
     </td>
     <td data-label="账户" className={styles.transactionAccount}><EntryAccounts entry={entry} />
       {(entry.card || entry.method) && <small className={styles.detail}>{[entry.card && `尾号 ${entry.card}`, entry.method].filter(Boolean).join(' · ')}</small>}</td>

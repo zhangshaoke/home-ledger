@@ -56,8 +56,34 @@ it('offers a file in place of the other format, and names every payment and note
   expect(html).toContain('2 笔这份账单没有，会从账本里去掉，你写过的内容也会一起删掉')
   expect(html).toContain('2026-12-09 · 示例书店 · ¥7.00 · 会丢失：分类、备注')
   expect(html).toContain('2026-12-11 · 示例药店 · ¥12.00另外有 1 笔隐藏的流水')
-  const nothing = render(<ReplacementEffect effect={{ ...replacement, removed: [], hidden: 0 }} />)
-  expect(nothing).not.toMatch(/去掉|丢失/)
+  const nothing = render(<ReplacementEffect effect={{ ...replacement, removed: [], hidden: 0, once: [], onceHidden: 0 }} />)
+  expect(nothing).not.toMatch(/去掉|丢失|另一笔/)
+})
+
+it('names every answer 是另一笔 that the file shows to be one payment', () => {
+  const show = (effect: object) => render(<ReplacementEffect effect={{ ...replacement, ...effect }} />).replace(/<[^>]*>/g, '')
+  expect(show({})).toContain('下面 2 笔，你回答过「是另一笔」。这份账单印了卡号，能看出账本里其实把同一笔记了两次。改用后这个回答不再算数，每笔只记一次：')
+  expect(show({})).toContain('2026-12-05 · 示例面馆 · ¥30.00 · 尾号 54322026-12-08 · 示例超市 · ¥128.50 · 尾号 5432 · 会丢失：备注另外有 1 笔隐藏的流水，你也回答过')
+  const sameCard = show({ once: [{ ...replacement.once[0], card: null }], onceHidden: 0 })
+  expect(sameCard).toContain('示例面馆 · ¥30.00')
+  expect(sameCard).not.toMatch(/卡号|尾号|隐藏的流水，你也/)
+})
+
+it('says what is wrong with the sums of a mail, which prints no number of rows', () => {
+  const note = (coverageNote: string) => {
+    const client = new QueryClient()
+    const [batch] = batches
+    client.setQueryData(['imports', 1], [{ ...batch, coverage: [{ ...batch.coverage[0], headerTotal: null, coverageNote }] }])
+    return renderToStaticMarkup(<QueryClientProvider client={client}><ImportsPage /></QueryClientProvider>).replace(/<[^>]*>/g, '')
+  }
+  // The words of cmb-credit-mail/stored.ts.
+  for (const [text, shown] of [['CNY details or balance disagree with printed account summary. 1 unreadable CMB detail rows', '和账单上的合计对不上'],
+    ['1 unreadable CMB detail rows', '有几笔明细读不出来'], ['CMB summary-only mail', '只有合计，没有明细'], ['CMB account summary not printed', '没有读到账单上的合计'],
+    ['Unreadable CMB account summary', '没有读到账单上的合计']]) {
+    expect(note(text)).toContain(shown)
+    expect(note(text)).not.toContain('账单标注')
+  }
+  expect(render(<ImportsPage />).replace(/<[^>]*>/g, '')).toContain('账单标注 58 条，实际读取 56 条。')
 })
 
 it('says whose file it is, and which account of two a row belongs to', () => {

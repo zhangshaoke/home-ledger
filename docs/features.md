@@ -36,6 +36,7 @@ To use the later file, press 「改用这份账单」 (Use this statement instea
 
 - Transactions that both files have take the words of the new one. Categories, notes, merges and hiding are kept
 - Transactions that only the new file has are booked
+- Where you answered 「是另一笔」 (Another payment), but the new file shows that it was the same one, for example because it prints the card, the answer no longer holds and the payment counts once. Every one of them is listed
 - Transactions that the new file does not have are removed from the books. Their category, note or merge is lost, so every one of them is listed
 
 Only the days that the file has completely are replaced. The first and the last day of a CSV may be incomplete and stay as they are. You can go back in the import record of the first file, but what was lost does not return. A file with a password for opening cannot replace another one.
@@ -47,7 +48,9 @@ In 「待处理」 (To do) the ledger asks you what it cannot decide by itself. 
 Common ones are:
 
 - A statement waits for a password, or it is not known whose it is or which card it is of
-- Two transactions may be the same one
+- Two transactions may be the same one. If you answered 「是另一笔」 (Another payment) for an order of 京东 or 美团 and a later file says that it is the same payment, your answer still counts, and the ledger asks once more and names the file
+- Two transactions in two currencies may be one exchange between your own accounts. If you said yes, and WeChat, Alipay, 京东 or 美团 has a payment of the same amount from that card, your answer still counts, and the ledger asks whether the two are the same money
+- You chose the account of a payment or the other side of a transfer, and a later file has the same amount on another account. Your answer still counts, and the ledger asks whether the two are the same money. The same goes for 「不在账本里的账户」 (Account not in the ledger)
 - It is not known which account paid
 - The category of a merchant cannot be judged at all
 - A balance does not fit the transactions

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { IntakeError, type BillRow, type Statement } from '../parser'
 import { compact } from '../parsers/pdf'
 import { Reject, type Doc, type Parsed, type Provider, type Role, type Row } from './contract'
-import { type BankSource, providers, sourceOf, stored } from './index'
+import { type BankSource, isShop, providers, sourceOf, stored } from './index'
 import type { Span } from './overlap'
 import type { StoredFile, StoredProvider } from './stored'
 import { addDays, isDay, maskNumbers } from './values'
@@ -42,7 +42,7 @@ export function storedSpans(source: BankSource, rows: BillRow[], exportedAt: str
 }
 
 /** Whether a file prints no card number for some of its rows and nobody has said which card it is. */
-export const needsCard = ({ rows }: Statement) => rows.some(row => row.origin && !row.method)
+export const needsCard = ({ source, rows }: Statement) => !isShop(source) && rows.some(row => row.origin && !row.method)
 
 /**
  * The rows of a file, checked against everything it prints. Any doubt rejects the whole file.
@@ -50,10 +50,10 @@ export const needsCard = ({ rows }: Statement) => rows.some(row => row.origin &&
  */
 export function read(provider: Provider, doc: Doc, card = ''): Statement {
   const { product, proves } = provider
-  if (product !== 'debit' && product !== 'credit') throw new IntakeError('暂不支持这类账单')
+  if (product !== 'debit' && product !== 'credit' && product !== 'shop') throw new IntakeError('暂不支持这类账单')
   const parsed = provider.parse(doc)
   const asked = new Set<number>()
-  if (card) parsed.rows = parsed.rows.map(row => {
+  if (card && product !== 'shop') parsed.rows = parsed.rows.map(row => {
     if (row.account) return row
     asked.add(row.line)
     return { ...row, account: card }
@@ -91,7 +91,8 @@ function checkLines({ rows, excluded, frame }: Parsed, doc: Doc) {
   if (seen.size > doc.rows.length) throw new Reject('读出的行比文件里多')
 }
 
-function checkRows({ rows, period, exportedAt }: Parsed, { product }: Provider) {
+function checkRows({ rows, period, exportedAt }: Parsed, { product, currencies = [] }: Provider) {
+  const accounts = new Set(['CNY', ...(product === 'credit' ? ['USD'] : []), ...currencies])
   if (period && (!isDay(period.from) || !isDay(period.to) || period.from > period.to)) throw new Reject('账单的起止日期无法读取')
   if (exportedAt !== undefined && !isDay(exportedAt)) throw new Reject('账单的导出日期无法读取')
   for (const row of rows) {
@@ -101,7 +102,8 @@ function checkRows({ rows, period, exportedAt }: Parsed, { product }: Provider) 
     if (!Number.isSafeInteger(row.cents) || !row.cents || row.balance !== undefined && !Number.isSafeInteger(row.balance) ||
       row.original && !Number.isSafeInteger(row.original.cents)) throw wrong('金额无法读取')
     if (!/^(?:\d{4})?$/.test(row.account) || row.peer !== undefined && !/^\d{4}$/.test(row.peer)) throw wrong('卡号无法读取')
-    if (row.currency !== 'CNY' && !(product === 'credit' && row.currency === 'USD')) throw wrong('暂不支持这种币种的账户')
+    if (!accounts.has(row.currency)) throw wrong('暂不支持这种币种的账户')
+    if (product === 'shop' ? row.account || !row.paid : row.paid || row.order || row.refunded) throw wrong('付款方式无法读取')
     // A bill counts by the day of the booking. A payment in it can be older.
     const counted = product === 'credit' ? row.postedAt : row.date
     if (period && ((counted ?? period.from) < period.from || (counted ?? row.date) > period.to)) throw wrong('日期不在账单的起止日期内')
@@ -165,15 +167,19 @@ function spansOf({ rows, period, exportedAt }: Parsed, by: Span['by']): Span[] {
   })
 }
 
-/** The printed balances at the end of every complete day. */
-function balancesOf(rows: Row[], [span, ...others]: Span[]): Pick<Statement, 'balances'> | undefined {
-  if (others.length || !span.account || span.currency !== 'CNY') return
-  const whole = rows.filter(row => row.date >= span.wholeFrom && row.date <= span.wholeTo)
-  if (!whole.length) return
-  return { balances: {
-    last4: span.account, from: span.wholeFrom, to: addDays(span.wholeTo, 1), opening: whole[0].balance! - whole[0].cents,
-    closing: whole.map(row => ({ date: row.date, cents: row.balance! })),
-  } }
+/** The printed balances at the end of every complete day, for one account in yuan and for every account in another currency. */
+function balancesOf(rows: Row[], spans: Span[]): Pick<Statement, 'balances' | 'foreignBalances'> {
+  const own = (span: Span) => {
+    const whole = rows.filter(row => row.account === span.account && row.currency === span.currency && row.date >= span.wholeFrom && row.date <= span.wholeTo)
+    return span.account && whole.length ? [{
+      last4: span.account, from: span.wholeFrom, to: addDays(span.wholeTo, 1), opening: whole[0].balance! - whole[0].cents,
+      closing: whole.map(row => ({ date: row.date, cents: row.balance! })),
+    }] : []
+  }
+  const yuan = spans.filter(span => span.currency === 'CNY')
+  const [balances] = yuan.length === 1 ? own(yuan[0]) : []
+  const foreignBalances = spans.filter(span => span.currency !== 'CNY').flatMap(span => own(span).map(item => ({ ...item, currency: span.currency })))
+  return { ...(balances && { balances }), ...(foreignBalances.length && { foreignBalances }) }
 }
 
 const incoming = new Set<Role>(['salary', 'interest', 'housing-fund', 'reward', 'refund'])
@@ -187,6 +193,8 @@ function roleOf(provider: Provider, row: Row): Role {
   if (repayments.has(role) && into !== (provider.product === 'credit')) return 'unknown'
   return role
 }
+
+const returned = (cents: number | undefined) => cents ? `（已退款 ${(cents / 100).toFixed(2)}）` : ''
 
 // Names of people stay on this machine. So does everything that could be one.
 const named = new Set<Role>(['person', 'own-transfer', 'loan', 'housing-fund', 'deposit', 'unknown'])
@@ -207,12 +215,13 @@ function billRows(provider: Provider, rows: Row[], asked: Set<number>, holder = 
     occurrences.set(identity, occurrence)
     const role = roleOf(provider, row)
     const text = { type: scrub(row.text.type), party: scrub(row.text.party), note: scrub(row.text.note) }
+    const shop = provider.product === 'shop'
     return {
-      providerId: createHash('sha256').update(`${identity}${occurrence}`).digest('hex'), originalId: '', merchantRef: '',
-      date: row.time ? `${row.date} ${row.time}` : row.date, type: text.type, status: 'posted', method: row.account,
-      counterparty: text.party, description: [text.type, text.note].filter(Boolean).join(' ') || text.party,
+      providerId: createHash('sha256').update(`${identity}${occurrence}`).digest('hex'), originalId: '', merchantRef: row.order ?? '',
+      date: row.time ? `${row.date} ${row.time}` : row.date, type: text.type, status: 'posted', method: shop ? scrub(row.paid!) : row.account,
+      counterparty: text.party, description: shop ? (text.note || text.party) + returned(row.refunded) : [text.type, text.note].filter(Boolean).join(' ') || text.party,
       direction: row.cents < 0 ? '支出' : '收入', cents: Math.abs(row.cents), fee: 0,
-      private: provider.product === 'debit' && named.has(role),
+      private: provider.product !== 'credit' && named.has(role),
       card: { currency: row.currency, postedAt: row.postedAt ?? row.date,
         ...(row.original && { originalCurrency: row.original.currency, originalCents: Math.abs(row.original.cents) }) },
       ...(row.peer && { peer: row.peer }), ...(row.balance !== undefined && { balance: row.balance }),

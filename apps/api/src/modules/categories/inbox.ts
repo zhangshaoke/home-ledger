@@ -5,6 +5,7 @@ import { retryWrite } from '../../database'
 import type { Prisma, PrismaClient } from '../../generated/client'
 import type { InboxContributor } from '../../ports'
 import { groupOf, MetricsService } from '../metrics/metrics.service'
+import { statementSnapshot } from '../../ingest/ledger'
 import { accountLabel } from '../../ingest/people'
 import { isHidden } from '../hidden/hidden'
 import { CategoriesService } from './categories.service'
@@ -88,7 +89,9 @@ export function dashboardInbox(db: PrismaClient, categories: CategoriesService, 
             const detail = check.ambiguous ? '该日有缺少准确时间的流水' : `账面与快照相差 ${check.differenceCents} 分`
             items.push(snapshotItem('balance_gap', snapshot.id, account.id, accountLabel(account), snapshot.effectiveAt, detail))
           }
-          const quote = ledger.foreignQuote(account, snapshot)
+          // Every statement brings further balances. One question for each account is enough, about the latest one.
+          const old = snapshot.id.startsWith(statementSnapshot) && snapshot !== snapshots[snapshots.length - 1]
+          const quote = old ? null : ledger.foreignQuote(account, snapshot)
           if (quote) items.push(snapshotItem('foreign_liability', quote.key, account.id, accountLabel(account), quote.effectiveAt,
             `${account.currency} ${cents(quote.balanceCents) / 100}`))
         }

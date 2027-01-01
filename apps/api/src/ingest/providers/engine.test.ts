@@ -33,7 +33,16 @@ describe('choosing a provider', () => {
   })
   test('imports nothing when two know the file', () => { expect(() => find(table(1), [a, b])).toThrow('a、b') })
   test('refuses what cannot be booked yet', () => {
-    for (const product of ['wallet', 'shop', 'broker', 'exchange'] as const) expect(result({ rows: [entry(1, '2026-01-01', 1)] }, { product })).toBe('暂不支持这类账单')
+    for (const product of ['wallet', 'broker', 'exchange'] as const) expect(result({ rows: [entry(1, '2026-01-01', 1)] }, { product })).toBe('暂不支持这类账单')
+  })
+
+  test('a row of a shop says how it was paid and has no account, and no other row does', () => {
+    const row = entry(1, '2026-01-01', -1)
+    const wrong = '第 1 行：付款方式无法读取'
+    expect(result({ rows: [{ ...row, account: '', paid: '示例' }] }, { product: 'shop' })).toMatchObject({ parsed: 1 })
+    expect(result({ rows: [{ ...row, account: '' }] }, { product: 'shop' })).toBe(wrong)
+    expect(result({ rows: [{ ...row, account: '1234', paid: '示例' }] }, { product: 'shop' })).toBe(wrong)
+    for (const more of [{ paid: '示例' }, { order: '1' }, { refunded: 1 }]) expect(result({ rows: [{ ...row, ...more }] })).toBe(wrong)
   })
 })
 
@@ -86,6 +95,27 @@ describe('checks', () => {
     const two = rows.flatMap((row, i) => [{ ...row, line: i * 2 + 1 }, { ...row, line: i * 2 + 2, account: '5678', balance: row.balance! + 7 }])
     expect(result({ rows: two }, { proves: ['balance'] })).toMatchObject({ parsed: 6, provider: { spans: [{ account: '1234' }, { account: '5678' }] } })
     expect(result({ rows: two }, { proves: ['balance'] })).not.toHaveProperty('balances')
+  })
+  test('an account in another currency needs a provider that declares it', () => {
+    const one = (currency: string, more: Partial<Provider> = {}) => result({ rows: [entry(1, '2026-01-01', -1, { currency })] }, more)
+    for (const more of [{}, { currencies: ['USD'] }, { product: 'credit' }, { product: 'credit', currencies: ['CAD'] }] as Partial<Provider>[]) expect(one('HKD', more)).toBe('第 1 行：暂不支持这种币种的账户')
+    for (const product of ['debit', 'credit'] as const) expect(one('HKD', { product, currencies: ['HKD'] })).toMatchObject({ rows: [{ card: { currency: 'HKD' } }] })
+    expect(one('USD')).toBe('第 1 行：暂不支持这种币种的账户')
+    for (const currency of ['CNY', 'USD']) expect(one(currency, { product: 'credit', currencies: ['HKD'] })).toMatchObject({ parsed: 1 })
+  })
+  test('two currencies under one card have rows, days and balances of their own', () => {
+    const two = rows.flatMap((row, i) => [{ ...row, line: i * 2 + 1 }, { ...row, line: i * 2 + 2, currency: 'HKD', balance: row.balance! + 7 }])
+    const parsed = { rows: two, period: { from: '2026-01-01', to: '2026-01-02' }, exportedAt: '2026-01-03' }
+    const more: Partial<Provider> = { proves: ['balance'], currencies: ['HKD'] }
+    const both = result(parsed, more) as Statement
+    expect(both.provider!.spans.map(span => [span.account, span.currency])).toEqual([['1234', 'CNY'], ['1234', 'HKD']])
+    // The yuan account says the same as a file with it alone, and keeps the ids of its rows.
+    const alone = result({ ...parsed, rows }, { proves: ['balance'] }) as Statement
+    expect([both.balances, both.rows.filter(row => row.card!.currency === 'CNY').map(row => row.providerId)]).toEqual([alone.balances, alone.rows.map(row => row.providerId)])
+    expect(alone).not.toHaveProperty('foreignBalances')
+    expect(both.foreignBalances).toEqual([{ ...alone.balances, currency: 'HKD', opening: 1007, closing: alone.balances!.closing.map(day => ({ ...day, cents: day.cents + 7 })) }])
+    // Each account has to continue by itself.
+    expect(result({ ...parsed, rows: two.map(row => row.line === 4 ? { ...row, balance: row.balance! - 7 } : row) }, more)).toMatch('余额和上一笔对不上')
   })
   test('totals are equal in both directions and for every currency', () => {
     const totals = [{ currency: 'CNY', in: 500, out: 500 }]

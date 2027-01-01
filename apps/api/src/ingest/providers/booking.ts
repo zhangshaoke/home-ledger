@@ -1,4 +1,5 @@
 import { creditCard } from '../cards'
+import type { Account } from '../login-accounts'
 import type { BillRow } from '../parser'
 import { type DebitKind, debitKind } from '../parsers/debit'
 import type { Role } from './contract'
@@ -6,6 +7,14 @@ import { bankOf, oneBill, storedFormat } from './index'
 
 /** An equal payment is in the books from another format of this account, and nothing tells whether it is the same one. */
 export const possiblySameReason = 'possible_same_payment'
+/** The owner said that it is another payment, and a later file says that it is the same one. It counts as the owner said until they answer again. */
+export const contradictedReason = 'answer_contradicted'
+/** The owner said that a row of the bank is an exchange, and the file of a wallet has the same money as this row. Both count until they answer again. */
+export const exchangeContradicted = 'exchange_contradicted'
+/** The owner chose an account for this row, and a later file has the same money on another one. Both count until they answer again. */
+export const accountContradicted = 'account_contradicted'
+/** Starts the field of a correction, followed by a number. Its value is a payment that was in the books when the owner said that the row is another one. */
+export const otherField = 'other_payment:'
 export const cardTransfer = '转账汇款'
 export const cardRepayment = '信用还款'
 export const deposit = '大额存单'
@@ -34,14 +43,14 @@ export function walletOf({ role, direction, counterparty, description }: BillRow
   return /支付宝/.test(text) ? '支付宝' : /财付通|微信支付/.test(text) ? '财付通' : null
 }
 
-/** The account of a card. The wallets name it the same way: 工商银行储蓄卡(9876). */
-export function accountOf(source: string, row: Pick<BillRow, 'method' | 'card'>) {
-  if (source === oneBill.source) return creditCard(row.method, row.card?.currency !== 'CNY')
+/** The account of a card in one currency. The wallets name the one in yuan the same way: 工商银行储蓄卡(9876). */
+export function accountOf(source: string, digits: string, currency: string): Account {
+  if (source === oneBill.source) return creditCard(digits, currency !== 'CNY')
   const { bank, product } = bankOf(source)!
-  const foreign = row.card?.currency === 'CNY' ? '' : row.card!.currency
+  const foreign = currency === 'CNY' ? '' : currency
   return {
-    id: `bank:${bank}:${row.method}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
-    name: `${bank} ${row.method}${foreign && ` ${foreign}`}`,
+    id: `bank:${bank}:${digits}${foreign && `:${foreign}`}`, kind: product === 'credit' ? 'liability' : 'bank',
+    name: `${bank} ${digits}${foreign && ` ${foreign}`}`, ...(foreign && { currency }),
   }
 }
 

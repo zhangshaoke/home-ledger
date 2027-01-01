@@ -7,10 +7,11 @@ export { providers, stored }
 export type DebitSource = `${string}_debit`
 export type CreditSource = `${string}_credit`
 export type BankSource = DebitSource | CreditSource
-export const sourceOf = ({ code, product }: Pick<Provider, 'code' | 'product'>) => `${code}_${product}` as BankSource
+export type ShopSource = `${string}_shop`
+export const sourceOf = ({ code, product }: Pick<Provider, 'code' | 'product'>) => `${code}_${product}` as BankSource | ShopSource
 
 const productNames: Partial<Record<Product, string>> = { debit: '储蓄卡', credit: '信用卡' }
-/** 工商银行储蓄卡 */
+/** 工商银行储蓄卡, 京东 */
 export const productName = ({ bank, product }: Pick<Provider, 'bank' | 'product'>) => bank + (productNames[product] ?? '')
 
 type Bank = Pick<Provider, 'bank' | 'product'> & { /** what the pages call it */ name: string }
@@ -29,6 +30,7 @@ export const sourceName = (source: string) => bySource.get(source)?.name
 export const providerById = (id: string | undefined) => byId.get(id ?? '')
 export const isCredit = (source: string | undefined): source is CreditSource => bankOf(source)?.product === 'credit'
 export const isDebit = (source: string | undefined): source is DebitSource => bankOf(source)?.product === 'debit'
+export const isShop = (source: string | undefined): source is ShopSource => bankOf(source)?.product === 'shop'
 export const sourcesOf = (product: Product) => [...bySource].flatMap(([source, bank]) => bank.product === product ? [source] : [])
 export const debitSources = sourcesOf('debit') as DebitSource[]
 /** The older format whose files cover the days of this source. */

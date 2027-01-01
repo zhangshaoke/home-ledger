@@ -171,7 +171,11 @@ export const investments: Investments = {
   ],
 }
 export const replacement: Replacement = {
-  plan: 'synthetic', kept: 5, added: 1, hidden: 1,
+  plan: 'synthetic', kept: 5, added: 1, hidden: 1, onceHidden: 1,
+  once: [
+    { date: '2026-12-05', name: '示例面馆', cents: 3_000, currency: 'CNY', card: '5432', lost: [] },
+    { date: '2026-12-08', name: '示例超市', cents: 12_850, currency: 'CNY', card: '5432', lost: ['备注'] },
+  ],
   removed: [
     { date: '2026-12-09', name: '示例书店', cents: 700, currency: 'CNY', lost: ['分类', '备注'] },
     { date: '2026-12-11', name: '示例药店', cents: 1_200, currency: 'CNY', lost: [] },

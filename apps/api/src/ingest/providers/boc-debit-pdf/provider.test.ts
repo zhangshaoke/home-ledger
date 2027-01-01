@@ -1,10 +1,10 @@
 import { twoFormats } from '../abc-debit-pdf/two-formats.test-helper'
-import csvProvider from '../boc-debit-csv/provider'
 import csv from '../boc-debit-csv/sample.test-helper'
+import type { Sample } from '../sample.test-helper'
 import sample, { draw, wide } from './sample.test-helper'
 
 jest.setTimeout(60_000)
-const { unpack, read, rowsOf } = twoFormats(sample, csv, '9876', { early: '2026-01-09', late: '2026-01-21' })
+const { unpack, read, rowsOf, books } = twoFormats(sample, csv, '9876', { early: '2026-01-09', late: '2026-01-21' })
 
 test('both formats give every payment the same identity, balance, role and other card', async () => {
   const [printed, exported] = [await rowsOf(sample), await rowsOf(csv)]
@@ -24,12 +24,40 @@ test('a protected file opens with its password', async () => {
   expect((await unpack('a.pdf', bytes, 'synthetic-secret'))[0].statement).toEqual((await read(sample)).statement)
 })
 
-test('a currency other than yuan is the one that is printed, and refused', async () => {
-  const inCurrency = (name: string) => csv.cells().map(row => row.map(cell => cell === '人民币' ? name : cell))
+const inCurrency = ({ cells }: typeof sample | typeof csv, name: string, from?: string, to?: string) => cells(from, to).map(row => row.map(cell => cell === '人民币' ? name : cell))
+
+test('a currency other than yuan is the one that is printed, in both formats', async () => {
+  const yuan = (await read(sample)).statement
+  const ids = new Set(yuan.rows.map(row => row.providerId))
   for (const [name, code] of [['美元', 'USD'], ['港币', 'HKD'], ['欧元', 'EUR']]) {
-    expect(new Set(csvProvider.parse({ kind: 'table', rows: inCurrency(name) }).rows.map(row => row.currency))).toEqual(new Set([code]))
-    await expect(read(csv, inCurrency(name))).rejects.toThrow('暂不支持这种币种的账户')
-    await expect(read(sample, sample.cells().map(row => row.map(cell => cell === '人民币' ? name : cell)))).rejects.toThrow('暂不支持这种币种的账户')
+    const [printed, exported] = [(await read(sample, inCurrency(sample, name))).statement, (await read(csv, inCurrency(csv, name))).statement]
+    for (const { rows, balances, foreignBalances } of [printed, exported]) {
+      expect(new Set(rows.map(row => row.card?.currency))).toEqual(new Set([code]))
+      expect([balances, foreignBalances?.map(item => [item.currency, item.last4])]).toEqual([undefined, [[code, '9876']]])
+      expect(rows.some(row => ids.has(row.providerId))).toBe(false)
+    }
+    expect(exported.rows.map(row => row.providerId)).toEqual(printed.rows.map(row => row.providerId))
+    expect(printed.foreignBalances![0].closing).toEqual(yuan.balances!.closing)
+  }
+  await expect(read(sample, inCurrency(sample, '韩元'))).rejects.toThrow('暂不支持这种币种的账户')
+  await expect(read(csv, inCurrency(csv, '韩元'))).rejects.toThrow('暂不支持这种币种的账户')
+})
+
+test('the same month of an account in Hong Kong dollars is in the books once in both formats, beside the one in yuan', async () => {
+  const other = ({ write, ...rest }: typeof sample | typeof csv) => ({ ...rest, write, cells: (from?: string, to?: string) => inCurrency({ cells: rest.cells } as typeof csv, '港币', from, to) })
+  const [pdf, table] = [other(sample), other(csv)]
+  const [hkd, yuan] = [await books([pdf]), await books([sample])]
+  expect(hkd.moved).toHaveLength(yuan.moved.length)
+  expect(hkd.moved.every(row => row.includes(':9876:HKD'))).toBe(true)
+  for (const files of [[pdf, table], [table, pdf], [table]]) expect((await books(...files.map(file => [file] as [Sample]))).moved).toEqual(hkd.moved)
+  expect((await books([sample], [table], [csv], [pdf])).moved).toEqual([...hkd.moved, ...yuan.moved].sort())
+})
+
+test('an exchange is a transfer, never income or spending', async () => {
+  for (const word of ['个人购汇', '个人结汇', '结售汇']) for (const format of [sample, csv]) {
+    // The transfer prints another card, which is not the other side of an exchange.
+    const cells = format.cells().map(row => row.map(cell => cell === '转账支出' || cell === '结息' ? word : cell))
+    expect((await read(format, cells)).statement.rows.filter(row => row.type === word).map(row => [row.role, row.peer])).toEqual([['own-transfer', undefined], ['own-transfer', undefined]])
   }
 })
 

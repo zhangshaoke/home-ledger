@@ -11,6 +11,10 @@ onlyBuiltDependencies:
 # pdfjs-dist only extracts text here, so its optional native canvas is left out.
 ignoredOptionalDependencies:
   - '@napi-rs/canvas'
-# The version that exceljs asks for brings buffers, a package without any license.
 overrides:
+  # The version that exceljs asks for brings buffers, a package without any license.
   exceljs>unzipper: 0.12.5
+  # Versions with known flaws, which these packages ask for exactly or in their latest version.
+  exceljs>uuid: 11.1.1
+  '@prisma/config>effect': 3.22.6
+  prisma>mysql2: 3.27.0

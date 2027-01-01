@@ -80,10 +80,11 @@ async function books(formats: { a: Provider; b: Provider } = debit) {
     return batch.coverage.map(item => item.overlap)
   }
   /** Books the days of an uploaded file from it. */
-  const replace = async (file: File) => {
+  const replace = async (file: File, change?: () => Promise<unknown>) => {
     const bytes = Buffer.from(JSON.stringify([file]))
     const batch = (await imports.list(1)).find(item => item.id === digest(bytes))!
     const { plan, ...shown } = await imports.replacement(batch.id, batch.coverage[0].hash)
+    await change?.()
     const { coverage: [{ overlap }] } = await imports.replace(batch.id, batch.coverage[0].hash, plan)
     return { ...shown, overlap }
   }
@@ -311,6 +312,65 @@ describe.each([['the bill that prints the cards', 'the file without cards'], ['t
     expect(await it.db.sourceRecord.count()).toBe(4)
   })
 
+  /** The answer on every question, and then the days from the bill. For the bill to have something to replace, the other file takes its place before. */
+  const answered = async (payments: Payment[], act: (it: Awaited<ReturnType<typeof books>>) => Promise<unknown>) => {
+    const it = await books(credit)
+    const [bill, file] = both(payments)
+    await import2(it, order(bill, file))
+    await act(it)
+    if (first === 'the bill that prints the cards') await it.replace(file)
+    return { ...it, bill }
+  }
+  const sayAll = (action: string) => async ({ questions, inbox }: Awaited<ReturnType<typeof books>>) => {
+    for (const question of await questions()) await inbox.act(question.id, { action } as never)
+  }
+  // The first and the last day of the file without cards can be incomplete, so they stay with the bill.
+  const edges = first === 'the bill that prints the cards' ? 2 : 0
+  const twice = [pay(3, 100, '甲店'), pay(15, 300, '乙店', { account: second }), pay(18, 700, '己店', { account: second }), pay(20, 400, '丙店'), pay(28, 500, '丁店')]
+
+  test('every answer 是另一笔 that does not hold any more is shown before, with the card of the bill', async () => {
+    const it = await answered(twice, sayAll('captured'))
+    expect(await it.balance()).toBe(-3000)
+    expect(await it.replace(it.bill)).toMatchObject({ kept: 5 - edges, added: 0, removed: [], hidden: 0, onceHidden: 0, once: [
+      { date: on(15), name: '乙店', cents: 300, currency: 'CNY', card: second, lost: [] }, { date: on(18), name: '己店', cents: 700, currency: 'CNY', card: second, lost: [] },
+    ] })
+    expect([await it.balance(), await it.questions()]).toEqual([-2000, []])
+  })
+
+  test.each([[undefined], ['not_charged']])('without such an answer there is nothing to show, answer: %s', async action => {
+    const it = await answered(twice, async it => { if (action) await sayAll(action)(it) })
+    expect(await it.balance()).toBe(-2000)
+    expect(await it.replace(it.bill)).toMatchObject({ kept: 5 - edges, added: 0, removed: [], once: [], onceHidden: 0 })
+    expect(await it.balance()).toBe(-2000)
+  })
+
+  test('a hidden one is only counted, and a note is named', async () => {
+    const it = await answered(twice, async it => {
+      await sayAll('captured')(it)
+      const said = (await it.db.ownerCorrection.findMany()).map(item => item.eventId)
+      const [a, b] = await it.db.transaction.findMany({ where: { id: { in: said } }, orderBy: { effectiveAt: 'asc' } })
+      await it.db.hiddenTransaction.create({ data: { transactionId: a.id, hiddenAt: new Date() } })
+      await it.db.transactionAnnotation.create({ data: { transactionId: b.id, note: '示例备注', noteEditedAt: new Date() } })
+    })
+    expect(await it.replace(it.bill)).toMatchObject({ removed: [], hidden: 0, onceHidden: 1, once: [{ date: on(18), name: '己店', lost: ['备注'] }] })
+    expect(await it.balance()).toBe(-2000)
+  })
+
+  test('an answer given after the preview is shown first', async () => {
+    const it = await answered(twice, async () => undefined)
+    const before = await it.cards()
+    await expect(it.replace(it.bill, () => sayAll('captured')(it))).rejects.toThrow('账本刚刚有变化')
+    expect(await it.cards()).not.toEqual(before)
+    expect(await it.balance()).toBe(-3000)
+  })
+
+  test('equal payments of both cards: the bill has two, so only the third goes', async () => {
+    const it = await answered([pay(3, 100, '甲店'), pay(15, 300, '乙店'), pay(15, 300, '乙店', { account: second }), pay(28, 500, '丁店')], sayAll('captured'))
+    expect(await it.balance()).toBe(-1500)
+    expect(await it.replace(it.bill)).toMatchObject({ kept: 4 - edges, removed: [], once: [{ date: on(15), cents: 300, card: second }] })
+    expect(await it.cards()).toEqual(['03 9876 -100', '15 5432 -300', '15 9876 -300', '28 9876 -500'])
+  })
+
   test.each([['captured', -1600], ['not_charged', -1300]] as const)('the days from the file without cards: still a question, and %s counts', async (action, balance) => {
     const it = await books(credit)
     const files = order(...both(rows))
@@ -322,6 +382,27 @@ describe.each([['the bill that prints the cards', 'the file without cards'], ['t
     expect(await it.balance()).toBe(-1300)
     await it.inbox.act((await it.questions())[0].id, { action } as never)
     expect(await it.balance()).toBe(balance)
+  })
+
+  // The bill knows the card of every payment, so after it there is nothing left to ask, see above.
+  if (first === 'the bill that prints the cards') test.each([['not_charged', -1300], ['captured', -1600]] as const)('the question and the answer %s stay when the file without cards takes the place of the bill', async (action, balance) => {
+    for (const when of ['before', 'after']) {
+      const it = await books(credit)
+      const files = order(...both(rows))
+      await import2(it, files)
+      const answer = async () => {
+        const [question, ...more] = await it.questions()
+        expect(more).toEqual([])
+        await it.inbox.act(question.id, { action } as never)
+      }
+      if (when === 'before') await answer()
+      expect(await it.replace(files[1])).toMatchObject({ added: 0, removed: [], hidden: 0 })
+      if (when === 'after') {
+        expect(await it.balance()).toBe(-1300)
+        await answer()
+      }
+      expect([when, await it.balance(), await it.questions()]).toEqual([when, balance, []])
+    }
   })
 
   test('equal payments of both cards on one day', async () => {
@@ -375,6 +456,32 @@ describe.each([['the bill that prints the cards', 'the file without cards'], ['t
     expect(overlap).toMatchObject({ unmatched: last ? 1 : 0, unclear: 0 })
     expect(await it.booked()).toEqual(['03 100', '15 700', ...last ? [] : ['16 900'], '28 500'])
   })
+})
+
+// Any payments on two cards, any answers, either file first. What counts afterwards differs from before by what the preview says, and by nothing else.
+test.each(Array.from({ length: 16 }, (_, i) => i + 1))('no answer goes unseen, %i', async seed => {
+  let state = seed
+  const pick = (n: number) => { state = Math.imul(state ^ state >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return Math.floor(((state ^ state >>> 13) >>> 0) / 2 ** 32 * n) }
+  const rows = Array.from({ length: 10 }, () => pay(3 + pick(8) * 3, 100 * (1 + pick(2)), ['甲店', '乙店'][pick(2)], pick(2) ? { account: '5432' } : {}))
+  const edges = [pay(1, 10), pay(31, 10)]
+  const bill: File = { format: 'a', rows: [...edges, ...rows], period: [on(1), on(31)], exported: '2026-02-01' }
+  const file: File = { format: 'b', rows: [...edges, ...rows].map(row => ({ ...row, account: '' })), card: '9876' }
+  const it = await books(credit)
+  const files = seed % 2 ? [bill, file] : [file, bill]
+  for (const item of files) await it.upload(item)
+  const answers = async () => it.db.ownerCorrection.count({ where: { field: 'state', value: 'posted' } })
+  for (const question of await it.questions()) {
+    const action = ['captured', 'captured', 'not_charged', undefined][pick(4)]
+    if (action) await it.inbox.act(question.id, { action } as never)
+  }
+  for (const next of seed % 2 ? [file, bill] : [bill]) {
+    const [sum, said] = [await it.balance(), await answers()]
+    const { once, removed, added } = await it.replace(next)
+    expect({ removed, added }).toEqual({ removed: [], added: 0 })
+    expect(await it.balance() - sum).toBe(once.reduce((all, row) => all + row.cents, 0))
+    expect(said - await answers()).toBe(once.length)
+  }
+  expect((await it.cards())).toEqual([...edges, ...rows].map(row => `${row.day.slice(8)} ${row.account ?? '9876'} ${row.cents}`).sort())
 })
 
 test('a row that was left out is a question when the days come from its file, if the other card has an equal by then', async () => {

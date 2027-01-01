@@ -13,9 +13,13 @@ const layout: Layout = {
 }
 /** An empty cell is filled with dashes, which can also stand before a text. */
 const said = (text: string) => text.replace(/^-{5,}\s*/, '')
+/** Between the accounts in two currencies under one card. */
+const exchange = /购汇|结汇|售汇/
 
 export default {
   id: 'boc-debit-pdf', code: 'boc', bank: '中国银行', product: 'debit', kind: 'pages', proves: ['balance', 'totals', 'count'],
+  // Every row prints its own. A file with several is refused, because the sums of a page are in no currency then.
+  currencies: ['HKD', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'SGD', 'THB'],
   detect: doc => titled(doc, title),
   parse(doc) {
     if (!titled(doc, title)) throw new Reject('账单格式无法识别')
@@ -52,7 +56,7 @@ export default {
         const other = cell('对方卡号/账号').replace(/\s/g, '')
         return {
           line, date: day(cell('记账日期')), time: clock(cell('记账时间')), cents: money(cell('金额')), currency: currency(cell('币别')), account, balance: money(cell('余额')),
-          ...(/^\d{4}[\d*]+\d{4}$/.test(other) && { peer: lastFour(other) }),
+          ...(!exchange.test(cell('交易名称')) && /^\d{4}[\d*]+\d{4}$/.test(other) && { peer: lastFour(other) }),
           text: { type: cell('交易名称'), party: name === holder ? '本人' : name, note: [said(cell('附言')), cell('渠道')].filter(Boolean).join(' ') },
         }
       }),
@@ -66,6 +70,7 @@ export default {
     if (/退款|退货/.test(type)) return 'refund'
     if (/利息|结息/.test(type)) return 'interest'
     if (/还款/.test(type)) return /贷款/.test(type) ? 'loan' : 'other-repayment'
+    if (exchange.test(type)) return 'own-transfer'
     if (/支付宝|财付通|微信支付/.test(all)) return 'wallet'
     if (/工资|代发薪/.test(type)) return 'salary'
     if (/手续费|年费|短信/.test(type)) return 'fee'

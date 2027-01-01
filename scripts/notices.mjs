@@ -101,7 +101,7 @@ function licenseTexts(root) {
       const name = prefix + entry.name
       if (entry.isDirectory()) {
         if (entry.name !== 'node_modules') visit(join(folder, entry.name), name + '/')
-      } else if (/^(?:licen[cs]e|copying|notice|unlicense|copyright)(?![a-z])/i.test(entry.name) && !/\.(?:[cm]?[jt]s|json|map)$/.test(entry.name)) {
+      } else if (/^(?:licen[cs]e|copying|notice|unlicense|copyright)(?![a-z])|\.licen[cs]es?\.txt$/i.test(entry.name) && !/\.(?:[cm]?[jt]s|json|map)$/.test(entry.name)) {
         texts.push({ name, text: readFileSync(join(folder, entry.name), 'utf8').replaceAll('\r\n', '\n').trim() })
       }
     }

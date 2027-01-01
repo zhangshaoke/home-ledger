@@ -4,7 +4,7 @@ import { unconfirmedReason } from '../../ingest/daily'
 import { isAlipayWallet, isWallet, sharedWallets } from '../../ingest/login-accounts'
 import { quickPayment, quickRefund, walletMove } from '../../ingest/parsers/debit'
 import { bookedKind } from '../../ingest/providers/booking'
-import { bankOf, debitSources, isCredit, isDebit } from '../../ingest/providers/index'
+import { bankOf, debitSources, isCredit, isDebit, isShop } from '../../ingest/providers/index'
 import { isCard } from '../categories/privacy'
 import { merchant, sameMerchant } from './names'
 
@@ -20,7 +20,8 @@ const day = (date: string) => Math.floor(Date.parse(date.slice(0, 10)) / dayMs)
 export const pairKey = (a: string, b: string) => digest(JSON.stringify([a, b].sort()))
 const priority = (source: string) => ['wechat', 'alipay'].includes(source) ? 0 : isCredit(source) ? 1 : 2
 
-export type Event = Transaction & { source: string; sourceAccount?: string; postings: Posting[]; captureLeg?: Posting }
+export type Event = Transaction & { source: string; sourceAccount?: string; postings: Posting[]; captureLeg?: Posting; chosen?: string; outside?: boolean }
+// chosen is the account that the owner chose for the row, outside their answer that the other one is not in the books.
 // group names the card, channel, kind, day and amount of a card row that was paid through a wallet.
 // move marks an ordinary debit card row for money moved between the card and a wallet, and how clearly its text says so.
 // own marks a transfer between two debit cards of the owner, booked by both banks.
@@ -32,6 +33,12 @@ export type Pair = {
   own?: true
   /** money of two people in the books, see household.ts */
   household?: true
+  /** a payment and what a shop lists about it, see shops.ts */
+  shop?: true
+  /** the kind that the visible row gets, because the other one knows better */
+  kind?: string
+  /** the purchase that the other row knows for a refund */
+  parentId?: string
 }
 export type Graph = Map<string, Pair[]>
 
@@ -46,6 +53,11 @@ export async function loadEvents(tx: Prisma.TransactionClient) {
   const postings = await tx.posting.findMany({ where: { transaction: { OR: [
     { kind: { in: ['expense', 'refund', 'transfer'] } }, { kind: 'income', sourceRecord: { source: { in: sources } } },
   ] } } })
+  for (const { eventId, field, value } of await tx.ownerCorrection.findMany({ where: { field: { in: ['account', 'counterpart'] } } })) {
+    const event = byId.get(eventId)
+    if (event && field === 'account') event.chosen = value
+    else if (event) event.outside = true
+  }
   for (const posting of postings) {
     const event = byId.get(posting.transactionId)
     if (!event) continue
@@ -66,6 +78,9 @@ export function paidThrough(event: Event) {
 }
 
 const realLegs = (event: Event) => event.postings.filter(p => p.accountId !== transitId && p.amountCents !== 0n)
+/** A file that has the other side of a transfer, although the owner said that it is not in the books. They are asked before the two are joined. */
+export const contradictsOutside = ({ winner, loser }: Pair) => [[winner, loser], [loser, winner]].some(([row, other]) =>
+  row.outside && realLegs(other).some(leg => !row.postings.some(own => own.accountId === leg.accountId)))
 const isInside = (event: Event) => {
   const legs = realLegs(event)
   return legs.length === 2 && legs.every(leg => isAlipayWallet(leg.accountId))
@@ -73,6 +88,8 @@ const isInside = (event: Event) => {
 function observed(event: Event) {
   const legs = realLegs(event)
   if (legs.length === 1) return legs[0]
+  // The leg that the bank has booked is the one that the owner did not choose.
+  if (legs.length === 2 && event.chosen && isCard(event.source)) return legs.find(leg => leg.accountId !== event.chosen)
   if (legs.length !== 2 || priority(event.source) !== 0) return undefined
   const wallet = legs.filter(leg => leg.accountId.startsWith(`${event.source}-`) || /^huabei(?::|$)/.test(leg.accountId))
   if (wallet.length === 1) return wallet[0]
@@ -342,7 +359,7 @@ export function candidates(events: Iterable<Event>): Graph {
   const members: { event: Event; key: string; sign: number; date: number; reference: string | null }[] = []
   const eligible: Event[] = []
   for (const event of events) {
-    if ((event.state !== 'posted' && !event.captureLeg) || !event.sourceRecordId ||
+    if ((event.state !== 'posted' && !event.captureLeg) || !event.sourceRecordId || isShop(event.source) ||
         event.reason === 'ambiguous_no_id_repeat' || event.kind === 'income' && isWallet(event.source)) continue
     eligible.push(event)
     if (event.kind === 'income') continue
@@ -542,7 +559,7 @@ export function settle(graph: Graph, undone: Set<string>) {
   take(rest.chosen)
   undecided.push(...rest.open, ...own.open.filter(pair => !paired.has(pair.winner.id) && !paired.has(pair.loser.id)))
   for (const pair of pairs) {
-    if (!pair.group && !pair.booked && !pair.move && !pair.own && !pair.household && !undone.has(pair.id) && !paired.has(pair.winner.id) && !paired.has(pair.loser.id)) undecided.push(pair)
+    if (!pair.group && !pair.booked && !pair.move && !pair.own && !pair.household && !pair.shop && !undone.has(pair.id) && !paired.has(pair.winner.id) && !paired.has(pair.loser.id)) undecided.push(pair)
   }
   const open = graphOf(undecided)
   for (const pair of uniquePairs(open).values()) {
