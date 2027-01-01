@@ -6,7 +6,7 @@ import { canSeeCharges, fixedCharges, usualSpending } from '../advice/findings'
 import { limits as adviceLimits } from '../advice/limits'
 import { nodes } from '../categories/taxonomy'
 import { transactionViews } from '../categories/transaction-view'
-import { shanghaiDay } from '../investments/dates'
+import { shanghaiDay, shiftDay } from '../investments/dates'
 import { type LedgerMetrics, monthEnd, monthOffset, shanghaiToday } from '../metrics/metrics.service'
 import { names, percent, periodGaps, plain, paymentEvidence, statementCoverage, unclassifiedGaps, yuan, yuanOrNull } from './answers'
 import {
@@ -264,7 +264,7 @@ export function ledgerTools(services: LedgerServices): LedgerTool[] {
       const due = upcoming.filter(item => item.kind !== 'reminder')
       if (due.some(item => item.cnyCents === null)) gaps.add('foreign_liability', 'Foreign currency payments without a known yuan value.', 'due_in_14_days')
       return {
-        ...head({ from: today, to: upcoming.at(-1)?.date ?? today }, 'Recurring amounts are positive costs per cycle. Upcoming amounts are negative because money goes out.'),
+        ...head({ from: today, to: shiftDay(today, 13) }, 'Recurring amounts are positive costs per cycle. Upcoming amounts are negative because money goes out.'),
         monthly_total: { charges: total.shown, amount: yuan(Math.round(total.cents)) },
         monthly_total_without_housing: { charges: withoutHousing.shown, amount: yuan(Math.round(withoutHousing.cents)) },
         recorded: list.map(item => ({

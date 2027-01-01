@@ -7,6 +7,7 @@ import { once } from 'node:events'
 import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { clockAt } from '../../clock.test-helper'
 import { csv, row } from '../../ingest/fixtures.test-helper'
 import { cardRow, mail, section, summary } from '../../ingest/parsers/cmb-credit.test-helper'
 import { debitPdf, holder, type DebitRow } from '../../ingest/parsers/cmb-debit.test-helper'
@@ -49,11 +50,11 @@ beforeEach(async () => {
   await copyFile(join(root, 'seed.db'), join(data, 'ledger.db'))
   await start()
 })
-async function start() {
+async function start(env: Record<string, string> = {}) {
   const port = await freePort()
   origin = `http://127.0.0.1:${port}`
   const salt = Buffer.alloc(16, 1)
-  child = spawn(process.execPath, ['dist/main.js'], { env: { ...process.env, DATABASE_URL: `file:${data}/ledger.db`, LEDGER_DATA_DIR: data, PORT: String(port), LEDGER_ORIGIN: origin,
+  child = spawn(process.execPath, ['dist/main.js'], { env: { ...process.env, DATABASE_URL: `file:${data}/ledger.db`, LEDGER_DATA_DIR: data, PORT: String(port), LEDGER_ORIGIN: origin, ...env,
     LEDGER_PASSWORD_HASH: `scrypt:${salt.toString('hex')}:${scryptSync(secret, salt, 64).toString('hex')}` } })
   child.stderr!.on('data', bytes => { logs += bytes })
   child.stdout!.on('data', bytes => { logs += bytes })
@@ -513,7 +514,9 @@ it('finds a repayment that no file has, writes it as the skill says and counts i
   expect(await spent('2026-02')).toBe(6_660)
 })
 
-it('tells which month ends of the past a change moves, with the figures of the history', async () => {
+it.each([['2026-12-01', '2026-11'], ['2026-12-31', '2026-11'], ['2027-01-01', '2026-12'], ['2027-10-15', '2027-09']])('tells on %s which month ends of the past a change moves, with the figures of the history', async (today, lastMonth) => {
+  await stop()
+  await start(clockAt(today))
   await upload(['wechat.csv', csv([pay('w1', '01-10', '合成咖啡', '19.90')])], january, debit([{ date: '2026-01-05', cents: 500_000, summary: '代发工资', party: '示例科技有限公司' }]))
   const known = (id: string, date: string, balanceCents: number) => api(`/accounts/${encodeURIComponent(id)}/snapshots`, { date, balanceCents })
   // The card is read backwards from its only known balance. The cash account is counted forwards from its first one to the next.
@@ -571,8 +574,8 @@ it('tells which month ends of the past a change moves, with the figures of the h
   expect(earlier.past).toEqual({ net_worth: [{ from: '2025-11', to: '2025-11', change: '+30.00' }], balances: [{ account: '现金', from: '2025-11', to: '2025-11', change: '+30.00' }] })
   // The first row of an account lets the history read it backwards, so its balance before the first known one appears there.
   const first = await change({ type: 'expense', date: '2026-05-24', amount: '1.00', account: passbook, merchant: '合成菜场' })
-  expect(first.past).toEqual({ net_worth: [{ from: '2025-11', to: '2025-11', change: '+2000.00' }, { from: '2026-05', to: '2026-11', change: '-1.00' }],
-    balances: [{ account: '存折', from: '2025-11', to: '2025-11', change: null, before: null, after: '2000.00' }, { account: '存折', from: '2026-05', to: '2026-11', change: '-1.00' }] })
+  expect(first.past).toEqual({ net_worth: [{ from: '2025-11', to: '2025-11', change: '+2000.00' }, { from: '2026-05', to: lastMonth, change: '-1.00' }],
+    balances: [{ account: '存折', from: '2025-11', to: '2025-11', change: null, before: null, after: '2000.00' }, { account: '存折', from: '2026-05', to: lastMonth, change: '-1.00' }] })
   // Two sides that cancel out in the net worth still move their accounts.
   const inside = await change({ type: 'transfer', date: '2026-03-15', amount: '20.00', account: cash, to_account: passbook })
   expect(inside.past).toEqual({ net_worth: [], balances: expect.arrayContaining([{ account: '现金', from: '2026-03', to: '2026-04', change: '-20.00' }, { account: '存折', from: '2026-03', to: '2026-04', change: '+20.00' }]) })
