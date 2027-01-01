@@ -81,6 +81,7 @@ try {
   assert.notEqual(origin, 'http://127.0.0.1:3690')
   assert.equal(origin, `http://127.0.0.1:${settings().port}`)
   taken.close()
+  assert.throws(nothingLeft, /is left/, 'it would notice a process that is left')
 
   step('only this computer can reach it')
   const { port } = new URL(origin)

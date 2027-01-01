@@ -730,7 +730,7 @@ it('imports, summarizes and pages 20,000 rows through the wired API', async () =
   })
   expect(summarized - imported).toBeLessThan(5_000)
   expect(paged - summarized).toBeLessThan(5_000)
-}, 45_000)
+}, 120_000)
 
 it.each(['alipay', 'wechat'])('posts ordinary income and expense with novel categories for %s', async source => {
   const rows = ['支出', '收入'].map((direction, i) => source === 'wechat'

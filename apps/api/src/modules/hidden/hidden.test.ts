@@ -20,7 +20,8 @@ import { monthOffset, shanghaiToday } from '../metrics/metrics.service'
 import { csvBytes } from '../../ingest/providers/sample.test-helper'
 import { dropTwoLogins } from '../../ingest/two-logins.test-helper'
 
-jest.setTimeout(90_000)
+// It reads every page again and again, which takes more than 90 seconds on the Windows machines of GitHub.
+jest.setTimeout(240_000)
 
 const secret = 'synthetic-login-fixture'
 const fund = '合成甲混合A'
