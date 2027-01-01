@@ -59,9 +59,9 @@ function BooksSettings() {
   const journal = check.data?.source === 'journal'
   return <ReadState query={check}>{check.data && <>
     <p className={styles.note}>{journal ? '页面上的数字来自复式记账：每笔钱都记下从哪里到哪里。' : '页面上的数字现在按以前的算法计算。'}启动时、每次导入后和每天夜里，账本会用两种算法各算一遍，再比较所有数字。</p>
-    <p>{!last ? '还没有核对过。' : last.failed ? `${when(last.checkedAt)}没有核对成功，下次会再试。`
-      : count ? `${when(last.checkedAt)}核对了 ${last.figures} 个数字，${count} 个不一致：${last.differences.map(({ name, count }) => `${name} ${count}`).join('、')}。`
-        : `${when(last.checkedAt)}核对了 ${last.figures} 个数字，全部一致。`}</p>
+    <p>{!last ? '还没有核对过。' : last.failed ? `${when(last.checkedAt)} 没有核对成功，下次会再试。`
+      : count ? `${when(last.checkedAt)} 核对了 ${last.figures} 个数字，${count} 个不一致：${last.differences.map(({ name, count }) => `${name} ${count}`).join('、')}。`
+        : `${when(last.checkedAt)} 核对了 ${last.figures} 个数字，全部一致。`}</p>
     {last && <p className={styles.muted}>版本 {last.version}</p>}
     <SaveForm secondary label={journal ? '改回以前的算法' : '改用复式记账'} save={() => api.chooseFigures(journal ? 'sums' : 'journal')} />
   </>}</ReadState>

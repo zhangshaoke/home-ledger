@@ -29,7 +29,7 @@ it('leads to every section, the mailbox first', () => {
 
 it('says whether the journal agrees with the page', () => {
   const text = (last: Partial<NonNullable<BooksCheck['last']>> | null, source: BooksCheck['source'] = 'journal') => render(<SettingsPage />, mailbox, true, { source, last: last && { ...booksCheck.last!, ...last } }).replace(/<[^>]*>/g, '')
-  expect(text({})).toContain('11月24日 03:30核对了 4210 个数字，全部一致。')
+  expect(text({})).toContain('11月24日 03:30 核对了 4210 个数字，全部一致。')
   const different = text({ differences: [{ name: '账户余额', count: 3 }, { name: '净资产', count: 2 }] })
   expect(different).toContain('核对了 4210 个数字，5 个不一致：账户余额 3、净资产 2。')
   expect(different).not.toContain('全部一致')
