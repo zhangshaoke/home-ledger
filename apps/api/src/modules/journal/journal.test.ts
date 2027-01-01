@@ -164,6 +164,23 @@ it('moves nothing on a day that has not come yet', async () => {
   expect([examples, expected]).toEqual([[], 1])
 })
 
+it.each<[string, Partial<Books['rows'][number]>, Books['legs']]>([
+  ['a transfer to an account kept by hand', {}, [leg('later', 'bank', '2026-03-25', -70), leg('later', 'cash', '2026-03-25', 70)]],
+  ['principal', { principal: 1 }, [leg('later', 'bank', '2026-03-25', -70)]],
+])('names %s of a day that has not come yet', async (_, extra, legs) => {
+  clock('2026-03-20')
+  const input = books({ today: '2026-03-20', rows: [row('later', '2026-03-25', 'transfer', 70, extra)], legs })
+  const { examples, expected } = await compare(input)
+  expect([examples, expected]).toEqual([[], 1])
+  const march = { from: '2026-03-01', to: '2026-03-31' }
+  expect([Number(new JournalLedger(input).other(march, ['not_yet'])), new JournalLedger(input).unrecorded(march).cents]).toEqual([-70, 0])
+  // On its day it is a transfer out of the books.
+  clock('2026-03-25')
+  const arrived = { ...input, today: '2026-03-25' }
+  expect((await compare(arrived)).expected).toBe(0)
+  expect(new JournalLedger(arrived).unrecorded(march).cents).toBe(-70)
+})
+
 it('rounds the cost of a part sale like the page', async () => {
   const input = books({ positions: [holding([trade('o', 'opening', '2025-12-31', 0, 0), trade('b', 'buy', '2026-01-05', 3, 100), trade('s', 'sell', '2026-02-05', 1, 40)], ['2025-12-31'])] })
   expect(journal(input).at(-1)!.lines.map(text)[0]).toBe('holding:fund -33 2026-02-05')
