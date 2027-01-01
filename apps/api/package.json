@@ -7,11 +7,12 @@
     "scripts/password.cjs"
   ],
   "scripts": {
-    "generate": "prisma generate",
+    "generate": "prisma generate && node scripts/providers.cjs",
     "migrate": "prisma migrate deploy",
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
+    "check-statement": "node dist/ingest/providers/check.js",
     "start": "node dist/main.js",
     "password": "node scripts/password.cjs"
   },
@@ -37,6 +38,7 @@
     "pdfjs-dist": "6.5.438",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },
   "devDependencies": {
