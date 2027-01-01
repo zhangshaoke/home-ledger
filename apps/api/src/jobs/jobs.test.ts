@@ -260,7 +260,7 @@ it('serves authenticated recurring CRUD with the shared response shapes', async 
   const salt = Buffer.alloc(16, 7)
   const hash = `scrypt:${salt.toString('hex')}:${scryptSync(password, salt, 64).toString('hex')}`
   const web = spawn(process.execPath, ['dist/main.js'], {
-    env: { ...process.env, DATABASE_URL: `file:${file}`, PORT: String(port), LEDGER_ORIGIN: origin, LEDGER_PASSWORD_HASH: hash },
+    env: { ...process.env, DATABASE_URL: `file:${file}`, LEDGER_DATA_DIR: root, PORT: String(port), LEDGER_ORIGIN: origin, LEDGER_PASSWORD_HASH: hash },
     stdio: 'ignore',
   })
   try {

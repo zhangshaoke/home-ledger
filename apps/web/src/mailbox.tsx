@@ -24,7 +24,7 @@ export const mailboxProviders: Record<MailboxProvider, { name: string; code: str
   other: { name: '其他', code: '授权码或密码', hint: ['邮箱需要支持 IMAP 加密连接（SSL/TLS）和授权码登录。服务器地址在邮箱的帮助页面里。'] },
 }
 
-const when = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
+export const when = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
 
 function foundText({ bills, waiting, failed }: NonNullable<Mailbox['last']>) {
   const parts = [bills && `导入 ${bills} 封账单`, waiting && `${waiting} 封需要在「待处理」填写解压密码`, failed && `${failed} 封没能导入，请看「待处理」`].filter(Boolean)

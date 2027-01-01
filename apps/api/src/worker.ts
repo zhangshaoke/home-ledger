@@ -10,6 +10,7 @@ import { localClock } from './jobs/calendar'
 import { Reminders, smtpNotifier } from './jobs/notifications'
 import { JobRunner } from './jobs/runner'
 import { AdviceService } from './modules/advice/service'
+import { BooksCheck } from './modules/journal/check'
 import { InvestmentsService } from './modules/investments'
 import { MetricsService } from './modules/metrics/metrics.service'
 import { RecurringCharges } from './modules/recurring/recurring'
@@ -44,6 +45,7 @@ async function main() {
 
   const db = await connect()
   const runner = new JobRunner(db)
+  let books: BooksCheck | undefined
   const server = createServer((request, response) => {
     response.statusCode = request.url === '/health' && !shutdown.signal.aborted ? 200 : 503
     response.end()
@@ -52,7 +54,8 @@ async function main() {
     await checkSchema(db)
     if (shutdown.signal.aborted) return
     const data = process.env.LEDGER_DATA_DIR ?? './data'
-    const { imports } = createIntake(db, data)
+    books = new BooksCheck(db, data)
+    const { imports } = createIntake(db, data, () => books!.soon())
     const recurring = new RecurringCharges(db)
     const advance: Job = { name: 'recurring', cron: '0 8 * * *', run: () => recurring.advance() }
     const investments = new InvestmentsService(db)
@@ -64,6 +67,7 @@ async function main() {
       createFundJob(db, new Eastmoney()),
       deepSeekJob(db, aiConfig()),
       advice.job(),
+      books.job(),
       { name: 'backup', cron: '0 3 * * *', async run() {
         await backup(databasePath(), process.env.LEDGER_BACKUP_DIR ?? resolve(data, 'backups'))
       } },
@@ -101,6 +105,7 @@ async function main() {
       console.error('Worker shutdown deadline exceeded')
       process.exit(1)
     }
+    await books?.idle()
     await db.$disconnect()
     process.removeListener('SIGTERM', requestShutdown)
     process.removeListener('SIGINT', requestShutdown)

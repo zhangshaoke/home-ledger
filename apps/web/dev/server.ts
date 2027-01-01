@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AccountDetail, AiChanges, CategoryKind, CategorySummary, McpAccess, Period, SnapshotResult, TransactionHiding, TransactionsPage } from '@ledger/shared'
-import { accounts, advice, overviewOf, aiChanges, mcpTokens, batches, dailyImports, replacement, categoryDetail, categoryNodes, categorySummary, inbox, investments,
+import { accounts, advice, overviewOf, aiChanges, booksCheck, mcpTokens, batches, dailyImports, replacement, categoryDetail, categoryNodes, categorySummary, inbox, investments,
   mailbox, marker, overview, rows, rules, settings } from './fixtures'
 import { utilities } from './utilities'
 
@@ -103,6 +103,7 @@ export function fixtureServer() {
     if (expired) return { status: 401, body: { message: '请登录' } }
     if (scenario === 'error' && !path.startsWith('/imports')) return { status: 503, body: { message: '示例服务暂不可用' } }
     if (path === '/session') return { body: { role: 'owner' } }
+    if (path === '/settings/books') return { body: booksCheck }
     if (path === '/settings/family') return { body: { active: false } }
     if (path === '/settings/password') return { body: { changeable: true } }
     if (path === '/settings/mailbox') return { body: mailbox }

@@ -487,6 +487,20 @@ export interface Utilities {
   needsProvince: boolean
 }
 
+/** The last comparison of the journal with the figures of the page. It holds counts, no amounts. */
+export interface BooksCheck {
+  /** null: not compared yet */
+  last: {
+    checkedAt: string
+    version: string
+    /** the comparison itself broke off */
+    failed: boolean
+    figures: number
+    /** how many figures of which kind differ, empty when all agree */
+    differences: { name: string; count: number }[]
+  } | null
+}
+
 export interface Settings {
   savingsTarget: number
   aiEnabled: boolean
@@ -666,6 +680,7 @@ export interface Advice {
  * POST /api/utilities/readings, DELETE /:id       Utilities. The same kind, type and date replaces the earlier entry
  * GET|PATCH /api/settings                         Settings
  * GET /api/settings/ai-progress                   AiProgress
+ * GET /api/settings/books                         BooksCheck
  * PUT|DELETE /api/settings/deepseek-key            Settings (key metadata only)
  * GET|DELETE /api/settings/mailbox, PUT MailboxInput   MailboxSettings
  * POST /api/settings/mailbox/test MailboxInput    { ok: true }

@@ -8,9 +8,10 @@ import { Imports } from './imports'
 import { peopleStage } from './people'
 import { createPipeline } from './pipeline'
 
-export function createIntake(db: PrismaClient, dataDir: string) {
+/** imported: called after each import, when its rows are in the books. */
+export function createIntake(db: PrismaClient, dataDir: string, imported?: () => void) {
   const matching = new Matching()
   const categories = new CategoriesService(db)
   const pipeline = createPipeline([matching, fundStage, tradeLinkStage, hidingStage, categories.categorizer, peopleStage])
-  return { imports: new Imports(db, dataDir, undefined, pipeline), matching, categories, pipeline }
+  return { imports: new Imports(db, dataDir, undefined, pipeline, imported), matching, categories, pipeline }
 }

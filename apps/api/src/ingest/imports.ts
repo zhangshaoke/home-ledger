@@ -90,7 +90,8 @@ export class Imports implements Intake {
   private readonly originals: string
   private readonly markers: MarkerKey
 
-  constructor(private readonly db: PrismaClient, dataDir: string, private readonly parse = parseInWorker, private readonly pipeline?: EventPipeline) {
+  constructor(private readonly db: PrismaClient, dataDir: string, private readonly parse = parseInWorker, private readonly pipeline?: EventPipeline,
+    private readonly imported?: () => void) {
     this.originals = join(dataDir, 'originals')
     this.markers = new MarkerKey(dataDir)
   }
@@ -260,7 +261,7 @@ export class Imports implements Intake {
         ({ hash, source: lockedSource, parsed: 0, skipped: 0, rejected: 0, headerTotal: null, coverageNote: null } as const)),
     ]
     const day = parsed.files.length === 1 && !locked.length && /\.eml$/i.test(batch.filename) ? parsed.files[0].statement.day ?? null : null
-    return this.publishOne(await retryWrite(() => this.db.$transaction(async tx => {
+    const done = await retryWrite(() => this.db.$transaction(async tx => {
       const fresh = await tx.importBatch.findUniqueOrThrow({ where: { id: batch.id } })
       if (fresh.status === 'completed') return fresh
       const wallets = parsed.files.filter(file => isWallet(file.statement.source))
@@ -281,6 +282,8 @@ export class Imports implements Intake {
         else if (['pending', 'rejected'].includes(known.status)) await tx.importBatch.update({ where: { id }, data: waiting })
       }
       return tx.importBatch.findUniqueOrThrow({ where: { id: batch.id } })
-    }, { timeout: 30_000 })))
+    }, { timeout: 30_000 }))
+    this.imported?.()
+    return this.publishOne(done)
   }
 }

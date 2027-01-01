@@ -21,6 +21,7 @@ import { endWithParent } from './shutdown'
 import { prepareLedger } from './ingest/startup'
 import { InboxModule } from './modules/inbox/module'
 import { HiddenModule } from './modules/hidden/module'
+import { BooksCheck } from './modules/journal/check'
 import { InvestmentsModule } from './modules/investments'
 import { MatchingModule } from './modules/matching/module'
 import { RecurringModule } from './modules/recurring/module'
@@ -50,7 +51,8 @@ async function main() {
   const address = new Address()
   const auth = new Auth(db, await OwnerPassword.load(), address, process.env.LEDGER_SECURE_COOKIE === 'true', new FamilyPassword())
   const dataDir = process.env.LEDGER_DATA_DIR ?? './data'
-  const intake = createIntake(db, dataDir)
+  const books = new BooksCheck(db, dataDir)
+  const intake = createIntake(db, dataDir, () => books.soon())
   const { imports, matching, categories, pipeline } = intake
   await prepareLedger(db, intake)
   const services = createServices(db, intake)
@@ -145,7 +147,7 @@ async function main() {
       InvestmentsModule.register(investments),
       RecurringModule.register(recurring),
       UtilitiesModule.register(utilities),
-      SettingsModule.register(settings),
+      SettingsModule.register(settings, books),
       MailboxModule.register(new MailboxSettingsService(new MailboxFiles())),
       FamilyModule.register(auth),
       PasswordModule.register(auth),
@@ -208,6 +210,7 @@ async function main() {
   app.enableShutdownHooks()
   endWithParent(app.getHttpServer(), () => app.close())
   await app.listen(Number(process.env.PORT ?? 3000), process.env.LEDGER_HOST?.trim() || '0.0.0.0')
+  books.soon()
 }
 
 void main().catch((error: { code?: unknown }) => {

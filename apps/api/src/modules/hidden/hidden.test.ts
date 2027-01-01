@@ -1,5 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import type { AccountDetail, AccountsOverview, Advice, CategoryDetail, CategorySummary, InboxItem, ImportBatch, Investments, McpToken, Overview, Recurring, Rule, TransactionHiding, TransactionsPage } from '@ledger/shared'
+import type { AccountDetail, AccountsOverview, Advice, BooksCheck, CategoryDetail, CategorySummary, InboxItem, ImportBatch, Investments, McpToken, Overview, Recurring, Rule, TransactionHiding, TransactionsPage } from '@ledger/shared'
 import Database from 'better-sqlite3'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { scryptSync } from 'node:crypto'
@@ -147,7 +147,7 @@ async function pages(more: string[] = []) {
   const visible = (await all()).entries
   const imports = await api<ImportBatch[]>('/imports')
   const paths = ['/health', '/imports', '/imports/daily', '/categories', '/transactions?pageSize=100', '/transactions?category=none', '/transactions?category=guessed', '/inbox', '/recurring', '/utilities', '/advice',
-    '/settings', '/settings/family', '/settings/mailbox', '/settings/mcp', '/settings/mcp/changes', '/settings/ai-progress', '/overview?period=month&month=' + shanghaiToday().slice(0, 7), '/transactions?q=' + encodeURIComponent('合成'), ...more,
+    '/settings', '/settings/family', '/settings/mailbox', '/settings/mcp', '/settings/mcp/changes', '/settings/ai-progress', '/settings/books', '/overview?period=month&month=' + shanghaiToday().slice(0, 7), '/transactions?q=' + encodeURIComponent('合成'), ...more,
     ...imports.flatMap(({ id, coverage }) => coverage.flatMap(({ hash, overlap }) => overlap ? [`/imports/${id}/replacement/${hash}`] : [])),
     ...visible.filter(row => !['fee', 'income'].includes(row.kind)).map(row => `/transactions/${row.id}/merge-candidates`), ...[...funds, ...stocks].map(item => `/holdings/${encodeURIComponent(item.id)}/trades`),
     ...months.flatMap(month => [
@@ -156,8 +156,8 @@ async function pages(more: string[] = []) {
       ...groups.flatMap(group => group.accounts.flatMap(({ id }) => [`/accounts/${encodeURIComponent(id)}?month=${month}`, `/transactions?month=${month}&account=${encodeURIComponent(id)}`])),
     ])]
   const result: Record<string, unknown> = {}
-  // A token notes its use once a minute, which a slow computer reaches.
-  for (const path of new Set(paths)) result[path] = JSON.parse(JSON.stringify(await api(path)), (key, value) => key === 'lastUsedAt' ? undefined : value)
+  // A token notes its use once a minute, which a slow computer reaches. Each start compares the books again.
+  for (const path of new Set(paths)) result[path] = JSON.parse(JSON.stringify(await api(path)), (key, value) => ['lastUsedAt', 'checkedAt'].includes(key) ? undefined : value)
   return result
 }
 
@@ -165,7 +165,7 @@ async function pages(more: string[] = []) {
 const lists = new Set(['entries', 'entryCount', 'recent', 'transactionCount', 'count', 'upcoming', 'inboxCount', 'highlight', 'updatedAt', 'accounts', 'monthHits', 'rules',
   'transactions', 'total_rows', 'pages', 'largest_payments', 'rows', 'last_change', 'open_questions', 'trades', 'trade_count', 'charges', 'recorded', 'seen_in_statements', 'due_in_14_days', 'fundInTransit', 'questions', 'list', 'rows_in_other_currencies'])
 function figures(answers: Record<string, unknown>) {
-  const kept = Object.entries(answers).filter(([path]) => !/^\/(inbox|transactions|holdings|recurring|rules|settings\/ai-progress|imports\/\w+\/replacement)/.test(path))
+  const kept = Object.entries(answers).filter(([path]) => !/^\/(inbox|transactions|holdings|recurring|rules|settings\/(ai-progress|books)|imports\/\w+\/replacement)/.test(path))
   return JSON.parse(JSON.stringify(Object.fromEntries(kept), function (key, value) {
     if (key === 'accounts' && Array.isArray(value)) return value.map(account => ({ ...account, updatedAt: null, last_change: null }))
     if (key === 'total' && typeof value === 'number' && ('entries' in this || 'questions' in this)) return undefined
@@ -205,6 +205,25 @@ async function mcp<T>(work: (ask: (words?: string[]) => Promise<Record<string, u
 function free(answers: Record<string, unknown>, words: string[]) {
   for (const [path, answer] of Object.entries(answers)) for (const word of words) expect([path, word, (JSON.stringify(answer) ?? '').includes(word)]).toEqual([path, word, false])
 }
+
+it('compares the journal with the page at the start and after each import', async () => {
+  /** The first result that is newer. */
+  const compared = async (since = '') => {
+    for (let i = 0; i < 300; i++) {
+      const { last } = await api<BooksCheck>('/settings/books')
+      if (last && last.checkedAt > since) return last
+      await new Promise(done => setTimeout(done, 30))
+    }
+    throw new Error('The books were not compared')
+  }
+  await start()
+  const first = await compared()
+  expect(first).toMatchObject({ failed: false, differences: [] })
+  await upload('wechat.csv', wallet())
+  const second = await compared(first.checkedAt)
+  expect(second).toMatchObject({ failed: false, differences: [] })
+  expect(second.figures).toBeGreaterThan(first.figures)
+})
 
 it('walks every GET route of the application', async () => {
   await household()

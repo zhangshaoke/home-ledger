@@ -12,6 +12,7 @@ import { createIntake } from '../../ingest/intake'
 import { cardRow, mail, section } from '../../ingest/parsers/cmb-credit.test-helper'
 import { dashboardInbox } from '../categories/inbox'
 import { MatchingContributor } from '../inbox/matching-contributor'
+import { expectSameBooks } from '../journal/compare.test-helper'
 import { MetricsService } from '../metrics/metrics.service'
 import { deepSeekJob } from '../settings/ai'
 import { saveCorrection } from './corrections'
@@ -35,7 +36,9 @@ beforeAll(async () => {
   await db.$queryRawUnsafe('PRAGMA wal_checkpoint(TRUNCATE)')
   await db.$disconnect()
 })
-afterEach(async () => { for (const { db } of open.splice(0)) await db.$disconnect() })
+afterEach(async () => {
+  for (const { db } of open.splice(0)) try { await expectSameBooks(db) } finally { await db.$disconnect() }
+})
 afterAll(async () => { await rm(root, { recursive: true, force: true }) })
 
 async function ledger(files: File[] = []) {

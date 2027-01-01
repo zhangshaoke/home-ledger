@@ -10,6 +10,7 @@ import { Imports } from '../../ingest/imports'
 import { cardRow, mail, section } from '../../ingest/parsers/cmb-credit.test-helper'
 import { createPipeline } from '../../ingest/pipeline'
 import { MatchingContributor } from '../inbox/matching-contributor'
+import { expectSameBooks } from '../journal/compare.test-helper'
 import { saveCorrection } from './corrections'
 import { localViews } from './local-views'
 import { Matching, matchWrite } from './matching'
@@ -37,7 +38,9 @@ beforeEach(async () => {
   importer = new Imports(db, data, async (name, bytes) => ({ files: await unpack(name, bytes) }), pipeline)
   inbox = new MatchingContributor(db, matching, pipeline, localViews(db))
 })
-afterEach(async () => { await db.$disconnect() })
+afterEach(async () => {
+  try { await expectSameBooks(db) } finally { await db.$disconnect() }
+})
 afterAll(async () => { await rm(root, { recursive: true, force: true }) })
 
 const wallet = (input: Parameters<typeof row>[0] = {}) => csv([row({ amount: '100.00', ...input })])
